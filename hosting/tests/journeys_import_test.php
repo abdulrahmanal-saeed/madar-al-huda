@@ -7,15 +7,15 @@ declare(strict_types=1);
  * religious text, and every database is in memory.
  */
 
-require __DIR__ . '/../admin/catalog-agent.php';
-require __DIR__ . '/../admin/journeys-agent.php';
+require_once __DIR__ . '/../admin/catalog-agent.php';
+require_once __DIR__ . '/../admin/journeys-agent.php';
 
-function e(string|int $value): string { return htmlspecialchars((string) $value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); }
-function controls(string $action, ?int $revision = null): void { echo '<input type="hidden" name="action" value="' . e($action) . '">'; }
-function field(string $key): string { return is_string($_POST[$key] ?? null) ? $_POST[$key] : ''; }
+if (!function_exists('e')) { function e(string|int $value): string { return htmlspecialchars((string) $value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); } }
+if (!function_exists('controls')) { function controls(string $action, ?int $revision = null): void { echo '<input type="hidden" name="action" value="' . e($action) . '">'; } }
+if (!function_exists('field')) { function field(string $key): string { return is_string($_POST[$key] ?? null) ? $_POST[$key] : ''; } }
 
-require __DIR__ . '/../admin/journeys-admin.php';
-require __DIR__ . '/../admin/journeys-public.php';
+require_once __DIR__ . '/../admin/journeys-admin.php';
+require_once __DIR__ . '/../admin/journeys-public.php';
 
 function ji(bool $ok, string $message): void
 {
@@ -26,7 +26,7 @@ function jiRejects(callable $call, string $expected): void
 {
     try {
         $call();
-    } catch (InvalidArgumentException|JsonException $error) {
+    } catch (InvalidArgumentException|JsonException|AgentError $error) {
         ji(str_contains($error->getMessage(), $expected), "expected '$expected', got: " . $error->getMessage());
         return;
     }
@@ -289,12 +289,18 @@ jiRejects(fn () => jrnAdminAction($db, ['id' => 1, 'role' => 'owner'], 'jrn_rele
 putenv('MADAR_JOURNEYS_ADMIN=1');
 jiRejects(fn () => jrnAdminAction($db, ['id' => 1, 'role' => 'editor'], 'jrn_settings'), 'لمالك الموقع');
 $_POST = ['journey' => 'synthetic-third'];
-jiRejects(fn () => jrnAdminAction($db, ['id' => 1, 'role' => 'owner'], 'jrn_withdraw'), 'explicit confirmation');
+jiRejects(fn () => jrnAdminAction($db, ['id' => 1, 'role' => 'owner'], 'jrn_withdraw'), 'افتح الصفحة من جديد');
+$_POST = ['journey' => 'synthetic-third', 'expected' => '1', 'token' => str_repeat('a', 48)];
+jiRejects(fn () => jrnAdminAction($db, ['id' => 1, 'role' => 'owner'], 'jrn_withdraw'), 'علامة التأكيد');
+jiRejects(fn () => jrnAdminAction($db, ['id' => 1, 'role' => 'owner'], 'jrn_release'), 'علامة التأكيد');
+$_POST = ['journey' => 'synthetic-third'];
 jiRejects(fn () => jrnAdminAction($db, ['id' => 1, 'role' => 'owner'], 'jrn_import_rollback'), 'تأكيدك');
 jiRejects(fn () => jrnAdminAction($db, ['id' => 1, 'role' => 'owner'], 'jrn_import_preview'), 'ارفع');
-$_POST = ['journey' => 'synthetic-third', 'enabled' => 'yes', 'home_visible' => 'yes', 'home_priority' => '7', 'offline' => 'yes', 'cover' => ''];
+$_POST = ['journey' => 'synthetic-third', 'enabled' => 'yes', 'home_visible' => 'yes', 'home_priority' => '7', 'offline' => 'yes', 'cover' => '', 'base' => jrnControlRevision($db, 'synthetic-third'), 'draft_token' => ''];
+$liveBefore = jrnSettings($db, 'synthetic-third');
 $result = jrnAdminAction($db, ['id' => 1, 'role' => 'owner'], 'jrn_settings');
-ji($result['homePriority'] === 7 && $result['cover'] === null && jrnAdminNotice('jrn_settings', $result) !== '', 'the settings form saves');
+ji($result['draft'] === true && jrnSettings($db, 'synthetic-third') === $liveBefore && jrnControlDraft($db, 'synthetic-third')['body']['homePriority'] === 7
+    && jrnAdminNotice('jrn_settings', $result) !== '', 'the settings form saves a private draft and changes nothing live');
 $_POST = ['journey' => 'synthetic-third', 'expected' => '1', 'session' => 'S-02', 'step' => 'up'];
 jiRejects(fn () => jrnAdminAction($db, ['id' => 1, 'role' => 'owner'], 'jrn_move'), 'changed after');
 $_POST = [];

@@ -16,6 +16,7 @@ import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 import 'package:sqflite/sqflite.dart' as sqflite;
 
+import '../../../core/content/managed_library.dart';
 import '../../../core/storage/storage_providers.dart';
 import '../domain/hadith_records.dart';
 import 'hadeeth_enc.dart';
@@ -28,6 +29,65 @@ import 'packages/hadith_package_manager.dart';
 /// The Madar server's list of published hadith packages.
 final hadithManifestUrl = Uri.https('quran.abdulrahmanalsaeed.com', '/admin/', {
   'feed': 'hadith-manifest',
+});
+
+/// Where a hadith is read from, in the order the owner published. Only the
+/// two sources this build knows; the app's own order when nothing is chosen.
+typedef HadithProviders = ({
+  HadithProvider first,
+  HadithProvider? second,
+
+  /// Whether a copy saved on the device may stand in for the publisher.
+  bool saved,
+});
+
+enum HadithProvider {
+  archive('internal-archive'),
+  hadeethEnc('hadeethenc');
+
+  const HadithProvider(this.id);
+  final String id;
+
+  static HadithProvider? named(Object? id) =>
+      values.where((provider) => provider.id == id).firstOrNull;
+}
+
+/// The published choice, or null when there is none this build can follow.
+HadithProviders? parseHadithProviders(Map<String, Object?>? feed) {
+  if (feed?['library'] case {
+    'hadithProvider': final Map<Object?, Object?> raw,
+  }) {
+    final first = HadithProvider.named(raw['primary']);
+    final second = raw['secondary'];
+    // Following half of a choice would be a choice nobody made.
+    if (first == null ||
+        (second != null && HadithProvider.named(second) == null)) {
+      return null;
+    }
+    return (
+      first: first,
+      second: HadithProvider.named(second),
+      saved: raw['useCached'] == true,
+    );
+  }
+  return null;
+}
+
+final hadithProvidersProvider = Provider<HadithProviders?>(
+  (ref) => ref.watch(
+    managedLibraryProvider.select(
+      (feed) => parseHadithProviders(feed.asData?.value),
+    ),
+  ),
+);
+
+/// Topics are HadeethEnc's own lists: they are there while it is one of the
+/// chosen sources.
+final hadithTopicsProvider = Provider<bool>((ref) {
+  final chosen = ref.watch(hadithProvidersProvider);
+  return chosen == null ||
+      chosen.first == HadithProvider.hadeethEnc ||
+      chosen.second == HadithProvider.hadeethEnc;
 });
 
 abstract interface class HadithRepository {
@@ -71,7 +131,11 @@ class LocalFirstHadithRepository implements HadithRepository {
     required this.local,
     required this.legacy,
     this.online,
+    this.providers,
   });
+
+  /// The owner's published order, or null for the app's own.
+  final HadithProviders? providers;
 
   /// Null on the web, or when the device database could not be opened.
   final HadithContentStore? local;
@@ -188,14 +252,50 @@ class LocalFirstHadithRepository implements HadithRepository {
     required String language,
     required String legacyId,
   }) async {
-    try {
-      if (await local?.byLegacyId(legacyId) case final record?) {
-        return hadithDetailFromRecord(record, language);
+    Future<HadithDetail?> archive() async {
+      try {
+        if (await local?.byLegacyId(legacyId) case final record?) {
+          return hadithDetailFromRecord(record, language);
+        }
+      } on Object {
+        // A local read error falls back to the next source.
       }
-    } on Object {
-      // A local read error falls back to the publisher's API below.
+      return null;
     }
-    return fetchHadeethEncDetail(legacy, language: language, id: legacyId);
+
+    final chosen = providers;
+    if (chosen == null) {
+      return await archive() ??
+          await fetchHadeethEncDetail(legacy, language: language, id: legacyId);
+    }
+    // The order the owner saw in the dashboard's preview: the first source
+    // that answers, then a saved copy if allowed, then the archive.
+    Object? failure;
+    for (final source in [chosen.first, ?chosen.second]) {
+      if (source == HadithProvider.archive) {
+        if (await archive() case final found?) return found;
+        continue;
+      }
+      try {
+        return await fetchHadeethEncLive(
+          legacy,
+          language: language,
+          id: legacyId,
+        );
+      } on Object catch (error) {
+        failure = error;
+      }
+    }
+    if (chosen.saved && failure is! HadithWithdrawn) {
+      final saved = await savedHadeethEncDetail(
+        legacy,
+        language: language,
+        id: legacyId,
+      );
+      if (saved != null) return saved;
+    }
+    if (await archive() case final found?) return found;
+    throw failure ?? StateError('No hadith source has $legacyId');
   }
 
   /// Searches the published books online when there is a connection (the
@@ -342,5 +442,6 @@ final hadithRepositoryProvider = FutureProvider<HadithRepository>((ref) async {
     local: local?.content,
     legacy: ref.watch(hadeethEncProvider),
     online: ref.watch(hadithOnlineSourceProvider),
+    providers: ref.watch(hadithProvidersProvider),
   );
 });

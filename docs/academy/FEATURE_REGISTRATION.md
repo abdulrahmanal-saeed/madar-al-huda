@@ -30,3 +30,32 @@ The Academy shows the certificate section after an eligible exam result or when 
 | Publication / withdrawal | Unchanged: imports, media choices, exams and grants only write drafts; publication stays the human review flow. Subtitle and media files are served only while their lesson is published. |
 | Privacy | Reflection answers stay on the device (only "done" is stored). Exam keys stay server-side and are never returned by any tool or feed. Reviewer notes are admin-only. |
 | Sitemap | None. |
+
+## Versioned curriculum and optional units (M4-01)
+| Item | Decision |
+|---|---|
+| Access | **Private**: the curriculum panel in the «شجرة المنهج» tab, owner only. No public adapter, route, feed or sitemap membership. |
+| SEO / GEO | Not classified; nothing indexable. |
+| Details | See [CURRICULUM_VERSIONS.md](CURRICULUM_VERSIONS.md). |
+
+## Assessment settings and certificate templates (M4-02)
+| Item | Decision |
+|---|---|
+| Access | **Private**: panels in the exams tab, owner only. No public adapter, route, feed or sitemap membership. |
+| SEO / GEO | Not classified; nothing indexable. |
+| Details | See [ASSESSMENT_RULES.md](ASSESSMENT_RULES.md). |
+
+## Journeys: activation, availability, release preview, lesson editor (M4-03)
+| Item | Decision |
+|---|---|
+| Access | **Private**: owner-only tabs «التفعيل والظهور» and «المستكشف والمحرر» in the journeys section. No public adapter, route, feed or sitemap membership. The public journeys feed is unchanged in shape (the availability window is evaluated server-side). |
+| SEO / GEO | Not classified; nothing indexable. |
+| AR / EN | Both languages shown side by side; a lesson is complete only when both are. |
+| Details | See [CONTROL_AND_EDITOR.md](../journeys/CONTROL_AND_EDITOR.md). |
+
+## Corrections batch (M4-R04)
+| Item | Decision |
+|---|---|
+| Access | **Private**: preview panels in the Academy and review-queue pages, owner only. No public adapter, route, feed or sitemap membership; no public file loads the preview code (tested). |
+| SEO / GEO | Not classified; nothing indexable. |
+| Details | See [M4_R04_CORRECTIONS.md](../admin-platform/M4_R04_CORRECTIONS.md). |

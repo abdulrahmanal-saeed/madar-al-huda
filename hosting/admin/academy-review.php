@@ -109,6 +109,7 @@ function academyPublish(PDO $db, array $user, string $kind, string $id, int $rev
     academyAssertHuman($user, ACADEMY_PUBLISH_ROLES);
     return academyTx($db, function () use ($db, $user, $kind, $id, $revision): array {
         $item = academyItem($db, $kind, $id) ?? throw new InvalidArgumentException('Record not found');
+        academyAssertNotOptionalUnit($db, $id);
         if ((int) $item['revision'] !== $revision) throw new RuntimeException('The record is now at revision ' . $item['revision'] . '; reload before publishing');
         if ((int) ($item['published_revision'] ?? 0) === $revision && $item['status'] === 'published') {
             return ['id' => $id, 'kind' => $kind, 'publishedRevision' => $revision, 'status' => 'published'];

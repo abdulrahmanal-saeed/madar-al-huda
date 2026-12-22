@@ -271,7 +271,7 @@ function academyFeedPart(PDO $db, string $id, int $part, string $hash): ?string
 // ---------- HTTP ----------
 
 const ACADEMY_EXAM_RATE_WINDOW = 600;
-const ACADEMY_EXAM_RATE_MAX = ['academy-exam' => 20, 'academy-grade' => 30];
+const ACADEMY_EXAM_RATE_MAX = ['academy-exam' => 20, 'academy-grade' => 30, 'academy-catalog-exam' => 20, 'academy-catalog-grade' => 30];
 
 /**
  * Counts one request in the visitor's current window. @return int 0 when allowed, otherwise the seconds to wait.

@@ -3,10 +3,38 @@ import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
 
+import '../../../core/content/managed_library.dart';
+
 typedef VerseMeaning = ({String text, String footnotes});
 typedef ChapterMeaning = ({String version, Map<int, VerseMeaning> verses});
 
 const _translationKey = 'english_rwwad';
+
+typedef TranslationOffer = ({bool on, String? attribution});
+
+/// Whether the owner offers the English meaning, and the credit published
+/// with it. Offered unless the dashboard says otherwise.
+final quranTranslationOfferProvider = Provider<TranslationOffer>((ref) {
+  final rows = ref.watch(
+    managedLibraryProvider.select(
+      (feed) => publishedQuran(feed.asData?.value)['translations'],
+    ),
+  );
+  if (rows is List<Object?>) {
+    for (final row in rows.whereType<Map<String, Object?>>()) {
+      if (row['key'] != 'quranenc:$_translationKey') continue;
+      final credit = row['attribution'];
+      final english = credit is Map<String, Object?> ? credit['en'] : null;
+      return (
+        on: row['enabled'] != false,
+        attribution: english is String && english.trim().isNotEmpty
+            ? english
+            : null,
+      );
+    }
+  }
+  return (on: true, attribution: null);
+});
 
 final _quranEncVersion = FutureProvider.autoDispose<String>((ref) async {
   final json = await _get('/api/v1/translations/list/en/');

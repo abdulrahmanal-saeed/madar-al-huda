@@ -1,0 +1,4051 @@
+{
+    "note": "Written by hosting/tests/m4_app_site.php from the real feeds; synthetic content only.",
+    "ids": {
+        "level": "X-LV-ZRHRHJGY",
+        "subject": "X-SB-VPAFTW9J",
+        "units": [
+            "X-UN-G3X6D64Z",
+            "X-UN-3APF7R79",
+            "X-UN-R33MKYRA"
+        ],
+        "lessons": [
+            "X-LS-YM2K8P05",
+            "X-LS-1R9934S5",
+            "X-LS-J9XNETRB",
+            "X-LS-SM4WEK4Y",
+            "X-LS-Y1TVQTG9",
+            "X-LS-XVW5AY7V",
+            "X-LS-9D2G8WPB",
+            "X-LS-HFFJC4ZJ",
+            "X-LS-97A589FH",
+            "X-LS-P6R391XB",
+            "X-LS-E84JJ1H0",
+            "X-LS-GA4C8PJR",
+            "X-LS-1DMPXJ8A",
+            "X-LS-H3SBMG50",
+            "X-LS-1W22X3G9",
+            "X-LS-PD5Q53Q5",
+            "X-LS-X0XTS5DM",
+            "X-LS-5CAX6G5B",
+            "X-LS-H7GNW83B",
+            "X-LS-3TWMFMDV",
+            "X-LS-Q8J5BGVH",
+            "X-LS-PDB8K3F9",
+            "X-LS-Z6Q9C03E",
+            "X-LS-ESK7QTAT",
+            "X-LS-HZPVWH0X",
+            "X-LS-ENPAHZYR",
+            "X-LS-8BAW7XD3",
+            "X-LS-Y9SN8VHQ",
+            "X-LS-W25TQ43E",
+            "X-LS-KRVYKT56"
+        ],
+        "exams": {
+            "middle": "X-EX-MK31ZEC2",
+            "unit1": "X-EX-EEV83TWY",
+            "unit3": "X-EX-1M7K83MV",
+            "subject": "X-EX-FQADZ0J2",
+            "level": "X-EX-D3KVA43P"
+        }
+    },
+    "outline": {
+        "version": 1,
+        "attached": [],
+        "certificate": {
+            "line": {
+                "ar": "أتم الدراسة في {date}",
+                "en": "Completed on {date}"
+            },
+            "schema": 1,
+            "title": {
+                "ar": "شهادة إتمام {scope}",
+                "en": "Completion of {scope}"
+            },
+            "version": 1
+        },
+        "core": {
+            "levelOrder": [
+                "FND",
+                "INT",
+                "ADV"
+            ],
+            "levels": {
+                "FND": {
+                    "title": {
+                        "ar": "مستوى البداية",
+                        "en": "Starting level"
+                    }
+                }
+            },
+            "rules": {
+                "lessonsInOrder": true,
+                "levelDone": "tracks",
+                "levelsInOrder": true,
+                "trackDone": "lessons_or_exam",
+                "tracksInOrder": true
+            },
+            "subjectOrder": [
+                "AQD",
+                "PUR",
+                "SAL",
+                "FST",
+                "ZAK",
+                "HAJ",
+                "ETH",
+                "QUR",
+                "HAD",
+                "USL"
+            ],
+            "subjects": {
+                "AQD": {
+                    "title": {
+                        "ar": "اسم آخر للمادة",
+                        "en": "Renamed subject"
+                    }
+                }
+            }
+        },
+        "levels": [
+            {
+                "certificate": true,
+                "description": {
+                    "ar": "",
+                    "en": ""
+                },
+                "exams": [
+                    {
+                        "cooldownHours": 24,
+                        "description": {
+                            "ar": "",
+                            "en": ""
+                        },
+                        "durationMinutes": 30,
+                        "id": "X-EX-D3KVA43P",
+                        "maxAttempts": 3,
+                        "passMark": 2,
+                        "questionCount": 3,
+                        "required": true,
+                        "requires": [],
+                        "rev": "4c23de3baa90a6ee5f7791408a5bc53e",
+                        "title": {
+                            "ar": "امتحان المستوى",
+                            "en": "Level exam"
+                        },
+                        "type": "exam"
+                    }
+                ],
+                "id": "X-LV-ZRHRHJGY",
+                "ordered": true,
+                "requires": [],
+                "subjects": [
+                    {
+                        "certificate": true,
+                        "description": {
+                            "ar": "",
+                            "en": ""
+                        },
+                        "exams": [
+                            {
+                                "cooldownHours": 24,
+                                "description": {
+                                    "ar": "",
+                                    "en": ""
+                                },
+                                "durationMinutes": 30,
+                                "id": "X-EX-FQADZ0J2",
+                                "maxAttempts": 3,
+                                "passMark": 2,
+                                "questionCount": 3,
+                                "required": true,
+                                "requires": [],
+                                "rev": "1ddd15f4eb9684e3a3416db3f71f3b0f",
+                                "title": {
+                                    "ar": "امتحان المادة",
+                                    "en": "Subject exam"
+                                },
+                                "type": "exam"
+                            }
+                        ],
+                        "id": "X-SB-VPAFTW9J",
+                        "ordered": true,
+                        "requires": [],
+                        "title": {
+                            "ar": "مادة من الواجهة",
+                            "en": "Subject from the page"
+                        },
+                        "units": [
+                            {
+                                "description": {
+                                    "ar": "",
+                                    "en": ""
+                                },
+                                "id": "X-UN-G3X6D64Z",
+                                "items": [
+                                    {
+                                        "completion": "quiz",
+                                        "description": {
+                                            "ar": "",
+                                            "en": ""
+                                        },
+                                        "id": "X-LS-YM2K8P05",
+                                        "media": [],
+                                        "minutes": 0,
+                                        "quiz": {
+                                            "count": 1,
+                                            "passMark": 1
+                                        },
+                                        "requires": [],
+                                        "rev": "954c65274d1b6f95c55fe7309200ab36",
+                                        "title": {
+                                            "ar": "الدرس 1-1",
+                                            "en": "Lesson 1-1"
+                                        },
+                                        "type": "lesson"
+                                    },
+                                    {
+                                        "completion": "read",
+                                        "description": {
+                                            "ar": "",
+                                            "en": ""
+                                        },
+                                        "id": "X-LS-1R9934S5",
+                                        "media": [
+                                            "audio"
+                                        ],
+                                        "minutes": 0,
+                                        "quiz": null,
+                                        "requires": [],
+                                        "rev": "030103a71248a3575a7b2d3cc98e4ed3",
+                                        "title": {
+                                            "ar": "الدرس 1-2",
+                                            "en": "Lesson 1-2"
+                                        },
+                                        "type": "lesson"
+                                    },
+                                    {
+                                        "completion": "read",
+                                        "description": {
+                                            "ar": "",
+                                            "en": ""
+                                        },
+                                        "id": "X-LS-J9XNETRB",
+                                        "media": [],
+                                        "minutes": 0,
+                                        "quiz": null,
+                                        "requires": [],
+                                        "rev": "06fa1571c0114c1ebd575b85fd9918b9",
+                                        "title": {
+                                            "ar": "الدرس 1-3",
+                                            "en": "Lesson 1-3"
+                                        },
+                                        "type": "lesson"
+                                    },
+                                    {
+                                        "completion": "read",
+                                        "description": {
+                                            "ar": "",
+                                            "en": ""
+                                        },
+                                        "id": "X-LS-SM4WEK4Y",
+                                        "media": [],
+                                        "minutes": 0,
+                                        "quiz": null,
+                                        "requires": [],
+                                        "rev": "2c56d5b6c0db18a4c3e8495c41f84dff",
+                                        "title": {
+                                            "ar": "الدرس 1-4",
+                                            "en": "Lesson 1-4"
+                                        },
+                                        "type": "lesson"
+                                    },
+                                    {
+                                        "completion": "read",
+                                        "description": {
+                                            "ar": "",
+                                            "en": ""
+                                        },
+                                        "id": "X-LS-Y1TVQTG9",
+                                        "media": [],
+                                        "minutes": 0,
+                                        "quiz": null,
+                                        "requires": [],
+                                        "rev": "bd733ac451114d455116311f8aa2d64b",
+                                        "title": {
+                                            "ar": "الدرس 1-5",
+                                            "en": "Lesson 1-5"
+                                        },
+                                        "type": "lesson"
+                                    },
+                                    {
+                                        "cooldownHours": 24,
+                                        "description": {
+                                            "ar": "",
+                                            "en": ""
+                                        },
+                                        "durationMinutes": 30,
+                                        "id": "X-EX-MK31ZEC2",
+                                        "maxAttempts": 3,
+                                        "passMark": 2,
+                                        "questionCount": 3,
+                                        "required": true,
+                                        "requires": [],
+                                        "rev": "be9afe8149f72246d4178ec6206f706a",
+                                        "title": {
+                                            "ar": "امتحان منتصف الوحدة",
+                                            "en": "Middle exam"
+                                        },
+                                        "type": "exam"
+                                    },
+                                    {
+                                        "completion": "read",
+                                        "description": {
+                                            "ar": "",
+                                            "en": ""
+                                        },
+                                        "id": "X-LS-XVW5AY7V",
+                                        "media": [],
+                                        "minutes": 0,
+                                        "quiz": null,
+                                        "requires": [],
+                                        "rev": "7b8d3e7511eb081aabdd7e5abcb32736",
+                                        "title": {
+                                            "ar": "الدرس 1-6",
+                                            "en": "Lesson 1-6"
+                                        },
+                                        "type": "lesson"
+                                    },
+                                    {
+                                        "completion": "read",
+                                        "description": {
+                                            "ar": "",
+                                            "en": ""
+                                        },
+                                        "id": "X-LS-9D2G8WPB",
+                                        "media": [],
+                                        "minutes": 0,
+                                        "quiz": null,
+                                        "requires": [],
+                                        "rev": "17d831f9dd339762d8b882ad94a25462",
+                                        "title": {
+                                            "ar": "الدرس 1-7",
+                                            "en": "Lesson 1-7"
+                                        },
+                                        "type": "lesson"
+                                    },
+                                    {
+                                        "completion": "read",
+                                        "description": {
+                                            "ar": "",
+                                            "en": ""
+                                        },
+                                        "id": "X-LS-HFFJC4ZJ",
+                                        "media": [],
+                                        "minutes": 0,
+                                        "quiz": null,
+                                        "requires": [],
+                                        "rev": "aae2154fc9ff8e3b2b30b751af60d3ef",
+                                        "title": {
+                                            "ar": "الدرس 1-8",
+                                            "en": "Lesson 1-8"
+                                        },
+                                        "type": "lesson"
+                                    },
+                                    {
+                                        "completion": "read",
+                                        "description": {
+                                            "ar": "",
+                                            "en": ""
+                                        },
+                                        "id": "X-LS-97A589FH",
+                                        "media": [],
+                                        "minutes": 0,
+                                        "quiz": null,
+                                        "requires": [],
+                                        "rev": "a38f9768813f3daf07deccd6e3cc3ce1",
+                                        "title": {
+                                            "ar": "الدرس 1-9",
+                                            "en": "Lesson 1-9"
+                                        },
+                                        "type": "lesson"
+                                    },
+                                    {
+                                        "completion": "read",
+                                        "description": {
+                                            "ar": "",
+                                            "en": ""
+                                        },
+                                        "id": "X-LS-P6R391XB",
+                                        "media": [],
+                                        "minutes": 0,
+                                        "quiz": null,
+                                        "requires": [],
+                                        "rev": "384c6e50ccb81d64c129a13449966c9f",
+                                        "title": {
+                                            "ar": "الدرس 1-10",
+                                            "en": "Lesson 1-10"
+                                        },
+                                        "type": "lesson"
+                                    },
+                                    {
+                                        "cooldownHours": 24,
+                                        "description": {
+                                            "ar": "",
+                                            "en": ""
+                                        },
+                                        "durationMinutes": 30,
+                                        "id": "X-EX-EEV83TWY",
+                                        "maxAttempts": 3,
+                                        "passMark": 2,
+                                        "questionCount": 3,
+                                        "required": true,
+                                        "requires": [],
+                                        "rev": "cdb02dee4b5621c557dd0055b0d6f0e2",
+                                        "title": {
+                                            "ar": "امتحان الوحدة الأولى",
+                                            "en": "Unit 1 exam"
+                                        },
+                                        "type": "exam"
+                                    }
+                                ],
+                                "minLessons": 0,
+                                "optional": false,
+                                "ordered": true,
+                                "requires": [],
+                                "title": {
+                                    "ar": "الوحدة 1",
+                                    "en": "Unit 1"
+                                }
+                            },
+                            {
+                                "description": {
+                                    "ar": "",
+                                    "en": ""
+                                },
+                                "id": "X-UN-3APF7R79",
+                                "items": [
+                                    {
+                                        "completion": "read",
+                                        "description": {
+                                            "ar": "",
+                                            "en": ""
+                                        },
+                                        "id": "X-LS-E84JJ1H0",
+                                        "media": [],
+                                        "minutes": 0,
+                                        "quiz": null,
+                                        "requires": [],
+                                        "rev": "2c374f990195419bcf5903db7317d92b",
+                                        "title": {
+                                            "ar": "الدرس 2-1",
+                                            "en": "Lesson 2-1"
+                                        },
+                                        "type": "lesson"
+                                    },
+                                    {
+                                        "completion": "read",
+                                        "description": {
+                                            "ar": "",
+                                            "en": ""
+                                        },
+                                        "id": "X-LS-GA4C8PJR",
+                                        "media": [],
+                                        "minutes": 0,
+                                        "quiz": null,
+                                        "requires": [],
+                                        "rev": "ae1897355b5dca4876e244b889c6b5e9",
+                                        "title": {
+                                            "ar": "الدرس 2-2",
+                                            "en": "Lesson 2-2"
+                                        },
+                                        "type": "lesson"
+                                    },
+                                    {
+                                        "completion": "read",
+                                        "description": {
+                                            "ar": "",
+                                            "en": ""
+                                        },
+                                        "id": "X-LS-1DMPXJ8A",
+                                        "media": [],
+                                        "minutes": 0,
+                                        "quiz": null,
+                                        "requires": [],
+                                        "rev": "b2af7986c3030201b46047d6e6e1cfc8",
+                                        "title": {
+                                            "ar": "الدرس 2-3",
+                                            "en": "Lesson 2-3"
+                                        },
+                                        "type": "lesson"
+                                    },
+                                    {
+                                        "completion": "read",
+                                        "description": {
+                                            "ar": "",
+                                            "en": ""
+                                        },
+                                        "id": "X-LS-H3SBMG50",
+                                        "media": [],
+                                        "minutes": 0,
+                                        "quiz": null,
+                                        "requires": [],
+                                        "rev": "b29429ae1daf8dec043062328f653018",
+                                        "title": {
+                                            "ar": "الدرس 2-4",
+                                            "en": "Lesson 2-4"
+                                        },
+                                        "type": "lesson"
+                                    },
+                                    {
+                                        "completion": "read",
+                                        "description": {
+                                            "ar": "",
+                                            "en": ""
+                                        },
+                                        "id": "X-LS-1W22X3G9",
+                                        "media": [],
+                                        "minutes": 0,
+                                        "quiz": null,
+                                        "requires": [],
+                                        "rev": "981f9c38a0d0beab3c4eeb549c19edfa",
+                                        "title": {
+                                            "ar": "الدرس 2-5",
+                                            "en": "Lesson 2-5"
+                                        },
+                                        "type": "lesson"
+                                    },
+                                    {
+                                        "completion": "read",
+                                        "description": {
+                                            "ar": "",
+                                            "en": ""
+                                        },
+                                        "id": "X-LS-PD5Q53Q5",
+                                        "media": [],
+                                        "minutes": 0,
+                                        "quiz": null,
+                                        "requires": [],
+                                        "rev": "064b2eafe6d6f49b928ec277ffb0adce",
+                                        "title": {
+                                            "ar": "الدرس 2-6",
+                                            "en": "Lesson 2-6"
+                                        },
+                                        "type": "lesson"
+                                    },
+                                    {
+                                        "completion": "read",
+                                        "description": {
+                                            "ar": "",
+                                            "en": ""
+                                        },
+                                        "id": "X-LS-X0XTS5DM",
+                                        "media": [],
+                                        "minutes": 0,
+                                        "quiz": null,
+                                        "requires": [],
+                                        "rev": "91357d9296ff2842be2a26d281c4b1f1",
+                                        "title": {
+                                            "ar": "الدرس 2-7",
+                                            "en": "Lesson 2-7"
+                                        },
+                                        "type": "lesson"
+                                    },
+                                    {
+                                        "completion": "read",
+                                        "description": {
+                                            "ar": "",
+                                            "en": ""
+                                        },
+                                        "id": "X-LS-5CAX6G5B",
+                                        "media": [],
+                                        "minutes": 0,
+                                        "quiz": null,
+                                        "requires": [],
+                                        "rev": "b5d6ef1ac04d6d656038fd2c9e90d983",
+                                        "title": {
+                                            "ar": "الدرس 2-8",
+                                            "en": "Lesson 2-8"
+                                        },
+                                        "type": "lesson"
+                                    },
+                                    {
+                                        "completion": "read",
+                                        "description": {
+                                            "ar": "",
+                                            "en": ""
+                                        },
+                                        "id": "X-LS-H7GNW83B",
+                                        "media": [],
+                                        "minutes": 0,
+                                        "quiz": null,
+                                        "requires": [],
+                                        "rev": "9870e31e30e2a3d1faa39e112deea949",
+                                        "title": {
+                                            "ar": "الدرس 2-9",
+                                            "en": "Lesson 2-9"
+                                        },
+                                        "type": "lesson"
+                                    },
+                                    {
+                                        "completion": "read",
+                                        "description": {
+                                            "ar": "",
+                                            "en": ""
+                                        },
+                                        "id": "X-LS-3TWMFMDV",
+                                        "media": [],
+                                        "minutes": 0,
+                                        "quiz": null,
+                                        "requires": [],
+                                        "rev": "4e94fefc2d3864fb02c1b23d4c9902db",
+                                        "title": {
+                                            "ar": "الدرس 2-10",
+                                            "en": "Lesson 2-10"
+                                        },
+                                        "type": "lesson"
+                                    }
+                                ],
+                                "minLessons": 0,
+                                "optional": false,
+                                "ordered": true,
+                                "requires": [],
+                                "title": {
+                                    "ar": "الوحدة 2",
+                                    "en": "Unit 2"
+                                }
+                            },
+                            {
+                                "description": {
+                                    "ar": "",
+                                    "en": ""
+                                },
+                                "id": "X-UN-R33MKYRA",
+                                "items": [
+                                    {
+                                        "completion": "read",
+                                        "description": {
+                                            "ar": "",
+                                            "en": ""
+                                        },
+                                        "id": "X-LS-Q8J5BGVH",
+                                        "media": [],
+                                        "minutes": 0,
+                                        "quiz": null,
+                                        "requires": [],
+                                        "rev": "4c4ae5ff5f544f5485c6ad535e228b45",
+                                        "title": {
+                                            "ar": "الدرس 3-1",
+                                            "en": "Lesson 3-1"
+                                        },
+                                        "type": "lesson"
+                                    },
+                                    {
+                                        "completion": "read",
+                                        "description": {
+                                            "ar": "",
+                                            "en": ""
+                                        },
+                                        "id": "X-LS-PDB8K3F9",
+                                        "media": [],
+                                        "minutes": 0,
+                                        "quiz": null,
+                                        "requires": [],
+                                        "rev": "19cca21e8ed4c5aff54a956e955f5b2c",
+                                        "title": {
+                                            "ar": "الدرس 3-2",
+                                            "en": "Lesson 3-2"
+                                        },
+                                        "type": "lesson"
+                                    },
+                                    {
+                                        "completion": "read",
+                                        "description": {
+                                            "ar": "",
+                                            "en": ""
+                                        },
+                                        "id": "X-LS-Z6Q9C03E",
+                                        "media": [],
+                                        "minutes": 0,
+                                        "quiz": null,
+                                        "requires": [],
+                                        "rev": "ad336642c81450b12bcd13db280464ad",
+                                        "title": {
+                                            "ar": "الدرس 3-3",
+                                            "en": "Lesson 3-3"
+                                        },
+                                        "type": "lesson"
+                                    },
+                                    {
+                                        "completion": "read",
+                                        "description": {
+                                            "ar": "",
+                                            "en": ""
+                                        },
+                                        "id": "X-LS-ESK7QTAT",
+                                        "media": [],
+                                        "minutes": 0,
+                                        "quiz": null,
+                                        "requires": [],
+                                        "rev": "73c56e52396c70053da3e5e8b2cdd07e",
+                                        "title": {
+                                            "ar": "الدرس 3-4",
+                                            "en": "Lesson 3-4"
+                                        },
+                                        "type": "lesson"
+                                    },
+                                    {
+                                        "completion": "read",
+                                        "description": {
+                                            "ar": "",
+                                            "en": ""
+                                        },
+                                        "id": "X-LS-HZPVWH0X",
+                                        "media": [],
+                                        "minutes": 0,
+                                        "quiz": null,
+                                        "requires": [],
+                                        "rev": "59a9847491dec910340a9d1522371d4a",
+                                        "title": {
+                                            "ar": "الدرس 3-5",
+                                            "en": "Lesson 3-5"
+                                        },
+                                        "type": "lesson"
+                                    },
+                                    {
+                                        "completion": "read",
+                                        "description": {
+                                            "ar": "",
+                                            "en": ""
+                                        },
+                                        "id": "X-LS-ENPAHZYR",
+                                        "media": [],
+                                        "minutes": 0,
+                                        "quiz": null,
+                                        "requires": [],
+                                        "rev": "efed2e4b413437c8b6e64c167f80e853",
+                                        "title": {
+                                            "ar": "الدرس 3-6",
+                                            "en": "Lesson 3-6"
+                                        },
+                                        "type": "lesson"
+                                    },
+                                    {
+                                        "completion": "read",
+                                        "description": {
+                                            "ar": "",
+                                            "en": ""
+                                        },
+                                        "id": "X-LS-8BAW7XD3",
+                                        "media": [],
+                                        "minutes": 0,
+                                        "quiz": null,
+                                        "requires": [],
+                                        "rev": "e2e7835b60327ce45a8ac40be441e345",
+                                        "title": {
+                                            "ar": "الدرس 3-7",
+                                            "en": "Lesson 3-7"
+                                        },
+                                        "type": "lesson"
+                                    },
+                                    {
+                                        "completion": "read",
+                                        "description": {
+                                            "ar": "",
+                                            "en": ""
+                                        },
+                                        "id": "X-LS-Y9SN8VHQ",
+                                        "media": [],
+                                        "minutes": 0,
+                                        "quiz": null,
+                                        "requires": [],
+                                        "rev": "82ed9d629323dfe9f111da53e137b973",
+                                        "title": {
+                                            "ar": "الدرس 3-8",
+                                            "en": "Lesson 3-8"
+                                        },
+                                        "type": "lesson"
+                                    },
+                                    {
+                                        "completion": "read",
+                                        "description": {
+                                            "ar": "",
+                                            "en": ""
+                                        },
+                                        "id": "X-LS-W25TQ43E",
+                                        "media": [],
+                                        "minutes": 0,
+                                        "quiz": null,
+                                        "requires": [],
+                                        "rev": "571e86f665676a08a1c03bc1880cef25",
+                                        "title": {
+                                            "ar": "الدرس 3-9",
+                                            "en": "Lesson 3-9"
+                                        },
+                                        "type": "lesson"
+                                    },
+                                    {
+                                        "completion": "read",
+                                        "description": {
+                                            "ar": "",
+                                            "en": ""
+                                        },
+                                        "id": "X-LS-KRVYKT56",
+                                        "media": [],
+                                        "minutes": 0,
+                                        "quiz": null,
+                                        "requires": [],
+                                        "rev": "f889c5143746c82e1039b35d887c3204",
+                                        "title": {
+                                            "ar": "الدرس 3-10",
+                                            "en": "Lesson 3-10"
+                                        },
+                                        "type": "lesson"
+                                    },
+                                    {
+                                        "cooldownHours": 24,
+                                        "description": {
+                                            "ar": "",
+                                            "en": ""
+                                        },
+                                        "durationMinutes": 30,
+                                        "id": "X-EX-1M7K83MV",
+                                        "maxAttempts": 3,
+                                        "passMark": 2,
+                                        "questionCount": 3,
+                                        "required": true,
+                                        "requires": [],
+                                        "rev": "06900cef756e08df62556e01d88790af",
+                                        "title": {
+                                            "ar": "امتحان الوحدة الثالثة",
+                                            "en": "Unit 3 exam"
+                                        },
+                                        "type": "exam"
+                                    }
+                                ],
+                                "minLessons": 0,
+                                "optional": false,
+                                "ordered": true,
+                                "requires": [],
+                                "title": {
+                                    "ar": "الوحدة 3",
+                                    "en": "Unit 3"
+                                }
+                            }
+                        ]
+                    }
+                ],
+                "title": {
+                    "ar": "مستوى من الواجهة",
+                    "en": "Level from the page"
+                }
+            }
+        ],
+        "minReader": 1,
+        "schema": 1
+    },
+    "recording": {
+        "lesson": "X-LS-1R9934S5",
+        "id": "X-MD-T7ZAXZ1N",
+        "base64": "SUQzBAAAAAAAAP/7kGQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP/7kGQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP/7kGQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP/7kGQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP/7kGQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP/7kGQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP/7kGQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP/7kGQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP/7kGQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP/7kGQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP/7kGQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP/7kGQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=="
+    },
+    "lessons": {
+        "X-LS-YM2K8P05": {
+            "blocks": [
+                {
+                    "language": "ar",
+                    "level": 2,
+                    "text": {
+                        "ar": "درس"
+                    },
+                    "type": "heading"
+                },
+                {
+                    "language": "ar",
+                    "text": {
+                        "ar": "نص الدرس رقم 1"
+                    },
+                    "type": "paragraph"
+                },
+                {
+                    "language": "en",
+                    "level": 2,
+                    "text": {
+                        "en": "Lesson"
+                    },
+                    "type": "heading"
+                },
+                {
+                    "language": "en",
+                    "text": {
+                        "en": "Text 1"
+                    },
+                    "type": "paragraph"
+                }
+            ],
+            "description": {
+                "ar": "",
+                "en": ""
+            },
+            "id": "X-LS-YM2K8P05",
+            "kind": "lesson",
+            "media": [],
+            "minutes": 0,
+            "quiz": {
+                "passMark": 1,
+                "questions": [
+                    {
+                        "answer": "OE8H6",
+                        "explanation": {
+                            "ar": "",
+                            "en": ""
+                        },
+                        "id": "X-QN-QVNDPX3R",
+                        "options": [
+                            {
+                                "id": "OE8H6",
+                                "text": {
+                                    "ar": "صح",
+                                    "en": ""
+                                }
+                            },
+                            {
+                                "id": "OGFY4",
+                                "text": {
+                                    "ar": "خطأ",
+                                    "en": ""
+                                }
+                            }
+                        ],
+                        "prompt": {
+                            "ar": "سؤال قصير",
+                            "en": ""
+                        },
+                        "reference": "",
+                        "type": "true_false"
+                    }
+                ]
+            },
+            "references": [
+                "مرجع اصطناعي"
+            ],
+            "schema": 1,
+            "title": {
+                "ar": "الدرس 1-1",
+                "en": "Lesson 1-1"
+            }
+        },
+        "X-LS-1R9934S5": {
+            "blocks": [
+                {
+                    "language": "ar",
+                    "level": 2,
+                    "text": {
+                        "ar": "درس"
+                    },
+                    "type": "heading"
+                },
+                {
+                    "language": "ar",
+                    "text": {
+                        "ar": "نص الدرس رقم 2"
+                    },
+                    "type": "paragraph"
+                },
+                {
+                    "language": "en",
+                    "level": 2,
+                    "text": {
+                        "en": "Lesson"
+                    },
+                    "type": "heading"
+                },
+                {
+                    "language": "en",
+                    "text": {
+                        "en": "Text 2"
+                    },
+                    "type": "paragraph"
+                }
+            ],
+            "description": {
+                "ar": "",
+                "en": ""
+            },
+            "id": "X-LS-1R9934S5",
+            "kind": "lesson",
+            "media": [
+                {
+                    "bytes": 5014,
+                    "durationSeconds": 12,
+                    "id": "X-MD-T7ZAXZ1N",
+                    "language": "ar",
+                    "sha256": "c7d321216958507784efeb44d4f070255775ed7d95c1df675690086be426b42e",
+                    "type": "audio"
+                }
+            ],
+            "minutes": 0,
+            "quiz": null,
+            "references": [
+                "مرجع اصطناعي"
+            ],
+            "schema": 1,
+            "title": {
+                "ar": "الدرس 1-2",
+                "en": "Lesson 1-2"
+            }
+        },
+        "X-LS-J9XNETRB": {
+            "blocks": [
+                {
+                    "language": "ar",
+                    "level": 2,
+                    "text": {
+                        "ar": "درس"
+                    },
+                    "type": "heading"
+                },
+                {
+                    "language": "ar",
+                    "text": {
+                        "ar": "نص الدرس رقم 3"
+                    },
+                    "type": "paragraph"
+                },
+                {
+                    "language": "en",
+                    "level": 2,
+                    "text": {
+                        "en": "Lesson"
+                    },
+                    "type": "heading"
+                },
+                {
+                    "language": "en",
+                    "text": {
+                        "en": "Text 3"
+                    },
+                    "type": "paragraph"
+                }
+            ],
+            "description": {
+                "ar": "",
+                "en": ""
+            },
+            "id": "X-LS-J9XNETRB",
+            "kind": "lesson",
+            "media": [],
+            "minutes": 0,
+            "quiz": null,
+            "references": [
+                "مرجع اصطناعي"
+            ],
+            "schema": 1,
+            "title": {
+                "ar": "الدرس 1-3",
+                "en": "Lesson 1-3"
+            }
+        },
+        "X-LS-SM4WEK4Y": {
+            "blocks": [
+                {
+                    "language": "ar",
+                    "level": 2,
+                    "text": {
+                        "ar": "درس"
+                    },
+                    "type": "heading"
+                },
+                {
+                    "language": "ar",
+                    "text": {
+                        "ar": "نص الدرس رقم 4"
+                    },
+                    "type": "paragraph"
+                },
+                {
+                    "language": "en",
+                    "level": 2,
+                    "text": {
+                        "en": "Lesson"
+                    },
+                    "type": "heading"
+                },
+                {
+                    "language": "en",
+                    "text": {
+                        "en": "Text 4"
+                    },
+                    "type": "paragraph"
+                }
+            ],
+            "description": {
+                "ar": "",
+                "en": ""
+            },
+            "id": "X-LS-SM4WEK4Y",
+            "kind": "lesson",
+            "media": [],
+            "minutes": 0,
+            "quiz": null,
+            "references": [
+                "مرجع اصطناعي"
+            ],
+            "schema": 1,
+            "title": {
+                "ar": "الدرس 1-4",
+                "en": "Lesson 1-4"
+            }
+        },
+        "X-LS-Y1TVQTG9": {
+            "blocks": [
+                {
+                    "language": "ar",
+                    "level": 2,
+                    "text": {
+                        "ar": "درس"
+                    },
+                    "type": "heading"
+                },
+                {
+                    "language": "ar",
+                    "text": {
+                        "ar": "نص الدرس رقم 5"
+                    },
+                    "type": "paragraph"
+                },
+                {
+                    "language": "en",
+                    "level": 2,
+                    "text": {
+                        "en": "Lesson"
+                    },
+                    "type": "heading"
+                },
+                {
+                    "language": "en",
+                    "text": {
+                        "en": "Text 5"
+                    },
+                    "type": "paragraph"
+                }
+            ],
+            "description": {
+                "ar": "",
+                "en": ""
+            },
+            "id": "X-LS-Y1TVQTG9",
+            "kind": "lesson",
+            "media": [],
+            "minutes": 0,
+            "quiz": null,
+            "references": [
+                "مرجع اصطناعي"
+            ],
+            "schema": 1,
+            "title": {
+                "ar": "الدرس 1-5",
+                "en": "Lesson 1-5"
+            }
+        },
+        "X-LS-XVW5AY7V": {
+            "blocks": [
+                {
+                    "language": "ar",
+                    "level": 2,
+                    "text": {
+                        "ar": "درس"
+                    },
+                    "type": "heading"
+                },
+                {
+                    "language": "ar",
+                    "text": {
+                        "ar": "نص الدرس رقم 6"
+                    },
+                    "type": "paragraph"
+                },
+                {
+                    "language": "en",
+                    "level": 2,
+                    "text": {
+                        "en": "Lesson"
+                    },
+                    "type": "heading"
+                },
+                {
+                    "language": "en",
+                    "text": {
+                        "en": "Text 6"
+                    },
+                    "type": "paragraph"
+                }
+            ],
+            "description": {
+                "ar": "",
+                "en": ""
+            },
+            "id": "X-LS-XVW5AY7V",
+            "kind": "lesson",
+            "media": [],
+            "minutes": 0,
+            "quiz": null,
+            "references": [
+                "مرجع اصطناعي"
+            ],
+            "schema": 1,
+            "title": {
+                "ar": "الدرس 1-6",
+                "en": "Lesson 1-6"
+            }
+        },
+        "X-LS-9D2G8WPB": {
+            "blocks": [
+                {
+                    "language": "ar",
+                    "level": 2,
+                    "text": {
+                        "ar": "درس"
+                    },
+                    "type": "heading"
+                },
+                {
+                    "language": "ar",
+                    "text": {
+                        "ar": "نص الدرس رقم 7"
+                    },
+                    "type": "paragraph"
+                },
+                {
+                    "language": "en",
+                    "level": 2,
+                    "text": {
+                        "en": "Lesson"
+                    },
+                    "type": "heading"
+                },
+                {
+                    "language": "en",
+                    "text": {
+                        "en": "Text 7"
+                    },
+                    "type": "paragraph"
+                }
+            ],
+            "description": {
+                "ar": "",
+                "en": ""
+            },
+            "id": "X-LS-9D2G8WPB",
+            "kind": "lesson",
+            "media": [],
+            "minutes": 0,
+            "quiz": null,
+            "references": [
+                "مرجع اصطناعي"
+            ],
+            "schema": 1,
+            "title": {
+                "ar": "الدرس 1-7",
+                "en": "Lesson 1-7"
+            }
+        },
+        "X-LS-HFFJC4ZJ": {
+            "blocks": [
+                {
+                    "language": "ar",
+                    "level": 2,
+                    "text": {
+                        "ar": "درس"
+                    },
+                    "type": "heading"
+                },
+                {
+                    "language": "ar",
+                    "text": {
+                        "ar": "نص الدرس رقم 8"
+                    },
+                    "type": "paragraph"
+                },
+                {
+                    "language": "en",
+                    "level": 2,
+                    "text": {
+                        "en": "Lesson"
+                    },
+                    "type": "heading"
+                },
+                {
+                    "language": "en",
+                    "text": {
+                        "en": "Text 8"
+                    },
+                    "type": "paragraph"
+                }
+            ],
+            "description": {
+                "ar": "",
+                "en": ""
+            },
+            "id": "X-LS-HFFJC4ZJ",
+            "kind": "lesson",
+            "media": [],
+            "minutes": 0,
+            "quiz": null,
+            "references": [
+                "مرجع اصطناعي"
+            ],
+            "schema": 1,
+            "title": {
+                "ar": "الدرس 1-8",
+                "en": "Lesson 1-8"
+            }
+        },
+        "X-LS-97A589FH": {
+            "blocks": [
+                {
+                    "language": "ar",
+                    "level": 2,
+                    "text": {
+                        "ar": "درس"
+                    },
+                    "type": "heading"
+                },
+                {
+                    "language": "ar",
+                    "text": {
+                        "ar": "نص الدرس رقم 9"
+                    },
+                    "type": "paragraph"
+                },
+                {
+                    "language": "en",
+                    "level": 2,
+                    "text": {
+                        "en": "Lesson"
+                    },
+                    "type": "heading"
+                },
+                {
+                    "language": "en",
+                    "text": {
+                        "en": "Text 9"
+                    },
+                    "type": "paragraph"
+                }
+            ],
+            "description": {
+                "ar": "",
+                "en": ""
+            },
+            "id": "X-LS-97A589FH",
+            "kind": "lesson",
+            "media": [],
+            "minutes": 0,
+            "quiz": null,
+            "references": [
+                "مرجع اصطناعي"
+            ],
+            "schema": 1,
+            "title": {
+                "ar": "الدرس 1-9",
+                "en": "Lesson 1-9"
+            }
+        },
+        "X-LS-P6R391XB": {
+            "blocks": [
+                {
+                    "language": "ar",
+                    "level": 2,
+                    "text": {
+                        "ar": "درس"
+                    },
+                    "type": "heading"
+                },
+                {
+                    "language": "ar",
+                    "text": {
+                        "ar": "نص الدرس رقم 10"
+                    },
+                    "type": "paragraph"
+                },
+                {
+                    "language": "en",
+                    "level": 2,
+                    "text": {
+                        "en": "Lesson"
+                    },
+                    "type": "heading"
+                },
+                {
+                    "language": "en",
+                    "text": {
+                        "en": "Text 10"
+                    },
+                    "type": "paragraph"
+                }
+            ],
+            "description": {
+                "ar": "",
+                "en": ""
+            },
+            "id": "X-LS-P6R391XB",
+            "kind": "lesson",
+            "media": [],
+            "minutes": 0,
+            "quiz": null,
+            "references": [
+                "مرجع اصطناعي"
+            ],
+            "schema": 1,
+            "title": {
+                "ar": "الدرس 1-10",
+                "en": "Lesson 1-10"
+            }
+        },
+        "X-LS-E84JJ1H0": {
+            "blocks": [
+                {
+                    "language": "ar",
+                    "level": 2,
+                    "text": {
+                        "ar": "درس"
+                    },
+                    "type": "heading"
+                },
+                {
+                    "language": "ar",
+                    "text": {
+                        "ar": "نص الدرس رقم 11"
+                    },
+                    "type": "paragraph"
+                },
+                {
+                    "language": "en",
+                    "level": 2,
+                    "text": {
+                        "en": "Lesson"
+                    },
+                    "type": "heading"
+                },
+                {
+                    "language": "en",
+                    "text": {
+                        "en": "Text 11"
+                    },
+                    "type": "paragraph"
+                }
+            ],
+            "description": {
+                "ar": "",
+                "en": ""
+            },
+            "id": "X-LS-E84JJ1H0",
+            "kind": "lesson",
+            "media": [],
+            "minutes": 0,
+            "quiz": null,
+            "references": [
+                "مرجع اصطناعي"
+            ],
+            "schema": 1,
+            "title": {
+                "ar": "الدرس 2-1",
+                "en": "Lesson 2-1"
+            }
+        },
+        "X-LS-GA4C8PJR": {
+            "blocks": [
+                {
+                    "language": "ar",
+                    "level": 2,
+                    "text": {
+                        "ar": "درس"
+                    },
+                    "type": "heading"
+                },
+                {
+                    "language": "ar",
+                    "text": {
+                        "ar": "نص الدرس رقم 12"
+                    },
+                    "type": "paragraph"
+                },
+                {
+                    "language": "en",
+                    "level": 2,
+                    "text": {
+                        "en": "Lesson"
+                    },
+                    "type": "heading"
+                },
+                {
+                    "language": "en",
+                    "text": {
+                        "en": "Text 12"
+                    },
+                    "type": "paragraph"
+                }
+            ],
+            "description": {
+                "ar": "",
+                "en": ""
+            },
+            "id": "X-LS-GA4C8PJR",
+            "kind": "lesson",
+            "media": [],
+            "minutes": 0,
+            "quiz": null,
+            "references": [
+                "مرجع اصطناعي"
+            ],
+            "schema": 1,
+            "title": {
+                "ar": "الدرس 2-2",
+                "en": "Lesson 2-2"
+            }
+        },
+        "X-LS-1DMPXJ8A": {
+            "blocks": [
+                {
+                    "language": "ar",
+                    "level": 2,
+                    "text": {
+                        "ar": "درس"
+                    },
+                    "type": "heading"
+                },
+                {
+                    "language": "ar",
+                    "text": {
+                        "ar": "نص الدرس رقم 13"
+                    },
+                    "type": "paragraph"
+                },
+                {
+                    "language": "en",
+                    "level": 2,
+                    "text": {
+                        "en": "Lesson"
+                    },
+                    "type": "heading"
+                },
+                {
+                    "language": "en",
+                    "text": {
+                        "en": "Text 13"
+                    },
+                    "type": "paragraph"
+                }
+            ],
+            "description": {
+                "ar": "",
+                "en": ""
+            },
+            "id": "X-LS-1DMPXJ8A",
+            "kind": "lesson",
+            "media": [],
+            "minutes": 0,
+            "quiz": null,
+            "references": [
+                "مرجع اصطناعي"
+            ],
+            "schema": 1,
+            "title": {
+                "ar": "الدرس 2-3",
+                "en": "Lesson 2-3"
+            }
+        },
+        "X-LS-H3SBMG50": {
+            "blocks": [
+                {
+                    "language": "ar",
+                    "level": 2,
+                    "text": {
+                        "ar": "درس"
+                    },
+                    "type": "heading"
+                },
+                {
+                    "language": "ar",
+                    "text": {
+                        "ar": "نص الدرس رقم 14"
+                    },
+                    "type": "paragraph"
+                },
+                {
+                    "language": "en",
+                    "level": 2,
+                    "text": {
+                        "en": "Lesson"
+                    },
+                    "type": "heading"
+                },
+                {
+                    "language": "en",
+                    "text": {
+                        "en": "Text 14"
+                    },
+                    "type": "paragraph"
+                }
+            ],
+            "description": {
+                "ar": "",
+                "en": ""
+            },
+            "id": "X-LS-H3SBMG50",
+            "kind": "lesson",
+            "media": [],
+            "minutes": 0,
+            "quiz": null,
+            "references": [
+                "مرجع اصطناعي"
+            ],
+            "schema": 1,
+            "title": {
+                "ar": "الدرس 2-4",
+                "en": "Lesson 2-4"
+            }
+        },
+        "X-LS-1W22X3G9": {
+            "blocks": [
+                {
+                    "language": "ar",
+                    "level": 2,
+                    "text": {
+                        "ar": "درس"
+                    },
+                    "type": "heading"
+                },
+                {
+                    "language": "ar",
+                    "text": {
+                        "ar": "نص الدرس رقم 15"
+                    },
+                    "type": "paragraph"
+                },
+                {
+                    "language": "en",
+                    "level": 2,
+                    "text": {
+                        "en": "Lesson"
+                    },
+                    "type": "heading"
+                },
+                {
+                    "language": "en",
+                    "text": {
+                        "en": "Text 15"
+                    },
+                    "type": "paragraph"
+                }
+            ],
+            "description": {
+                "ar": "",
+                "en": ""
+            },
+            "id": "X-LS-1W22X3G9",
+            "kind": "lesson",
+            "media": [],
+            "minutes": 0,
+            "quiz": null,
+            "references": [
+                "مرجع اصطناعي"
+            ],
+            "schema": 1,
+            "title": {
+                "ar": "الدرس 2-5",
+                "en": "Lesson 2-5"
+            }
+        },
+        "X-LS-PD5Q53Q5": {
+            "blocks": [
+                {
+                    "language": "ar",
+                    "level": 2,
+                    "text": {
+                        "ar": "درس"
+                    },
+                    "type": "heading"
+                },
+                {
+                    "language": "ar",
+                    "text": {
+                        "ar": "نص الدرس رقم 16"
+                    },
+                    "type": "paragraph"
+                },
+                {
+                    "language": "en",
+                    "level": 2,
+                    "text": {
+                        "en": "Lesson"
+                    },
+                    "type": "heading"
+                },
+                {
+                    "language": "en",
+                    "text": {
+                        "en": "Text 16"
+                    },
+                    "type": "paragraph"
+                }
+            ],
+            "description": {
+                "ar": "",
+                "en": ""
+            },
+            "id": "X-LS-PD5Q53Q5",
+            "kind": "lesson",
+            "media": [],
+            "minutes": 0,
+            "quiz": null,
+            "references": [
+                "مرجع اصطناعي"
+            ],
+            "schema": 1,
+            "title": {
+                "ar": "الدرس 2-6",
+                "en": "Lesson 2-6"
+            }
+        },
+        "X-LS-X0XTS5DM": {
+            "blocks": [
+                {
+                    "language": "ar",
+                    "level": 2,
+                    "text": {
+                        "ar": "درس"
+                    },
+                    "type": "heading"
+                },
+                {
+                    "language": "ar",
+                    "text": {
+                        "ar": "نص الدرس رقم 17"
+                    },
+                    "type": "paragraph"
+                },
+                {
+                    "language": "en",
+                    "level": 2,
+                    "text": {
+                        "en": "Lesson"
+                    },
+                    "type": "heading"
+                },
+                {
+                    "language": "en",
+                    "text": {
+                        "en": "Text 17"
+                    },
+                    "type": "paragraph"
+                }
+            ],
+            "description": {
+                "ar": "",
+                "en": ""
+            },
+            "id": "X-LS-X0XTS5DM",
+            "kind": "lesson",
+            "media": [],
+            "minutes": 0,
+            "quiz": null,
+            "references": [
+                "مرجع اصطناعي"
+            ],
+            "schema": 1,
+            "title": {
+                "ar": "الدرس 2-7",
+                "en": "Lesson 2-7"
+            }
+        },
+        "X-LS-5CAX6G5B": {
+            "blocks": [
+                {
+                    "language": "ar",
+                    "level": 2,
+                    "text": {
+                        "ar": "درس"
+                    },
+                    "type": "heading"
+                },
+                {
+                    "language": "ar",
+                    "text": {
+                        "ar": "نص الدرس رقم 18"
+                    },
+                    "type": "paragraph"
+                },
+                {
+                    "language": "en",
+                    "level": 2,
+                    "text": {
+                        "en": "Lesson"
+                    },
+                    "type": "heading"
+                },
+                {
+                    "language": "en",
+                    "text": {
+                        "en": "Text 18"
+                    },
+                    "type": "paragraph"
+                }
+            ],
+            "description": {
+                "ar": "",
+                "en": ""
+            },
+            "id": "X-LS-5CAX6G5B",
+            "kind": "lesson",
+            "media": [],
+            "minutes": 0,
+            "quiz": null,
+            "references": [
+                "مرجع اصطناعي"
+            ],
+            "schema": 1,
+            "title": {
+                "ar": "الدرس 2-8",
+                "en": "Lesson 2-8"
+            }
+        },
+        "X-LS-H7GNW83B": {
+            "blocks": [
+                {
+                    "language": "ar",
+                    "level": 2,
+                    "text": {
+                        "ar": "درس"
+                    },
+                    "type": "heading"
+                },
+                {
+                    "language": "ar",
+                    "text": {
+                        "ar": "نص الدرس رقم 19"
+                    },
+                    "type": "paragraph"
+                },
+                {
+                    "language": "en",
+                    "level": 2,
+                    "text": {
+                        "en": "Lesson"
+                    },
+                    "type": "heading"
+                },
+                {
+                    "language": "en",
+                    "text": {
+                        "en": "Text 19"
+                    },
+                    "type": "paragraph"
+                }
+            ],
+            "description": {
+                "ar": "",
+                "en": ""
+            },
+            "id": "X-LS-H7GNW83B",
+            "kind": "lesson",
+            "media": [],
+            "minutes": 0,
+            "quiz": null,
+            "references": [
+                "مرجع اصطناعي"
+            ],
+            "schema": 1,
+            "title": {
+                "ar": "الدرس 2-9",
+                "en": "Lesson 2-9"
+            }
+        },
+        "X-LS-3TWMFMDV": {
+            "blocks": [
+                {
+                    "language": "ar",
+                    "level": 2,
+                    "text": {
+                        "ar": "درس"
+                    },
+                    "type": "heading"
+                },
+                {
+                    "language": "ar",
+                    "text": {
+                        "ar": "نص الدرس رقم 20"
+                    },
+                    "type": "paragraph"
+                },
+                {
+                    "language": "en",
+                    "level": 2,
+                    "text": {
+                        "en": "Lesson"
+                    },
+                    "type": "heading"
+                },
+                {
+                    "language": "en",
+                    "text": {
+                        "en": "Text 20"
+                    },
+                    "type": "paragraph"
+                }
+            ],
+            "description": {
+                "ar": "",
+                "en": ""
+            },
+            "id": "X-LS-3TWMFMDV",
+            "kind": "lesson",
+            "media": [],
+            "minutes": 0,
+            "quiz": null,
+            "references": [
+                "مرجع اصطناعي"
+            ],
+            "schema": 1,
+            "title": {
+                "ar": "الدرس 2-10",
+                "en": "Lesson 2-10"
+            }
+        },
+        "X-LS-Q8J5BGVH": {
+            "blocks": [
+                {
+                    "language": "ar",
+                    "level": 2,
+                    "text": {
+                        "ar": "درس"
+                    },
+                    "type": "heading"
+                },
+                {
+                    "language": "ar",
+                    "text": {
+                        "ar": "نص الدرس رقم 21"
+                    },
+                    "type": "paragraph"
+                },
+                {
+                    "language": "en",
+                    "level": 2,
+                    "text": {
+                        "en": "Lesson"
+                    },
+                    "type": "heading"
+                },
+                {
+                    "language": "en",
+                    "text": {
+                        "en": "Text 21"
+                    },
+                    "type": "paragraph"
+                }
+            ],
+            "description": {
+                "ar": "",
+                "en": ""
+            },
+            "id": "X-LS-Q8J5BGVH",
+            "kind": "lesson",
+            "media": [],
+            "minutes": 0,
+            "quiz": null,
+            "references": [
+                "مرجع اصطناعي"
+            ],
+            "schema": 1,
+            "title": {
+                "ar": "الدرس 3-1",
+                "en": "Lesson 3-1"
+            }
+        },
+        "X-LS-PDB8K3F9": {
+            "blocks": [
+                {
+                    "language": "ar",
+                    "level": 2,
+                    "text": {
+                        "ar": "درس"
+                    },
+                    "type": "heading"
+                },
+                {
+                    "language": "ar",
+                    "text": {
+                        "ar": "نص الدرس رقم 22"
+                    },
+                    "type": "paragraph"
+                },
+                {
+                    "language": "en",
+                    "level": 2,
+                    "text": {
+                        "en": "Lesson"
+                    },
+                    "type": "heading"
+                },
+                {
+                    "language": "en",
+                    "text": {
+                        "en": "Text 22"
+                    },
+                    "type": "paragraph"
+                }
+            ],
+            "description": {
+                "ar": "",
+                "en": ""
+            },
+            "id": "X-LS-PDB8K3F9",
+            "kind": "lesson",
+            "media": [],
+            "minutes": 0,
+            "quiz": null,
+            "references": [
+                "مرجع اصطناعي"
+            ],
+            "schema": 1,
+            "title": {
+                "ar": "الدرس 3-2",
+                "en": "Lesson 3-2"
+            }
+        },
+        "X-LS-Z6Q9C03E": {
+            "blocks": [
+                {
+                    "language": "ar",
+                    "level": 2,
+                    "text": {
+                        "ar": "درس"
+                    },
+                    "type": "heading"
+                },
+                {
+                    "language": "ar",
+                    "text": {
+                        "ar": "نص الدرس رقم 23"
+                    },
+                    "type": "paragraph"
+                },
+                {
+                    "language": "en",
+                    "level": 2,
+                    "text": {
+                        "en": "Lesson"
+                    },
+                    "type": "heading"
+                },
+                {
+                    "language": "en",
+                    "text": {
+                        "en": "Text 23"
+                    },
+                    "type": "paragraph"
+                }
+            ],
+            "description": {
+                "ar": "",
+                "en": ""
+            },
+            "id": "X-LS-Z6Q9C03E",
+            "kind": "lesson",
+            "media": [],
+            "minutes": 0,
+            "quiz": null,
+            "references": [
+                "مرجع اصطناعي"
+            ],
+            "schema": 1,
+            "title": {
+                "ar": "الدرس 3-3",
+                "en": "Lesson 3-3"
+            }
+        },
+        "X-LS-ESK7QTAT": {
+            "blocks": [
+                {
+                    "language": "ar",
+                    "level": 2,
+                    "text": {
+                        "ar": "درس"
+                    },
+                    "type": "heading"
+                },
+                {
+                    "language": "ar",
+                    "text": {
+                        "ar": "نص الدرس رقم 24"
+                    },
+                    "type": "paragraph"
+                },
+                {
+                    "language": "en",
+                    "level": 2,
+                    "text": {
+                        "en": "Lesson"
+                    },
+                    "type": "heading"
+                },
+                {
+                    "language": "en",
+                    "text": {
+                        "en": "Text 24"
+                    },
+                    "type": "paragraph"
+                }
+            ],
+            "description": {
+                "ar": "",
+                "en": ""
+            },
+            "id": "X-LS-ESK7QTAT",
+            "kind": "lesson",
+            "media": [],
+            "minutes": 0,
+            "quiz": null,
+            "references": [
+                "مرجع اصطناعي"
+            ],
+            "schema": 1,
+            "title": {
+                "ar": "الدرس 3-4",
+                "en": "Lesson 3-4"
+            }
+        },
+        "X-LS-HZPVWH0X": {
+            "blocks": [
+                {
+                    "language": "ar",
+                    "level": 2,
+                    "text": {
+                        "ar": "درس"
+                    },
+                    "type": "heading"
+                },
+                {
+                    "language": "ar",
+                    "text": {
+                        "ar": "نص الدرس رقم 25"
+                    },
+                    "type": "paragraph"
+                },
+                {
+                    "language": "en",
+                    "level": 2,
+                    "text": {
+                        "en": "Lesson"
+                    },
+                    "type": "heading"
+                },
+                {
+                    "language": "en",
+                    "text": {
+                        "en": "Text 25"
+                    },
+                    "type": "paragraph"
+                }
+            ],
+            "description": {
+                "ar": "",
+                "en": ""
+            },
+            "id": "X-LS-HZPVWH0X",
+            "kind": "lesson",
+            "media": [],
+            "minutes": 0,
+            "quiz": null,
+            "references": [
+                "مرجع اصطناعي"
+            ],
+            "schema": 1,
+            "title": {
+                "ar": "الدرس 3-5",
+                "en": "Lesson 3-5"
+            }
+        },
+        "X-LS-ENPAHZYR": {
+            "blocks": [
+                {
+                    "language": "ar",
+                    "level": 2,
+                    "text": {
+                        "ar": "درس"
+                    },
+                    "type": "heading"
+                },
+                {
+                    "language": "ar",
+                    "text": {
+                        "ar": "نص الدرس رقم 26"
+                    },
+                    "type": "paragraph"
+                },
+                {
+                    "language": "en",
+                    "level": 2,
+                    "text": {
+                        "en": "Lesson"
+                    },
+                    "type": "heading"
+                },
+                {
+                    "language": "en",
+                    "text": {
+                        "en": "Text 26"
+                    },
+                    "type": "paragraph"
+                }
+            ],
+            "description": {
+                "ar": "",
+                "en": ""
+            },
+            "id": "X-LS-ENPAHZYR",
+            "kind": "lesson",
+            "media": [],
+            "minutes": 0,
+            "quiz": null,
+            "references": [
+                "مرجع اصطناعي"
+            ],
+            "schema": 1,
+            "title": {
+                "ar": "الدرس 3-6",
+                "en": "Lesson 3-6"
+            }
+        },
+        "X-LS-8BAW7XD3": {
+            "blocks": [
+                {
+                    "language": "ar",
+                    "level": 2,
+                    "text": {
+                        "ar": "درس"
+                    },
+                    "type": "heading"
+                },
+                {
+                    "language": "ar",
+                    "text": {
+                        "ar": "نص الدرس رقم 27"
+                    },
+                    "type": "paragraph"
+                },
+                {
+                    "language": "en",
+                    "level": 2,
+                    "text": {
+                        "en": "Lesson"
+                    },
+                    "type": "heading"
+                },
+                {
+                    "language": "en",
+                    "text": {
+                        "en": "Text 27"
+                    },
+                    "type": "paragraph"
+                }
+            ],
+            "description": {
+                "ar": "",
+                "en": ""
+            },
+            "id": "X-LS-8BAW7XD3",
+            "kind": "lesson",
+            "media": [],
+            "minutes": 0,
+            "quiz": null,
+            "references": [
+                "مرجع اصطناعي"
+            ],
+            "schema": 1,
+            "title": {
+                "ar": "الدرس 3-7",
+                "en": "Lesson 3-7"
+            }
+        },
+        "X-LS-Y9SN8VHQ": {
+            "blocks": [
+                {
+                    "language": "ar",
+                    "level": 2,
+                    "text": {
+                        "ar": "درس"
+                    },
+                    "type": "heading"
+                },
+                {
+                    "language": "ar",
+                    "text": {
+                        "ar": "نص الدرس رقم 28"
+                    },
+                    "type": "paragraph"
+                },
+                {
+                    "language": "en",
+                    "level": 2,
+                    "text": {
+                        "en": "Lesson"
+                    },
+                    "type": "heading"
+                },
+                {
+                    "language": "en",
+                    "text": {
+                        "en": "Text 28"
+                    },
+                    "type": "paragraph"
+                }
+            ],
+            "description": {
+                "ar": "",
+                "en": ""
+            },
+            "id": "X-LS-Y9SN8VHQ",
+            "kind": "lesson",
+            "media": [],
+            "minutes": 0,
+            "quiz": null,
+            "references": [
+                "مرجع اصطناعي"
+            ],
+            "schema": 1,
+            "title": {
+                "ar": "الدرس 3-8",
+                "en": "Lesson 3-8"
+            }
+        },
+        "X-LS-W25TQ43E": {
+            "blocks": [
+                {
+                    "language": "ar",
+                    "level": 2,
+                    "text": {
+                        "ar": "درس"
+                    },
+                    "type": "heading"
+                },
+                {
+                    "language": "ar",
+                    "text": {
+                        "ar": "نص الدرس رقم 29"
+                    },
+                    "type": "paragraph"
+                },
+                {
+                    "language": "en",
+                    "level": 2,
+                    "text": {
+                        "en": "Lesson"
+                    },
+                    "type": "heading"
+                },
+                {
+                    "language": "en",
+                    "text": {
+                        "en": "Text 29"
+                    },
+                    "type": "paragraph"
+                }
+            ],
+            "description": {
+                "ar": "",
+                "en": ""
+            },
+            "id": "X-LS-W25TQ43E",
+            "kind": "lesson",
+            "media": [],
+            "minutes": 0,
+            "quiz": null,
+            "references": [
+                "مرجع اصطناعي"
+            ],
+            "schema": 1,
+            "title": {
+                "ar": "الدرس 3-9",
+                "en": "Lesson 3-9"
+            }
+        },
+        "X-LS-KRVYKT56": {
+            "blocks": [
+                {
+                    "language": "ar",
+                    "level": 2,
+                    "text": {
+                        "ar": "درس"
+                    },
+                    "type": "heading"
+                },
+                {
+                    "language": "ar",
+                    "text": {
+                        "ar": "نص الدرس رقم 30"
+                    },
+                    "type": "paragraph"
+                },
+                {
+                    "language": "en",
+                    "level": 2,
+                    "text": {
+                        "en": "Lesson"
+                    },
+                    "type": "heading"
+                },
+                {
+                    "language": "en",
+                    "text": {
+                        "en": "Text 30"
+                    },
+                    "type": "paragraph"
+                }
+            ],
+            "description": {
+                "ar": "",
+                "en": ""
+            },
+            "id": "X-LS-KRVYKT56",
+            "kind": "lesson",
+            "media": [],
+            "minutes": 0,
+            "quiz": null,
+            "references": [
+                "مرجع اصطناعي"
+            ],
+            "schema": 1,
+            "title": {
+                "ar": "الدرس 3-10",
+                "en": "Lesson 3-10"
+            }
+        }
+    },
+    "exams": {
+        "X-EX-MK31ZEC2": {
+            "attempt": {
+                "examId": "X-EX-MK31ZEC2",
+                "version": 1,
+                "attemptId": "c1.X-EX-MK31ZEC2.1.1797907982.660b42dd269d7e34.6400cc464d01f3e4c1642a519d842cfc",
+                "startedAt": 1797907982,
+                "expiresAt": 1797909782,
+                "questionCount": 3,
+                "passMark": 2,
+                "questions": [
+                    {
+                        "id": "X-QN-3G3N5YHY",
+                        "type": "ordering",
+                        "prompt": {
+                            "ar": "سؤال ترتيب after a lesson",
+                            "en": ""
+                        },
+                        "options": [
+                            {
+                                "id": "O5X3J",
+                                "text": {
+                                    "ar": "ثالثًا",
+                                    "en": ""
+                                }
+                            },
+                            {
+                                "id": "OZ21W",
+                                "text": {
+                                    "ar": "ثانيًا",
+                                    "en": ""
+                                }
+                            },
+                            {
+                                "id": "OXGNV",
+                                "text": {
+                                    "ar": "أولًا",
+                                    "en": ""
+                                }
+                            }
+                        ]
+                    },
+                    {
+                        "id": "X-QN-AVA2W6B9",
+                        "type": "multiple_choice",
+                        "prompt": {
+                            "ar": "سؤال اختيار after a lesson",
+                            "en": ""
+                        },
+                        "options": [
+                            {
+                                "id": "OFJKD",
+                                "text": {
+                                    "ar": "خطأ",
+                                    "en": ""
+                                }
+                            },
+                            {
+                                "id": "O85PC",
+                                "text": {
+                                    "ar": "خطأ آخر",
+                                    "en": ""
+                                }
+                            },
+                            {
+                                "id": "O2JPM",
+                                "text": {
+                                    "ar": "صواب",
+                                    "en": ""
+                                }
+                            }
+                        ]
+                    },
+                    {
+                        "id": "X-QN-GQ6FHZM6",
+                        "type": "matching",
+                        "prompt": {
+                            "ar": "سؤال توصيل after a lesson",
+                            "en": ""
+                        },
+                        "options": [
+                            {
+                                "id": "ODK73",
+                                "text": {
+                                    "ar": "أ",
+                                    "en": ""
+                                }
+                            },
+                            {
+                                "id": "O4Y9D",
+                                "text": {
+                                    "ar": "ب",
+                                    "en": ""
+                                }
+                            }
+                        ],
+                        "matches": [
+                            {
+                                "id": "O2WPH",
+                                "text": {
+                                    "ar": "١",
+                                    "en": ""
+                                }
+                            },
+                            {
+                                "id": "OFH5A",
+                                "text": {
+                                    "ar": "٢",
+                                    "en": ""
+                                }
+                            }
+                        ]
+                    }
+                ]
+            },
+            "answers": {
+                "X-QN-3G3N5YHY": "OXGNV,OZ21W,O5X3J",
+                "X-QN-AVA2W6B9": "O2JPM",
+                "X-QN-GQ6FHZM6": "ODK73:O2WPH,O4Y9D:OFH5A"
+            },
+            "result": {
+                "examId": "X-EX-MK31ZEC2",
+                "version": 1,
+                "attemptId": "c1.X-EX-MK31ZEC2.1.1797907982.660b42dd269d7e34.6400cc464d01f3e4c1642a519d842cfc",
+                "score": 3,
+                "total": 3,
+                "passMark": 2,
+                "percent": 100,
+                "passed": true,
+                "review": [
+                    {
+                        "id": "X-QN-3G3N5YHY",
+                        "given": "OXGNV,OZ21W,O5X3J",
+                        "correct": true,
+                        "answer": "OXGNV,OZ21W,O5X3J",
+                        "feedback": {
+                            "ar": "",
+                            "en": ""
+                        },
+                        "reference": ""
+                    },
+                    {
+                        "id": "X-QN-AVA2W6B9",
+                        "given": "O2JPM",
+                        "correct": true,
+                        "answer": "O2JPM",
+                        "feedback": {
+                            "ar": "شرح-سري",
+                            "en": ""
+                        },
+                        "reference": ""
+                    },
+                    {
+                        "id": "X-QN-GQ6FHZM6",
+                        "given": "O4Y9D:OFH5A,ODK73:O2WPH",
+                        "correct": true,
+                        "answer": "O4Y9D:OFH5A,ODK73:O2WPH",
+                        "feedback": {
+                            "ar": "",
+                            "en": ""
+                        },
+                        "reference": ""
+                    }
+                ],
+                "replayed": false
+            }
+        },
+        "X-EX-EEV83TWY": {
+            "attempt": {
+                "examId": "X-EX-EEV83TWY",
+                "version": 1,
+                "attemptId": "c1.X-EX-EEV83TWY.1.1797907982.5208a4cf505a7158.7ca25c192eea15ab8e6ef46cfe79bb20",
+                "startedAt": 1797907982,
+                "expiresAt": 1797909782,
+                "questionCount": 3,
+                "passMark": 2,
+                "questions": [
+                    {
+                        "id": "X-QN-WHHSMAJ3",
+                        "type": "ordering",
+                        "prompt": {
+                            "ar": "سؤال ترتيب end of unit 1",
+                            "en": ""
+                        },
+                        "options": [
+                            {
+                                "id": "OSXMM",
+                                "text": {
+                                    "ar": "ثالثًا",
+                                    "en": ""
+                                }
+                            },
+                            {
+                                "id": "OXKCT",
+                                "text": {
+                                    "ar": "ثانيًا",
+                                    "en": ""
+                                }
+                            },
+                            {
+                                "id": "O1ZFJ",
+                                "text": {
+                                    "ar": "أولًا",
+                                    "en": ""
+                                }
+                            }
+                        ]
+                    },
+                    {
+                        "id": "X-QN-BN4NEY3W",
+                        "type": "matching",
+                        "prompt": {
+                            "ar": "سؤال توصيل end of unit 1",
+                            "en": ""
+                        },
+                        "options": [
+                            {
+                                "id": "OPT5B",
+                                "text": {
+                                    "ar": "أ",
+                                    "en": ""
+                                }
+                            },
+                            {
+                                "id": "OECX0",
+                                "text": {
+                                    "ar": "ب",
+                                    "en": ""
+                                }
+                            }
+                        ],
+                        "matches": [
+                            {
+                                "id": "O8XPT",
+                                "text": {
+                                    "ar": "٢",
+                                    "en": ""
+                                }
+                            },
+                            {
+                                "id": "O740K",
+                                "text": {
+                                    "ar": "١",
+                                    "en": ""
+                                }
+                            }
+                        ]
+                    },
+                    {
+                        "id": "X-QN-HRC8W0C3",
+                        "type": "multiple_choice",
+                        "prompt": {
+                            "ar": "سؤال اختيار end of unit 1",
+                            "en": ""
+                        },
+                        "options": [
+                            {
+                                "id": "OXEFT",
+                                "text": {
+                                    "ar": "صواب",
+                                    "en": ""
+                                }
+                            },
+                            {
+                                "id": "OQSGG",
+                                "text": {
+                                    "ar": "خطأ آخر",
+                                    "en": ""
+                                }
+                            },
+                            {
+                                "id": "O68VQ",
+                                "text": {
+                                    "ar": "خطأ",
+                                    "en": ""
+                                }
+                            }
+                        ]
+                    }
+                ]
+            },
+            "answers": {
+                "X-QN-WHHSMAJ3": "O1ZFJ,OXKCT,OSXMM",
+                "X-QN-BN4NEY3W": "OPT5B:O740K,OECX0:O8XPT",
+                "X-QN-HRC8W0C3": "OXEFT"
+            },
+            "result": {
+                "examId": "X-EX-EEV83TWY",
+                "version": 1,
+                "attemptId": "c1.X-EX-EEV83TWY.1.1797907982.5208a4cf505a7158.7ca25c192eea15ab8e6ef46cfe79bb20",
+                "score": 3,
+                "total": 3,
+                "passMark": 2,
+                "percent": 100,
+                "passed": true,
+                "review": [
+                    {
+                        "id": "X-QN-WHHSMAJ3",
+                        "given": "O1ZFJ,OXKCT,OSXMM",
+                        "correct": true,
+                        "answer": "O1ZFJ,OXKCT,OSXMM",
+                        "feedback": {
+                            "ar": "",
+                            "en": ""
+                        },
+                        "reference": ""
+                    },
+                    {
+                        "id": "X-QN-BN4NEY3W",
+                        "given": "OECX0:O8XPT,OPT5B:O740K",
+                        "correct": true,
+                        "answer": "OECX0:O8XPT,OPT5B:O740K",
+                        "feedback": {
+                            "ar": "",
+                            "en": ""
+                        },
+                        "reference": ""
+                    },
+                    {
+                        "id": "X-QN-HRC8W0C3",
+                        "given": "OXEFT",
+                        "correct": true,
+                        "answer": "OXEFT",
+                        "feedback": {
+                            "ar": "شرح-سري",
+                            "en": ""
+                        },
+                        "reference": ""
+                    }
+                ],
+                "replayed": false
+            }
+        },
+        "X-EX-1M7K83MV": {
+            "attempt": {
+                "examId": "X-EX-1M7K83MV",
+                "version": 1,
+                "attemptId": "c1.X-EX-1M7K83MV.1.1797907983.36239701c19b7719.7452a6889d64e3e8423625964ad9ace3",
+                "startedAt": 1797907983,
+                "expiresAt": 1797909783,
+                "questionCount": 3,
+                "passMark": 2,
+                "questions": [
+                    {
+                        "id": "X-QN-C7N4JCMP",
+                        "type": "ordering",
+                        "prompt": {
+                            "ar": "سؤال ترتيب end of unit 3",
+                            "en": ""
+                        },
+                        "options": [
+                            {
+                                "id": "OMAFK",
+                                "text": {
+                                    "ar": "ثالثًا",
+                                    "en": ""
+                                }
+                            },
+                            {
+                                "id": "O67TW",
+                                "text": {
+                                    "ar": "ثانيًا",
+                                    "en": ""
+                                }
+                            },
+                            {
+                                "id": "OY9QS",
+                                "text": {
+                                    "ar": "أولًا",
+                                    "en": ""
+                                }
+                            }
+                        ]
+                    },
+                    {
+                        "id": "X-QN-R5C6FWMN",
+                        "type": "multiple_choice",
+                        "prompt": {
+                            "ar": "سؤال اختيار end of unit 3",
+                            "en": ""
+                        },
+                        "options": [
+                            {
+                                "id": "O1XWM",
+                                "text": {
+                                    "ar": "صواب",
+                                    "en": ""
+                                }
+                            },
+                            {
+                                "id": "ODKZB",
+                                "text": {
+                                    "ar": "خطأ",
+                                    "en": ""
+                                }
+                            },
+                            {
+                                "id": "O69DM",
+                                "text": {
+                                    "ar": "خطأ آخر",
+                                    "en": ""
+                                }
+                            }
+                        ]
+                    },
+                    {
+                        "id": "X-QN-SH0TVDFX",
+                        "type": "matching",
+                        "prompt": {
+                            "ar": "سؤال توصيل end of unit 3",
+                            "en": ""
+                        },
+                        "options": [
+                            {
+                                "id": "O5SDM",
+                                "text": {
+                                    "ar": "ب",
+                                    "en": ""
+                                }
+                            },
+                            {
+                                "id": "O38PQ",
+                                "text": {
+                                    "ar": "أ",
+                                    "en": ""
+                                }
+                            }
+                        ],
+                        "matches": [
+                            {
+                                "id": "OAJKA",
+                                "text": {
+                                    "ar": "١",
+                                    "en": ""
+                                }
+                            },
+                            {
+                                "id": "OPJ23",
+                                "text": {
+                                    "ar": "٢",
+                                    "en": ""
+                                }
+                            }
+                        ]
+                    }
+                ]
+            },
+            "answers": {
+                "X-QN-C7N4JCMP": "OY9QS,O67TW,OMAFK",
+                "X-QN-R5C6FWMN": "O1XWM",
+                "X-QN-SH0TVDFX": "O38PQ:OAJKA,O5SDM:OPJ23"
+            },
+            "result": {
+                "examId": "X-EX-1M7K83MV",
+                "version": 1,
+                "attemptId": "c1.X-EX-1M7K83MV.1.1797907983.36239701c19b7719.7452a6889d64e3e8423625964ad9ace3",
+                "score": 3,
+                "total": 3,
+                "passMark": 2,
+                "percent": 100,
+                "passed": true,
+                "review": [
+                    {
+                        "id": "X-QN-C7N4JCMP",
+                        "given": "OY9QS,O67TW,OMAFK",
+                        "correct": true,
+                        "answer": "OY9QS,O67TW,OMAFK",
+                        "feedback": {
+                            "ar": "",
+                            "en": ""
+                        },
+                        "reference": ""
+                    },
+                    {
+                        "id": "X-QN-R5C6FWMN",
+                        "given": "O1XWM",
+                        "correct": true,
+                        "answer": "O1XWM",
+                        "feedback": {
+                            "ar": "شرح-سري",
+                            "en": ""
+                        },
+                        "reference": ""
+                    },
+                    {
+                        "id": "X-QN-SH0TVDFX",
+                        "given": "O38PQ:OAJKA,O5SDM:OPJ23",
+                        "correct": true,
+                        "answer": "O38PQ:OAJKA,O5SDM:OPJ23",
+                        "feedback": {
+                            "ar": "",
+                            "en": ""
+                        },
+                        "reference": ""
+                    }
+                ],
+                "replayed": false
+            }
+        },
+        "X-EX-FQADZ0J2": {
+            "attempt": {
+                "examId": "X-EX-FQADZ0J2",
+                "version": 1,
+                "attemptId": "c1.X-EX-FQADZ0J2.1.1797907983.b4b348e64cd75649.275a9435371475a8e82e226d0e5ec639",
+                "startedAt": 1797907983,
+                "expiresAt": 1797909783,
+                "questionCount": 3,
+                "passMark": 2,
+                "questions": [
+                    {
+                        "id": "X-QN-B45CY8YS",
+                        "type": "ordering",
+                        "prompt": {
+                            "ar": "سؤال ترتيب subject",
+                            "en": ""
+                        },
+                        "options": [
+                            {
+                                "id": "O77MM",
+                                "text": {
+                                    "ar": "ثالثًا",
+                                    "en": ""
+                                }
+                            },
+                            {
+                                "id": "O2NEC",
+                                "text": {
+                                    "ar": "ثانيًا",
+                                    "en": ""
+                                }
+                            },
+                            {
+                                "id": "OF7ER",
+                                "text": {
+                                    "ar": "أولًا",
+                                    "en": ""
+                                }
+                            }
+                        ]
+                    },
+                    {
+                        "id": "X-QN-8ESY2R0Z",
+                        "type": "multiple_choice",
+                        "prompt": {
+                            "ar": "سؤال اختيار subject",
+                            "en": ""
+                        },
+                        "options": [
+                            {
+                                "id": "OF0A7",
+                                "text": {
+                                    "ar": "خطأ",
+                                    "en": ""
+                                }
+                            },
+                            {
+                                "id": "OZ9WR",
+                                "text": {
+                                    "ar": "خطأ آخر",
+                                    "en": ""
+                                }
+                            },
+                            {
+                                "id": "OFF2S",
+                                "text": {
+                                    "ar": "صواب",
+                                    "en": ""
+                                }
+                            }
+                        ]
+                    },
+                    {
+                        "id": "X-QN-KHBX016G",
+                        "type": "matching",
+                        "prompt": {
+                            "ar": "سؤال توصيل subject",
+                            "en": ""
+                        },
+                        "options": [
+                            {
+                                "id": "O65Z8",
+                                "text": {
+                                    "ar": "أ",
+                                    "en": ""
+                                }
+                            },
+                            {
+                                "id": "OFTAH",
+                                "text": {
+                                    "ar": "ب",
+                                    "en": ""
+                                }
+                            }
+                        ],
+                        "matches": [
+                            {
+                                "id": "O2CPE",
+                                "text": {
+                                    "ar": "١",
+                                    "en": ""
+                                }
+                            },
+                            {
+                                "id": "OCZM6",
+                                "text": {
+                                    "ar": "٢",
+                                    "en": ""
+                                }
+                            }
+                        ]
+                    }
+                ]
+            },
+            "answers": {
+                "X-QN-B45CY8YS": "OF7ER,O2NEC,O77MM",
+                "X-QN-8ESY2R0Z": "OFF2S",
+                "X-QN-KHBX016G": "O65Z8:O2CPE,OFTAH:OCZM6"
+            },
+            "result": {
+                "examId": "X-EX-FQADZ0J2",
+                "version": 1,
+                "attemptId": "c1.X-EX-FQADZ0J2.1.1797907983.b4b348e64cd75649.275a9435371475a8e82e226d0e5ec639",
+                "score": 3,
+                "total": 3,
+                "passMark": 2,
+                "percent": 100,
+                "passed": true,
+                "review": [
+                    {
+                        "id": "X-QN-B45CY8YS",
+                        "given": "OF7ER,O2NEC,O77MM",
+                        "correct": true,
+                        "answer": "OF7ER,O2NEC,O77MM",
+                        "feedback": {
+                            "ar": "",
+                            "en": ""
+                        },
+                        "reference": ""
+                    },
+                    {
+                        "id": "X-QN-8ESY2R0Z",
+                        "given": "OFF2S",
+                        "correct": true,
+                        "answer": "OFF2S",
+                        "feedback": {
+                            "ar": "شرح-سري",
+                            "en": ""
+                        },
+                        "reference": ""
+                    },
+                    {
+                        "id": "X-QN-KHBX016G",
+                        "given": "O65Z8:O2CPE,OFTAH:OCZM6",
+                        "correct": true,
+                        "answer": "O65Z8:O2CPE,OFTAH:OCZM6",
+                        "feedback": {
+                            "ar": "",
+                            "en": ""
+                        },
+                        "reference": ""
+                    }
+                ],
+                "replayed": false
+            }
+        },
+        "X-EX-D3KVA43P": {
+            "attempt": {
+                "examId": "X-EX-D3KVA43P",
+                "version": 1,
+                "attemptId": "c1.X-EX-D3KVA43P.1.1797907984.4699126b62c489b3.d97aa3738b04e382a09bd69d116fdad2",
+                "startedAt": 1797907984,
+                "expiresAt": 1797909784,
+                "questionCount": 3,
+                "passMark": 2,
+                "questions": [
+                    {
+                        "id": "X-QN-DJ6C7EBM",
+                        "type": "matching",
+                        "prompt": {
+                            "ar": "سؤال توصيل level",
+                            "en": ""
+                        },
+                        "options": [
+                            {
+                                "id": "OQV54",
+                                "text": {
+                                    "ar": "ب",
+                                    "en": ""
+                                }
+                            },
+                            {
+                                "id": "O1VDR",
+                                "text": {
+                                    "ar": "أ",
+                                    "en": ""
+                                }
+                            }
+                        ],
+                        "matches": [
+                            {
+                                "id": "OG0WR",
+                                "text": {
+                                    "ar": "١",
+                                    "en": ""
+                                }
+                            },
+                            {
+                                "id": "OFPYZ",
+                                "text": {
+                                    "ar": "٢",
+                                    "en": ""
+                                }
+                            }
+                        ]
+                    },
+                    {
+                        "id": "X-QN-VY47J4YC",
+                        "type": "multiple_choice",
+                        "prompt": {
+                            "ar": "سؤال اختيار level",
+                            "en": ""
+                        },
+                        "options": [
+                            {
+                                "id": "O95X4",
+                                "text": {
+                                    "ar": "صواب",
+                                    "en": ""
+                                }
+                            },
+                            {
+                                "id": "O4C0V",
+                                "text": {
+                                    "ar": "خطأ آخر",
+                                    "en": ""
+                                }
+                            },
+                            {
+                                "id": "OPH85",
+                                "text": {
+                                    "ar": "خطأ",
+                                    "en": ""
+                                }
+                            }
+                        ]
+                    },
+                    {
+                        "id": "X-QN-4EBMNPWX",
+                        "type": "ordering",
+                        "prompt": {
+                            "ar": "سؤال ترتيب level",
+                            "en": ""
+                        },
+                        "options": [
+                            {
+                                "id": "O8K02",
+                                "text": {
+                                    "ar": "ثالثًا",
+                                    "en": ""
+                                }
+                            },
+                            {
+                                "id": "OZ65J",
+                                "text": {
+                                    "ar": "أولًا",
+                                    "en": ""
+                                }
+                            },
+                            {
+                                "id": "O3B6B",
+                                "text": {
+                                    "ar": "ثانيًا",
+                                    "en": ""
+                                }
+                            }
+                        ]
+                    }
+                ]
+            },
+            "answers": {
+                "X-QN-DJ6C7EBM": "O1VDR:OG0WR,OQV54:OFPYZ",
+                "X-QN-VY47J4YC": "O95X4",
+                "X-QN-4EBMNPWX": "OZ65J,O3B6B,O8K02"
+            },
+            "result": {
+                "examId": "X-EX-D3KVA43P",
+                "version": 1,
+                "attemptId": "c1.X-EX-D3KVA43P.1.1797907984.4699126b62c489b3.d97aa3738b04e382a09bd69d116fdad2",
+                "score": 3,
+                "total": 3,
+                "passMark": 2,
+                "percent": 100,
+                "passed": true,
+                "review": [
+                    {
+                        "id": "X-QN-DJ6C7EBM",
+                        "given": "O1VDR:OG0WR,OQV54:OFPYZ",
+                        "correct": true,
+                        "answer": "O1VDR:OG0WR,OQV54:OFPYZ",
+                        "feedback": {
+                            "ar": "",
+                            "en": ""
+                        },
+                        "reference": ""
+                    },
+                    {
+                        "id": "X-QN-VY47J4YC",
+                        "given": "O95X4",
+                        "correct": true,
+                        "answer": "O95X4",
+                        "feedback": {
+                            "ar": "شرح-سري",
+                            "en": ""
+                        },
+                        "reference": ""
+                    },
+                    {
+                        "id": "X-QN-4EBMNPWX",
+                        "given": "OZ65J,O3B6B,O8K02",
+                        "correct": true,
+                        "answer": "OZ65J,O3B6B,O8K02",
+                        "feedback": {
+                            "ar": "",
+                            "en": ""
+                        },
+                        "reference": ""
+                    }
+                ],
+                "replayed": false
+            }
+        }
+    },
+    "later": {
+        "version": 2,
+        "attached": [],
+        "certificate": {
+            "line": {
+                "ar": "أتم الدراسة في {date}",
+                "en": "Completed on {date}"
+            },
+            "schema": 1,
+            "title": {
+                "ar": "شهادة إتمام {scope}",
+                "en": "Completion of {scope}"
+            },
+            "version": 1
+        },
+        "core": {
+            "levelOrder": [
+                "FND",
+                "INT",
+                "ADV"
+            ],
+            "levels": {
+                "FND": {
+                    "title": {
+                        "ar": "مستوى البداية",
+                        "en": "Starting level"
+                    }
+                }
+            },
+            "rules": {
+                "lessonsInOrder": true,
+                "levelDone": "tracks",
+                "levelsInOrder": true,
+                "trackDone": "lessons_or_exam",
+                "tracksInOrder": true
+            },
+            "subjectOrder": [
+                "AQD",
+                "PUR",
+                "SAL",
+                "FST",
+                "ZAK",
+                "HAJ",
+                "ETH",
+                "QUR",
+                "HAD",
+                "USL"
+            ],
+            "subjects": {
+                "AQD": {
+                    "title": {
+                        "ar": "اسم آخر للمادة",
+                        "en": "Renamed subject"
+                    }
+                }
+            }
+        },
+        "levels": [
+            {
+                "certificate": true,
+                "description": {
+                    "ar": "",
+                    "en": ""
+                },
+                "exams": [
+                    {
+                        "cooldownHours": 24,
+                        "description": {
+                            "ar": "",
+                            "en": ""
+                        },
+                        "durationMinutes": 30,
+                        "id": "X-EX-D3KVA43P",
+                        "maxAttempts": 3,
+                        "passMark": 2,
+                        "questionCount": 3,
+                        "required": true,
+                        "requires": [],
+                        "rev": "4c23de3baa90a6ee5f7791408a5bc53e",
+                        "title": {
+                            "ar": "امتحان المستوى",
+                            "en": "Level exam"
+                        },
+                        "type": "exam"
+                    }
+                ],
+                "id": "X-LV-ZRHRHJGY",
+                "ordered": true,
+                "requires": [],
+                "subjects": [
+                    {
+                        "certificate": true,
+                        "description": {
+                            "ar": "",
+                            "en": ""
+                        },
+                        "exams": [
+                            {
+                                "cooldownHours": 24,
+                                "description": {
+                                    "ar": "",
+                                    "en": ""
+                                },
+                                "durationMinutes": 30,
+                                "id": "X-EX-FQADZ0J2",
+                                "maxAttempts": 3,
+                                "passMark": 2,
+                                "questionCount": 3,
+                                "required": true,
+                                "requires": [],
+                                "rev": "1ddd15f4eb9684e3a3416db3f71f3b0f",
+                                "title": {
+                                    "ar": "امتحان المادة",
+                                    "en": "Subject exam"
+                                },
+                                "type": "exam"
+                            }
+                        ],
+                        "id": "X-SB-VPAFTW9J",
+                        "ordered": true,
+                        "requires": [],
+                        "title": {
+                            "ar": "مادة من الواجهة",
+                            "en": "Subject from the page"
+                        },
+                        "units": [
+                            {
+                                "description": {
+                                    "ar": "",
+                                    "en": ""
+                                },
+                                "id": "X-UN-G3X6D64Z",
+                                "items": [
+                                    {
+                                        "completion": "quiz",
+                                        "description": {
+                                            "ar": "",
+                                            "en": ""
+                                        },
+                                        "id": "X-LS-YM2K8P05",
+                                        "media": [],
+                                        "minutes": 0,
+                                        "quiz": {
+                                            "count": 1,
+                                            "passMark": 1
+                                        },
+                                        "requires": [],
+                                        "rev": "954c65274d1b6f95c55fe7309200ab36",
+                                        "title": {
+                                            "ar": "الدرس 1-1",
+                                            "en": "Lesson 1-1"
+                                        },
+                                        "type": "lesson"
+                                    },
+                                    {
+                                        "completion": "read",
+                                        "description": {
+                                            "ar": "",
+                                            "en": ""
+                                        },
+                                        "id": "X-LS-1R9934S5",
+                                        "media": [
+                                            "audio"
+                                        ],
+                                        "minutes": 0,
+                                        "quiz": null,
+                                        "requires": [],
+                                        "rev": "030103a71248a3575a7b2d3cc98e4ed3",
+                                        "title": {
+                                            "ar": "الدرس 1-2",
+                                            "en": "Lesson 1-2"
+                                        },
+                                        "type": "lesson"
+                                    },
+                                    {
+                                        "completion": "read",
+                                        "description": {
+                                            "ar": "",
+                                            "en": ""
+                                        },
+                                        "id": "X-LS-J9XNETRB",
+                                        "media": [],
+                                        "minutes": 0,
+                                        "quiz": null,
+                                        "requires": [],
+                                        "rev": "06fa1571c0114c1ebd575b85fd9918b9",
+                                        "title": {
+                                            "ar": "الدرس 1-3",
+                                            "en": "Lesson 1-3"
+                                        },
+                                        "type": "lesson"
+                                    },
+                                    {
+                                        "completion": "read",
+                                        "description": {
+                                            "ar": "",
+                                            "en": ""
+                                        },
+                                        "id": "X-LS-SM4WEK4Y",
+                                        "media": [],
+                                        "minutes": 0,
+                                        "quiz": null,
+                                        "requires": [],
+                                        "rev": "2c56d5b6c0db18a4c3e8495c41f84dff",
+                                        "title": {
+                                            "ar": "الدرس 1-4",
+                                            "en": "Lesson 1-4"
+                                        },
+                                        "type": "lesson"
+                                    },
+                                    {
+                                        "completion": "read",
+                                        "description": {
+                                            "ar": "",
+                                            "en": ""
+                                        },
+                                        "id": "X-LS-Y1TVQTG9",
+                                        "media": [],
+                                        "minutes": 0,
+                                        "quiz": null,
+                                        "requires": [],
+                                        "rev": "bd733ac451114d455116311f8aa2d64b",
+                                        "title": {
+                                            "ar": "الدرس 1-5",
+                                            "en": "Lesson 1-5"
+                                        },
+                                        "type": "lesson"
+                                    },
+                                    {
+                                        "cooldownHours": 24,
+                                        "description": {
+                                            "ar": "",
+                                            "en": ""
+                                        },
+                                        "durationMinutes": 30,
+                                        "id": "X-EX-MK31ZEC2",
+                                        "maxAttempts": 1,
+                                        "passMark": 3,
+                                        "questionCount": 3,
+                                        "required": true,
+                                        "requires": [],
+                                        "rev": "18be47c2f57abbdfbe2d16e1d1d8d767",
+                                        "title": {
+                                            "ar": "امتحان منتصف الوحدة",
+                                            "en": "Middle exam"
+                                        },
+                                        "type": "exam"
+                                    },
+                                    {
+                                        "completion": "read",
+                                        "description": {
+                                            "ar": "",
+                                            "en": ""
+                                        },
+                                        "id": "X-LS-XVW5AY7V",
+                                        "media": [],
+                                        "minutes": 0,
+                                        "quiz": null,
+                                        "requires": [],
+                                        "rev": "7b8d3e7511eb081aabdd7e5abcb32736",
+                                        "title": {
+                                            "ar": "الدرس 1-6",
+                                            "en": "Lesson 1-6"
+                                        },
+                                        "type": "lesson"
+                                    },
+                                    {
+                                        "completion": "read",
+                                        "description": {
+                                            "ar": "",
+                                            "en": ""
+                                        },
+                                        "id": "X-LS-9D2G8WPB",
+                                        "media": [],
+                                        "minutes": 0,
+                                        "quiz": null,
+                                        "requires": [],
+                                        "rev": "17d831f9dd339762d8b882ad94a25462",
+                                        "title": {
+                                            "ar": "الدرس 1-7",
+                                            "en": "Lesson 1-7"
+                                        },
+                                        "type": "lesson"
+                                    },
+                                    {
+                                        "completion": "read",
+                                        "description": {
+                                            "ar": "",
+                                            "en": ""
+                                        },
+                                        "id": "X-LS-HFFJC4ZJ",
+                                        "media": [],
+                                        "minutes": 0,
+                                        "quiz": null,
+                                        "requires": [],
+                                        "rev": "aae2154fc9ff8e3b2b30b751af60d3ef",
+                                        "title": {
+                                            "ar": "الدرس 1-8",
+                                            "en": "Lesson 1-8"
+                                        },
+                                        "type": "lesson"
+                                    },
+                                    {
+                                        "completion": "read",
+                                        "description": {
+                                            "ar": "",
+                                            "en": ""
+                                        },
+                                        "id": "X-LS-97A589FH",
+                                        "media": [],
+                                        "minutes": 0,
+                                        "quiz": null,
+                                        "requires": [],
+                                        "rev": "a38f9768813f3daf07deccd6e3cc3ce1",
+                                        "title": {
+                                            "ar": "الدرس 1-9",
+                                            "en": "Lesson 1-9"
+                                        },
+                                        "type": "lesson"
+                                    },
+                                    {
+                                        "completion": "read",
+                                        "description": {
+                                            "ar": "",
+                                            "en": ""
+                                        },
+                                        "id": "X-LS-P6R391XB",
+                                        "media": [],
+                                        "minutes": 0,
+                                        "quiz": null,
+                                        "requires": [],
+                                        "rev": "384c6e50ccb81d64c129a13449966c9f",
+                                        "title": {
+                                            "ar": "الدرس 1-10",
+                                            "en": "Lesson 1-10"
+                                        },
+                                        "type": "lesson"
+                                    },
+                                    {
+                                        "cooldownHours": 24,
+                                        "description": {
+                                            "ar": "",
+                                            "en": ""
+                                        },
+                                        "durationMinutes": 30,
+                                        "id": "X-EX-EEV83TWY",
+                                        "maxAttempts": 3,
+                                        "passMark": 2,
+                                        "questionCount": 3,
+                                        "required": true,
+                                        "requires": [],
+                                        "rev": "cdb02dee4b5621c557dd0055b0d6f0e2",
+                                        "title": {
+                                            "ar": "امتحان الوحدة الأولى",
+                                            "en": "Unit 1 exam"
+                                        },
+                                        "type": "exam"
+                                    }
+                                ],
+                                "minLessons": 0,
+                                "optional": false,
+                                "ordered": true,
+                                "requires": [],
+                                "title": {
+                                    "ar": "الوحدة 1",
+                                    "en": "Unit 1"
+                                }
+                            },
+                            {
+                                "description": {
+                                    "ar": "",
+                                    "en": ""
+                                },
+                                "id": "X-UN-3APF7R79",
+                                "items": [
+                                    {
+                                        "completion": "read",
+                                        "description": {
+                                            "ar": "",
+                                            "en": ""
+                                        },
+                                        "id": "X-LS-E84JJ1H0",
+                                        "media": [],
+                                        "minutes": 0,
+                                        "quiz": null,
+                                        "requires": [],
+                                        "rev": "2c374f990195419bcf5903db7317d92b",
+                                        "title": {
+                                            "ar": "الدرس 2-1",
+                                            "en": "Lesson 2-1"
+                                        },
+                                        "type": "lesson"
+                                    },
+                                    {
+                                        "completion": "read",
+                                        "description": {
+                                            "ar": "",
+                                            "en": ""
+                                        },
+                                        "id": "X-LS-GA4C8PJR",
+                                        "media": [],
+                                        "minutes": 0,
+                                        "quiz": null,
+                                        "requires": [],
+                                        "rev": "ae1897355b5dca4876e244b889c6b5e9",
+                                        "title": {
+                                            "ar": "الدرس 2-2",
+                                            "en": "Lesson 2-2"
+                                        },
+                                        "type": "lesson"
+                                    },
+                                    {
+                                        "completion": "read",
+                                        "description": {
+                                            "ar": "",
+                                            "en": ""
+                                        },
+                                        "id": "X-LS-1DMPXJ8A",
+                                        "media": [],
+                                        "minutes": 0,
+                                        "quiz": null,
+                                        "requires": [],
+                                        "rev": "b2af7986c3030201b46047d6e6e1cfc8",
+                                        "title": {
+                                            "ar": "الدرس 2-3",
+                                            "en": "Lesson 2-3"
+                                        },
+                                        "type": "lesson"
+                                    },
+                                    {
+                                        "completion": "read",
+                                        "description": {
+                                            "ar": "",
+                                            "en": ""
+                                        },
+                                        "id": "X-LS-H3SBMG50",
+                                        "media": [],
+                                        "minutes": 0,
+                                        "quiz": null,
+                                        "requires": [],
+                                        "rev": "b29429ae1daf8dec043062328f653018",
+                                        "title": {
+                                            "ar": "الدرس 2-4",
+                                            "en": "Lesson 2-4"
+                                        },
+                                        "type": "lesson"
+                                    },
+                                    {
+                                        "completion": "read",
+                                        "description": {
+                                            "ar": "",
+                                            "en": ""
+                                        },
+                                        "id": "X-LS-1W22X3G9",
+                                        "media": [],
+                                        "minutes": 0,
+                                        "quiz": null,
+                                        "requires": [],
+                                        "rev": "981f9c38a0d0beab3c4eeb549c19edfa",
+                                        "title": {
+                                            "ar": "الدرس 2-5",
+                                            "en": "Lesson 2-5"
+                                        },
+                                        "type": "lesson"
+                                    },
+                                    {
+                                        "completion": "read",
+                                        "description": {
+                                            "ar": "",
+                                            "en": ""
+                                        },
+                                        "id": "X-LS-PD5Q53Q5",
+                                        "media": [],
+                                        "minutes": 0,
+                                        "quiz": null,
+                                        "requires": [],
+                                        "rev": "064b2eafe6d6f49b928ec277ffb0adce",
+                                        "title": {
+                                            "ar": "الدرس 2-6",
+                                            "en": "Lesson 2-6"
+                                        },
+                                        "type": "lesson"
+                                    },
+                                    {
+                                        "completion": "read",
+                                        "description": {
+                                            "ar": "",
+                                            "en": ""
+                                        },
+                                        "id": "X-LS-X0XTS5DM",
+                                        "media": [],
+                                        "minutes": 0,
+                                        "quiz": null,
+                                        "requires": [],
+                                        "rev": "91357d9296ff2842be2a26d281c4b1f1",
+                                        "title": {
+                                            "ar": "الدرس 2-7",
+                                            "en": "Lesson 2-7"
+                                        },
+                                        "type": "lesson"
+                                    },
+                                    {
+                                        "completion": "read",
+                                        "description": {
+                                            "ar": "",
+                                            "en": ""
+                                        },
+                                        "id": "X-LS-5CAX6G5B",
+                                        "media": [],
+                                        "minutes": 0,
+                                        "quiz": null,
+                                        "requires": [],
+                                        "rev": "b5d6ef1ac04d6d656038fd2c9e90d983",
+                                        "title": {
+                                            "ar": "الدرس 2-8",
+                                            "en": "Lesson 2-8"
+                                        },
+                                        "type": "lesson"
+                                    },
+                                    {
+                                        "completion": "read",
+                                        "description": {
+                                            "ar": "",
+                                            "en": ""
+                                        },
+                                        "id": "X-LS-H7GNW83B",
+                                        "media": [],
+                                        "minutes": 0,
+                                        "quiz": null,
+                                        "requires": [],
+                                        "rev": "9870e31e30e2a3d1faa39e112deea949",
+                                        "title": {
+                                            "ar": "الدرس 2-9",
+                                            "en": "Lesson 2-9"
+                                        },
+                                        "type": "lesson"
+                                    },
+                                    {
+                                        "completion": "read",
+                                        "description": {
+                                            "ar": "",
+                                            "en": ""
+                                        },
+                                        "id": "X-LS-3TWMFMDV",
+                                        "media": [],
+                                        "minutes": 0,
+                                        "quiz": null,
+                                        "requires": [],
+                                        "rev": "4e94fefc2d3864fb02c1b23d4c9902db",
+                                        "title": {
+                                            "ar": "الدرس 2-10",
+                                            "en": "Lesson 2-10"
+                                        },
+                                        "type": "lesson"
+                                    }
+                                ],
+                                "minLessons": 0,
+                                "optional": false,
+                                "ordered": true,
+                                "requires": [],
+                                "title": {
+                                    "ar": "الوحدة 2",
+                                    "en": "Unit 2"
+                                }
+                            },
+                            {
+                                "description": {
+                                    "ar": "",
+                                    "en": ""
+                                },
+                                "id": "X-UN-R33MKYRA",
+                                "items": [
+                                    {
+                                        "completion": "read",
+                                        "description": {
+                                            "ar": "",
+                                            "en": ""
+                                        },
+                                        "id": "X-LS-Q8J5BGVH",
+                                        "media": [],
+                                        "minutes": 0,
+                                        "quiz": null,
+                                        "requires": [],
+                                        "rev": "4c4ae5ff5f544f5485c6ad535e228b45",
+                                        "title": {
+                                            "ar": "الدرس 3-1",
+                                            "en": "Lesson 3-1"
+                                        },
+                                        "type": "lesson"
+                                    },
+                                    {
+                                        "completion": "read",
+                                        "description": {
+                                            "ar": "",
+                                            "en": ""
+                                        },
+                                        "id": "X-LS-PDB8K3F9",
+                                        "media": [],
+                                        "minutes": 0,
+                                        "quiz": null,
+                                        "requires": [],
+                                        "rev": "19cca21e8ed4c5aff54a956e955f5b2c",
+                                        "title": {
+                                            "ar": "الدرس 3-2",
+                                            "en": "Lesson 3-2"
+                                        },
+                                        "type": "lesson"
+                                    },
+                                    {
+                                        "completion": "read",
+                                        "description": {
+                                            "ar": "",
+                                            "en": ""
+                                        },
+                                        "id": "X-LS-Z6Q9C03E",
+                                        "media": [],
+                                        "minutes": 0,
+                                        "quiz": null,
+                                        "requires": [],
+                                        "rev": "ad336642c81450b12bcd13db280464ad",
+                                        "title": {
+                                            "ar": "الدرس 3-3",
+                                            "en": "Lesson 3-3"
+                                        },
+                                        "type": "lesson"
+                                    },
+                                    {
+                                        "completion": "read",
+                                        "description": {
+                                            "ar": "",
+                                            "en": ""
+                                        },
+                                        "id": "X-LS-ESK7QTAT",
+                                        "media": [],
+                                        "minutes": 0,
+                                        "quiz": null,
+                                        "requires": [],
+                                        "rev": "73c56e52396c70053da3e5e8b2cdd07e",
+                                        "title": {
+                                            "ar": "الدرس 3-4",
+                                            "en": "Lesson 3-4"
+                                        },
+                                        "type": "lesson"
+                                    },
+                                    {
+                                        "completion": "read",
+                                        "description": {
+                                            "ar": "",
+                                            "en": ""
+                                        },
+                                        "id": "X-LS-HZPVWH0X",
+                                        "media": [],
+                                        "minutes": 0,
+                                        "quiz": null,
+                                        "requires": [],
+                                        "rev": "59a9847491dec910340a9d1522371d4a",
+                                        "title": {
+                                            "ar": "الدرس 3-5",
+                                            "en": "Lesson 3-5"
+                                        },
+                                        "type": "lesson"
+                                    },
+                                    {
+                                        "completion": "read",
+                                        "description": {
+                                            "ar": "",
+                                            "en": ""
+                                        },
+                                        "id": "X-LS-ENPAHZYR",
+                                        "media": [],
+                                        "minutes": 0,
+                                        "quiz": null,
+                                        "requires": [],
+                                        "rev": "efed2e4b413437c8b6e64c167f80e853",
+                                        "title": {
+                                            "ar": "الدرس 3-6",
+                                            "en": "Lesson 3-6"
+                                        },
+                                        "type": "lesson"
+                                    },
+                                    {
+                                        "completion": "read",
+                                        "description": {
+                                            "ar": "",
+                                            "en": ""
+                                        },
+                                        "id": "X-LS-8BAW7XD3",
+                                        "media": [],
+                                        "minutes": 0,
+                                        "quiz": null,
+                                        "requires": [],
+                                        "rev": "e2e7835b60327ce45a8ac40be441e345",
+                                        "title": {
+                                            "ar": "الدرس 3-7",
+                                            "en": "Lesson 3-7"
+                                        },
+                                        "type": "lesson"
+                                    },
+                                    {
+                                        "completion": "read",
+                                        "description": {
+                                            "ar": "",
+                                            "en": ""
+                                        },
+                                        "id": "X-LS-Y9SN8VHQ",
+                                        "media": [],
+                                        "minutes": 0,
+                                        "quiz": null,
+                                        "requires": [],
+                                        "rev": "82ed9d629323dfe9f111da53e137b973",
+                                        "title": {
+                                            "ar": "الدرس 3-8",
+                                            "en": "Lesson 3-8"
+                                        },
+                                        "type": "lesson"
+                                    },
+                                    {
+                                        "completion": "read",
+                                        "description": {
+                                            "ar": "",
+                                            "en": ""
+                                        },
+                                        "id": "X-LS-W25TQ43E",
+                                        "media": [],
+                                        "minutes": 0,
+                                        "quiz": null,
+                                        "requires": [],
+                                        "rev": "571e86f665676a08a1c03bc1880cef25",
+                                        "title": {
+                                            "ar": "الدرس 3-9",
+                                            "en": "Lesson 3-9"
+                                        },
+                                        "type": "lesson"
+                                    },
+                                    {
+                                        "completion": "read",
+                                        "description": {
+                                            "ar": "",
+                                            "en": ""
+                                        },
+                                        "id": "X-LS-KRVYKT56",
+                                        "media": [],
+                                        "minutes": 0,
+                                        "quiz": null,
+                                        "requires": [],
+                                        "rev": "f889c5143746c82e1039b35d887c3204",
+                                        "title": {
+                                            "ar": "الدرس 3-10",
+                                            "en": "Lesson 3-10"
+                                        },
+                                        "type": "lesson"
+                                    },
+                                    {
+                                        "cooldownHours": 24,
+                                        "description": {
+                                            "ar": "",
+                                            "en": ""
+                                        },
+                                        "durationMinutes": 30,
+                                        "id": "X-EX-1M7K83MV",
+                                        "maxAttempts": 3,
+                                        "passMark": 2,
+                                        "questionCount": 3,
+                                        "required": true,
+                                        "requires": [],
+                                        "rev": "06900cef756e08df62556e01d88790af",
+                                        "title": {
+                                            "ar": "امتحان الوحدة الثالثة",
+                                            "en": "Unit 3 exam"
+                                        },
+                                        "type": "exam"
+                                    }
+                                ],
+                                "minLessons": 0,
+                                "optional": false,
+                                "ordered": true,
+                                "requires": [],
+                                "title": {
+                                    "ar": "الوحدة 3",
+                                    "en": "Unit 3"
+                                }
+                            }
+                        ]
+                    }
+                ],
+                "title": {
+                    "ar": "مستوى من الواجهة",
+                    "en": "Level from the page"
+                }
+            }
+        ],
+        "minReader": 1,
+        "schema": 1
+    }
+}

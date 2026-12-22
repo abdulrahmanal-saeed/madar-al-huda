@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:madar_al_huda/core/content/app_settings.dart';
 import 'package:madar_al_huda/core/content/library_promo.dart';
 import 'package:madar_al_huda/core/localization/generated/app_localizations.dart';
+import 'package:madar_al_huda/core/theme/app_theme.dart';
 import 'package:madar_al_huda/features/articles/data/article_catalog.dart';
 import 'package:madar_al_huda/features/fiqh/data/fiqh_catalog.dart';
 import 'package:madar_al_huda/features/learning/data/learning_catalog.dart';
@@ -318,6 +319,42 @@ void main() {
       expect(find.text('card a'), findsOneWidget);
       expect(find.text('card b'), findsNothing);
     });
+
+    for (final scale in [1.0, 1.5, 2.0]) {
+      testWidgets('text × $scale stays above the action', (tester) async {
+        tester.view.devicePixelRatio = 1;
+        tester.view.physicalSize = const Size(360, 800);
+        tester.platformDispatcher.textScaleFactorTestValue = scale;
+        addTearDown(tester.view.reset);
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: _overrides(
+              promo: {
+                'slots': [
+                  {'kind': 'story'},
+                ],
+              },
+              stories: [
+                _season('stories', 'adam', 'Adam, peace be upon him', 6),
+              ],
+            ),
+            child: MaterialApp(
+              theme: AppTheme.light(),
+              locale: const Locale('en'),
+              localizationsDelegates: AppLocalizations.localizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              home: const Scaffold(body: LibraryPromoCarousel()),
+            ),
+          ),
+        );
+        await tester.pump();
+        expect(tester.takeException(), isNull);
+        final count = tester.getRect(find.text('6 episodes'));
+        final action = tester.getRect(find.text('Listen or read'));
+        expect(count.bottom, lessThanOrEqualTo(action.top));
+      });
+    }
 
     testWidgets('a tap opens the card', (tester) async {
       final opened = <String>[];

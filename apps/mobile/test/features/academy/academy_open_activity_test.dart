@@ -467,10 +467,10 @@ void main() {
       await open(tester, [_research()], locales: const [Locale('ar')]);
       expect(find.text('مشروع بحث'), findsOneWidget);
       expect(find.text('Read the passage twice.'), findsOneWidget);
-      expect(find.text('1. ما الفكرة الأولى؟'), findsOneWidget);
+      expect(find.text('١. ما الفكرة الأولى؟'), findsOneWidget);
       final box = find.byKey(AcademyOpenKeys.prompt('$_lessonId-A01', 'P01'));
       expect(Directionality.of(tester.element(box)), TextDirection.rtl);
-      expect(find.text('إجابتك عن السؤال 1'), findsOneWidget);
+      expect(find.text('إجابتك عن السؤال ١'), findsOneWidget);
     });
   });
 }

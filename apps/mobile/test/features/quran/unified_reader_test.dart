@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -133,6 +134,71 @@ void main() {
     }
   });
 
+  testWidgets('the English meaning leaves the verse when the owner stops it', (
+    tester,
+  ) async {
+    final client = MockClient((_) async => http.Response('{}', 404));
+    addTearDown(client.close);
+    final edition = (await tester.runAsync(
+      () => MushafEdition.load(rootBundle),
+    ))!;
+    Future<void> openVerse(Map<String, Object?>? managed) async {
+      await pumpMadarApp(
+        tester,
+        initialLocation: AppRoutes.tafsir,
+        managedLibrary: managed,
+        store: InMemoryKeyValueStore({
+          LocalReadingPosition.key: jsonEncode([
+            MushafEdition.id,
+            2,
+            255,
+            '2026-11-22T00:00:00Z',
+          ]),
+        }),
+        quranApi: QuranApi(
+          client,
+          'https://test.invalid/quran',
+          'public-test-key',
+        ),
+        additionalOverrides: _tafsirOverrides(),
+      );
+      await tester.pump(const Duration(milliseconds: 700));
+      await tester.pumpAndSettle();
+      final text = edition.surahs[1].verses[254];
+      final paragraph = tester.renderObject<RenderParagraph>(
+        find.byWidgetPredicate(
+          (widget) =>
+              widget is RichText && widget.text.toPlainText().contains(text),
+        ),
+      );
+      final start = paragraph.text.toPlainText().indexOf(text);
+      final box = paragraph
+          .getBoxesForSelection(
+            TextSelection(baseOffset: start, extentOffset: start + text.length),
+          )
+          .first;
+      await tester.longPressAt(paragraph.localToGlobal(box.toRect().center));
+      await tester.pumpAndSettle();
+      expect(find.byType(CloseButton), findsOneWidget);
+    }
+
+    final feeds = jsonDecode(
+      File('test/fixtures/managed/feeds.json').readAsStringSync(),
+    ) as Map<String, Object?>;
+    Map<String, Object?> library(String moment) =>
+        (feeds[moment]! as Map<String, Object?>)['library']!
+            as Map<String, Object?>;
+    final meaning = find.byTooltip(
+      lookupAppLocalizations(const Locale('en')).readerEnglishMeaning,
+    );
+    await openVerse(library('start'));
+    expect(meaning, findsOneWidget);
+    await openVerse(library('changed'));
+    expect(meaning, findsNothing);
+    await openVerse(library('back'));
+    expect(meaning, findsOneWidget);
+  });
+
   for (final locale in const [Locale('en'), Locale('ar')]) {
     testWidgets(
       '${locale.languageCode}: long-press opens the selected verse and keeps its position',
@@ -175,7 +241,8 @@ void main() {
           ),
           additionalOverrides: _tafsirOverrides(),
         );
-        await tester.pump(const Duration(milliseconds: 100));
+        // The page is not on the device: after a moment its text is shown.
+        await tester.pump(const Duration(milliseconds: 700));
         await tester.pumpAndSettle();
         final l10n = lookupAppLocalizations(locale);
         // Source names live on the licences page only.

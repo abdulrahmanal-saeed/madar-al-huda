@@ -12,7 +12,7 @@ if (($_GET['privacy'] ?? '') === '1') {
 }
 require __DIR__ . '/content.php';
 require __DIR__ . '/bulk.php';
-require __DIR__ . '/content-news.php';
+require_once __DIR__ . '/content-news.php';
 require __DIR__ . '/advanced.php';
 require __DIR__ . '/appearance.php';
 require __DIR__ . '/sections.php';
@@ -22,7 +22,7 @@ require __DIR__ . '/stories.php';
 require __DIR__ . '/apk-signature.php';
 require __DIR__ . '/releases.php';
 require __DIR__ . '/account.php';
-require __DIR__ . '/diff.php';
+require_once __DIR__ . '/diff.php';
 require __DIR__ . '/manage.php';
 require __DIR__ . '/governance.php';
 require __DIR__ . '/reports.php';
@@ -38,6 +38,10 @@ require __DIR__ . '/cloud-admin.php';
 require __DIR__ . '/tafsir-admin.php';
 require_once __DIR__ . '/tafsir-journey-admin.php';
 require_once __DIR__ . '/journeys-admin.php';
+require_once __DIR__ . '/library-m4-admin.php';
+require_once __DIR__ . '/quran-m4-admin.php';
+require_once __DIR__ . '/defaults-m4-admin.php';
+require_once __DIR__ . '/worship-m4-admin.php';
 require_once __DIR__ . '/journeys-public.php';
 require_once __DIR__ . '/pilot-review.php';
 require_once __DIR__ . '/tafsir-public.php';
@@ -50,9 +54,13 @@ require_once __DIR__ . '/status-ui.php';
 require_once __DIR__ . '/import-wizard.php';
 require_once __DIR__ . '/m2.php';
 require_once __DIR__ . '/m3.php';
+require_once __DIR__ . '/admin-session.php';
+require_once __DIR__ . '/m4-screen.php';
 
 try {
     $db = database();
+    // The private screen preview: its page and files end here; its feeds go on below with a private copy of the store.
+    if (m4ScreenPath() !== null) $db = m4ScreenServe($db);
     if (isset($_GET['fiqh_page'])) serveFiqhWeb($db,$_GET['fiqh_page'],$_GET['fiqh_slug'] ?? '');
     if (isset($_GET['library_media'])) {
         serveLibraryMedia($db, $_GET['library_media']);
@@ -67,7 +75,7 @@ try {
     if (($_GET['feed'] ?? '') === 'tafsir') tafsirServeAyah($db);
     if (($_GET['feed'] ?? '') === 'tafsir-search') tafsirServeSearch($db);
     if (($_GET['feed'] ?? '') === 'fiqh') serveFiqhFeed($db);
-    if (($_GET['feed'] ?? '') === 'articles') serveArticleFeed($db);
+    if (($_GET['feed'] ?? '') === 'articles') serveArticleFeed($db, null, ($_GET['reader'] ?? '') === '2' ? 2 : 1);
     if (in_array($_GET['feed'] ?? '', ['journeys', 'journey-session'], true)) serveJourneysFeed($db, (string) $_GET['feed'], $_GET);
     if (($_GET['feed'] ?? '') === 'hadith-manifest') serveHadithManifest($db);
     if (($_GET['feed'] ?? '') === 'hadith-package') serveHadithPackage($db);
@@ -82,6 +90,13 @@ try {
         }
         serveAcademyFeed($db, $feed, $_GET, (string) ($_SERVER['REQUEST_METHOD'] ?? 'GET'), $_SERVER['HTTP_IF_NONE_MATCH'] ?? null,
             ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' ? (string) file_get_contents('php://input', false, null, 0, 65537) : null);
+    }
+    if (in_array($_GET['feed'] ?? '', ACADEMY_CATALOG_FEEDS, true)) {
+        serveAcademyCatalog($db, (string) $_GET['feed'], $_GET, (string) ($_SERVER['REQUEST_METHOD'] ?? 'GET'), $_SERVER['HTTP_IF_NONE_MATCH'] ?? null,
+            ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' ? (string) file_get_contents('php://input', false, null, 0, 65537) : null);
+    }
+    if (in_array($_GET['feed'] ?? '', ['quran-edition', 'quran-edition-file'], true)) {
+        serveQuranEdition($db, (string) $_GET['feed'], $_GET, (string) ($_SERVER['REQUEST_METHOD'] ?? 'GET'), $_SERVER['HTTP_IF_NONE_MATCH'] ?? null);
     }
     if (($_GET['feed'] ?? '') === 'academy-media') serveAcademyMedia($db, $_GET['id'] ?? null);
     if (in_array($_GET['feed'] ?? '', ['episode-texts', 'episode-text'], true)) serveEpisodeTexts($db, $_GET['feed']);
@@ -124,6 +139,7 @@ try {
         }
         require __DIR__ . '/release-public.php';
     }
+    if (m4ScreenPath() !== null) { http_response_code(404); exit; }
 } catch (Throwable $error) {
     error_log('Madar admin storage: ' . get_class($error) . ' at ' . basename($error->getFile()) . ':' . $error->getLine());
     http_response_code(503);
@@ -135,34 +151,7 @@ try {
 header('Cache-Control: no-store');
 header("Content-Security-Policy: default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self'; media-src 'self'; font-src 'self'; connect-src 'self'; frame-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'");
 header('Strict-Transport-Security: max-age=31536000');
-// Sessions live in the private storage folder with the same lifetime as a
-// sign-in, so shared-hosting cleanup cannot end them early and an open login
-// page does not go stale after the host's default 24 minutes.
-const SESSION_LIFETIME = 28800;
-const SESSION_IDLE = 7200;
-try {
-    $sessionDir = storage() . '/sessions';
-    if (!is_dir($sessionDir)) {
-        @mkdir($sessionDir, 0700);
-    }
-    if (is_dir($sessionDir) && !is_link($sessionDir) && is_writable($sessionDir)) {
-        session_save_path($sessionDir);
-    }
-} catch (Throwable) {
-    // Fall back to the host's session folder.
-}
-ini_set('session.gc_maxlifetime', (string) SESSION_LIFETIME);
-session_name('MADARADMIN');
-session_start([
-    'use_strict_mode' => true,
-    'use_only_cookies' => true,
-    'cookie_secure' => true,
-    'cookie_httponly' => true,
-    // Lax is required so the session cookie is sent on Google's top-level OAuth callback redirect.
-    // CSRF protection remains enforced via POST tokens + SameSite is still not None.
-    'cookie_samesite' => 'Lax',
-    'cookie_path' => '/admin/',
-]);
+adminSessionStart();
 
 function e(string|int $value): string
 {
@@ -234,6 +223,10 @@ $sections = [
 ];
 if (qtjAdminEnabled()) $sections['tafsir_journey'] = 'ختمة التفسير';
 if (jrnAdminEnabled()) $sections['journeys'] = 'مراجعة الرحلات';
+$sections['library_catalog'] = 'المكتبة: السلاسل والمقالات والحديث';
+$sections['quran_catalog'] = 'القرآن: المصاحف والقراء والترجمات والخدمة';
+$sections['defaults_catalog'] = 'الإعدادات الافتراضية والتقويم';
+$sections['worship_catalog'] = 'الأذكار والأدعية والحصن والأسماء والزكاة';
 if (m2Enabled()) {
     $sections['cms_registry'] = 'سجل المحتوى الموحد';
     $sections['design_studio'] = 'استوديو التصميم';
@@ -256,9 +249,7 @@ usersTable($db);
 auditTable($db);
 m1Boot($db);
 $_SESSION['csrf'] ??= bin2hex(random_bytes(32));
-$active = isset($_SESSION['signed_at'], $_SESSION['seen_at']) &&
-    $_SESSION['signed_at'] >= time() - SESSION_LIFETIME &&
-    $_SESSION['seen_at'] >= time() - SESSION_IDLE;
+$active = adminSessionActive();
 if ($active && m1Enabled() && !m1Session($db)) {
     $_SESSION = ['csrf' => bin2hex(random_bytes(32))];
     $active = false;
@@ -295,6 +286,10 @@ if ($active && $user === null) {
 }
 if (($_GET['feed'] ?? '') === 'm3-preview') {
     m3ServePreviewResponse(m3PreviewResponse($db, is_string($_GET['token'] ?? null) ? $_GET['token'] : '', $user));
+}
+if (isset($_GET['quran_edition_preview'])) {
+    if (!$active || $user === null || ($user['role'] ?? null) !== 'owner') { http_response_code(403); exit; }
+    serveQuranEditionPreview((string) (is_string($_GET['quran_edition_preview']) ? $_GET['quran_edition_preview'] : ''), is_string($_GET['key'] ?? null) ? $_GET['key'] : '', (int) (is_string($_GET['version'] ?? null) ? $_GET['version'] : 0), (int) (is_string($_GET['page'] ?? null) ? $_GET['page'] : 0));
 }
 if (($_GET['feed'] ?? '') === 'pilot-audio-owner') {
     if (!$active || $user === null || ($user['role'] ?? null) !== 'owner') { http_response_code(403); exit; }
@@ -489,15 +484,17 @@ $hadithReviewBatchPreview = null;
 $hadithWorkspacePreview = null;
 $hadithRelease = null;
 $academyPreview = null;
+$reviewQueuePreview = null;
+$libResult = null;   // a preview or a check of the library, Quran, defaults and worship pages: shown in place, never lost to a redirect
 $articleImportPreview = null;
 $catalogPackagePreview = null;
 $m2ViewData = null;
 $qtjPreview = null;
 $jrnPreview = null;
+$m1PublishPreview = null;
+$libraryPublishPreview = null;
 $confirming = null;
-$publishedNewsId = null;
 const CONFIRMATIONS = [
-    'publish' => 'ستُنشر المسودة لكل مستخدمي التطبيق. هل تريد المتابعة؟',
     'delete' => 'سيُحذف هذا العنصر من المسودة. هل تريد المتابعة؟',
     'restore' => 'ستُستبدل المسودة الحالية بالإصدار المختار، وتضيع أي تغييرات لم تُنشر. هل تريد المتابعة؟',
     'archive_story' => 'سيُخفى هذا التسجيل من التطبيق وينتقل إلى الأرشيف. هل تريد المتابعة؟',
@@ -562,6 +559,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         } elseif (!allowedAction($user, $action, $section)) {
             http_response_code(403);
             throw new InvalidArgumentException('صلاحيات حسابك لا تسمح بهذا الإجراء. اطلبه من المالك.');
+        } elseif (str_starts_with($action, 'm4_screen_')) {
+            header('Location: ' . m4ScreenAction($db, $user, $action), true, 303);
+            exit;
+        } elseif ($action === 'm4_publish_cancel') {
+            $_SESSION['notice'] = m1PublishCancel($db, $user, field('m4_token'));
         } elseif (($section === 'fiqh_editor' && !in_array($action, ['fiqh_draft_save', 'fiqh_metadata_save', 'fiqh_sources_bulk', 'fiqh_publish', 'fiqh_publish_bulk', 'fiqh_archive', 'fiqh_import_preview', 'fiqh_import_commit', 'fiqh_autosave', 'logout'], true))
             || ($section !== 'fiqh_editor' && in_array($action, ['fiqh_draft_save', 'fiqh_metadata_save', 'fiqh_sources_bulk', 'fiqh_publish', 'fiqh_publish_bulk', 'fiqh_archive', 'fiqh_import_preview', 'fiqh_import_commit', 'fiqh_autosave'], true))) {
             throw new InvalidArgumentException('Invalid fiqh editor action');
@@ -581,6 +583,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 header('Location: ' . route($section, $topic), true, 303);
                 exit;
             }
+        } elseif ($action === 'review_selected_preview') {
+            if ($section !== 'review') throw new InvalidArgumentException('افتح قائمة المراجعة أولًا.');
+            require_once __DIR__ . '/review-selection.php';
+            require_once __DIR__ . '/review-queue-m4.php';
+            $reviewQueuePreview = reviewQueuePreview($db, $user, $_POST);
         } elseif ($action === 'review_selected') {
             if ($section !== 'review') throw new InvalidArgumentException('افتح قائمة المراجعة أولًا.');
             require_once __DIR__ . '/review-selection.php';
@@ -596,14 +603,87 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $result = jrnAdminAction($db, $user, $action);
             if ($action === 'jrn_import_preview') {
                 $jrnPreview = $result;
+            } elseif (in_array($action, JRN_M4_PREVIEW_ACTIONS, true)) {
+                // Previews write nothing but the single-use confirmation; the page shows them in place.
+                audit($db, (string) $user['username'], $action, 'journeys', (string) ($result['journeyId'] ?? field('journey')));
+                $jrnPreview = $result['preview'];
             } else {
                 audit($db, (string) $user['username'], $action, 'journeys', (string) ($result['journeyId'] ?? field('journey')));
                 $_SESSION['notice'] = jrnAdminNotice($action, $result);
                 header('Location: ' . route($section, $topic) . '&' . http_build_query(['journey' => $result['journeyId'] ?? field('journey'),
-                    'view' => jrnAdminViewAfter($action)]), true, 303);
+                    'view' => jrnAdminViewAfter($action)] + (isset($result['lesson']) && is_string($result['lesson']) ? ['lesson' => $result['lesson']] : [])), true, 303);
                 exit;
             }
-        } elseif (isset(CONFIRMATIONS[$action]) && field('confirmed') !== 'yes') {
+        } elseif (libM4Handles($action)) {
+            // M4-04: library publication, article withdrawal and story hiding/showing run only from a previewed confirmation.
+            if (!in_array($section, in_array($action, array_merge(LIB_M4_STORY_LEGACY, ['lib_story_preview', 'lib_story_apply', 'lib_cancel']), true) ? ['stories', 'library_catalog'] : ['library_catalog'], true)) throw new InvalidArgumentException('افتح صفحة المكتبة أولًا.');
+            require_once __DIR__ . '/bulk-view.php';
+            $libResult = libM4Action($db, $user, $action);
+            audit($db, (string) $user['username'], $action, $section, field('id') !== '' ? field('id') : field('mode'));
+            if (isset($libResult['notice'])) {
+                $_SESSION['notice'] = $libResult['notice'];
+                header('Location: ' . route($section, $topic), true, 303);
+                exit;
+            }
+        } elseif (in_array($action, QR_M4_UPLOADS, true)) {
+            if (!wantsJson()) throw new InvalidArgumentException('JSON response required');
+            header('Content-Type: application/json; charset=utf-8');
+            header('Cache-Control: no-store');
+            echo json_encode(qrM4Upload($db, $user, $action), JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
+            exit;
+        } elseif (qrM4Handles($action)) {
+            // M4-05: Quran settings are private drafts; publishing them is the library's previewed publication.
+            if ($section !== 'quran_catalog') throw new InvalidArgumentException('افتح صفحة القرآن أولًا.');
+            require_once __DIR__ . '/bulk-view.php';
+            $libResult = qrM4Action($db, $user, $action);
+            audit($db, (string) $user['username'], $action, $section, field('key') !== '' ? field('key') : field('id'));
+            if (isset($libResult['notice'])) {
+                $_SESSION['notice'] = $libResult['notice'];
+                header('Location: ' . route($section, $topic), true, 303);
+                exit;
+            }
+        } elseif (dfM4Handles($action)) {
+            // M4-06: defaults and calendar are private drafts; publishing them is the library's previewed publication.
+            if ($section !== 'defaults_catalog') throw new InvalidArgumentException('افتح صفحة الإعدادات الافتراضية أولًا.');
+            require_once __DIR__ . '/bulk-view.php';
+            $libResult = dfM4Action($db, $user, $action);
+            audit($db, (string) $user['username'], $action, $section, field('country') !== '' ? field('country') : field('occasion'));
+            if (isset($libResult['notice'])) {
+                $_SESSION['notice'] = $libResult['notice'];
+                header('Location: ' . route($section, $topic), true, 303);
+                exit;
+            }
+        } elseif (wsM4Handles($action)) {
+            // M4-07: worship content review, order, zakat and defaults are private drafts; publishing is the library's previewed publication.
+            if ($section !== 'worship_catalog') throw new InvalidArgumentException('افتح صفحة الأذكار والأسماء والزكاة أولًا.');
+            require_once __DIR__ . '/bulk-view.php';
+            $libResult = wsM4Action($db, $user, $action);
+            audit($db, (string) $user['username'], $action, $section, field('key') !== '' ? field('key') : field('scope'));
+            if (isset($libResult['notice'])) {
+                $_SESSION['notice'] = $libResult['notice'];
+                header('Location: ' . route($section, $topic), true, 303);
+                exit;
+            }
+        } elseif (in_array($action, ['publish', 'agent_publish_approve'], true) && field('m4_token') === '') {
+            // The library goes live only from its preview, whichever page the button was on.
+            $request = null;
+            if ($action === 'agent_publish_approve') {
+                agentTables($db);
+                $request = integer(field('request'), 1, PHP_INT_MAX);
+                $open = $db->prepare("SELECT 1 FROM publish_requests WHERE id = ? AND status = 'pending'");
+                $open->execute([$request]);
+                if (!$open->fetchColumn()) throw new InvalidArgumentException('الطلب غير موجود أو انتهى.');
+            }
+            $libraryPublishPreview = libM4PublishPreview($db, $user, $request);
+            if (wantsJson()) {
+                // A script gets a refusal it can read, not a page: nothing was published.
+                http_response_code(409);
+                header('Content-Type: application/json; charset=utf-8');
+                header('Cache-Control: no-store');
+                echo encode(['ok' => false, 'preview' => true, 'message' => 'هذا النشر يغيّر ما يراه المستخدمون. راجع المعاينة وأكّدها أولًا. لم يتغير شيء.', 'm4_token' => $libraryPublishPreview['confirmation']['token'] ?? null]);
+                exit;
+            }
+        } elseif (isset(CONFIRMATIONS[$action]) && $action !== 'publish' && field('confirmed') !== 'yes') {
             // Irreversible actions show a confirmation page first; the CSP
             // blocks scripts, so the check happens on the server.
             require_once __DIR__ . '/bulk-view.php';
@@ -714,6 +794,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $_SESSION['notice'] = hadithAdminCommit($db, $user);
         } elseif ($action === 'academy_import_preview') {
             $academyPreview = academyAdminImportPreview($db, $user);
+        } elseif ($action === 'academy_curriculum_preview') {
+            $academyPreview = academyAdminCurriculumPreview($db, $user);
+        } elseif (in_array($action, ACADEMY_ASSESSMENT_PREVIEW_ACTIONS, true)) {
+            $academyPreview = academyAdminAssessmentPreview($db, $user, $action);
+        } elseif (in_array($action, ACADEMY_LIFECYCLE_PREVIEW_ACTIONS, true)) {
+            $academyPreview = academyAdminLifecyclePreview($db, $user, $action);
         } elseif ($action === 'academy_editor_save') {
             $editorResult = academyAdminEditorSave($db, $user);
             if ($editorResult['saved']) {
@@ -723,7 +809,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
         } elseif ($action === 'academy_ai_preview' || $action === 'academy_ai_run') {
             $academyPreview = academyAdminAiPreview($db, $user, $action === 'academy_ai_run');
-        } elseif (in_array($action, ['academy_media_start', 'academy_media_chunk', 'academy_media_finish'], true)) {
+        } elseif (in_array($action, ['academy_media_start', 'academy_media_chunk', 'academy_media_finish', 'academy_cat_media_start', 'academy_cat_media_finish'], true)) {
             if (!wantsJson()) throw new InvalidArgumentException('JSON response required');
             header('Content-Type: application/json; charset=utf-8');
             header('Cache-Control: no-store');
@@ -806,7 +892,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     session_start();
                 }
             } else {
-                $publishedNewsId = updateLibrary($db, $action, $seed, $section, $topic, $user);
+                updateLibrary($db, $action, $seed, $section, $topic, $user);
             }
             $bulkCount = $action === 'delete' ? count(bulkSelection()) : 0;
             $_SESSION['notice'] = match ($action) {
@@ -817,11 +903,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 default => $isDuaDrive ? 'تم جلب التسجيل من Google Drive وحفظه في المسودة.' : 'حُفظت المسودة.',
             };
         } elseif ($action === 'news_publish') {
-            $id = locked($db, function () use ($db): int {
-                $data = library($db);
-                if (!is_string($data['published'])) throw new InvalidArgumentException('انشر المحتوى أولًا.');
-                return enqueueContentNews($db, json_decode($data['published'], true, 64, JSON_THROW_ON_ERROR), (int) $data['revision']);
-            });
+            $id = m1NewsPublish($db, $user);
             $_SESSION['notice'] = deliverContentNews($db, $id) ? 'أُرسل إشعار المحتوى.' : 'حُفظ الإشعار، ويمكن إعادة إرسال الدفع من السجل.';
         } elseif ($action === 'news_retry') {
             $id = integer(field('news_id'), 1, PHP_INT_MAX);
@@ -845,7 +927,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
             $names = [];
             foreach ($lines as [$link, $name, $job]) {
-                $names[] = importDriveFile($link, trim($name), $job);
+                $names[] = importDriveFile($link, trim($name), $job, null, MAX_STORY_BYTES, true);
             }
             session_start();
             $_SESSION['notice'] = 'نُقل من Google Drive: ' . implode('، ', $names) . '.';
@@ -853,7 +935,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $episodeCount = in_array($action, ['archive_stories', 'restore_stories'], true) ? count(bulkSelection('episodes')) : 0;
             locked($db, fn () => changeStory($action));
             $_SESSION['notice'] = match ($action) {
-                'upload_story' => 'رُفع التسجيل، ويظهر في الفهرس حسب رقمه.',
+                'upload_story' => 'رُفع التسجيل وبقي مخفيًا. أظهره من «المكتبة: السلاسل والمقالات والحديث» بعد معاينة الإظهار.',
                 'archive_story' => 'أُرشف التسجيل وأُخفي من الفهرس.',
                 'archive_stories' => 'أُرشفت ' . arabicDigits((string) $episodeCount) . ' حلقة وأُخفيت من الفهرس.',
                 'restore_stories' => 'استُعيدت ' . arabicDigits((string) $episodeCount) . ' حلقة إلى الفهرس.',
@@ -873,18 +955,24 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         } else {
             throw new InvalidArgumentException('الإجراء غير متاح.');
         }
-        if ($confirming === null && $action === 'publish' && $publishedNewsId !== null) {
-            if (deliverContentNews($db, $publishedNewsId)) {
-                $_SESSION['notice'] = 'تم نشر المحتوى وأُرسل الإشعار.';
-            } else {
-                $_SESSION['notice'] = 'تم نشر المحتوى وحُفظ الإشعار في السجل.';
+        if ($action === 'publish' && $libraryPublishPreview === null && field('send_content_news') === '1') {
+            // The content is out; its notification is the next live step, with a preview of its own.
+            unset($_POST['m4_token']);
+            try {
+                m1NewsPublish($db, $user);
+            } catch (M1PublishPreview $needs) {
+                $m1PublishPreview = $needs->preview;
+                $notice = 'تم نشر المحتوى. بقي تأكيد الإشعار.';
+            } catch (InvalidArgumentException $failure) {
+                $_SESSION['notice'] = 'تم نشر المحتوى. لم يُحفظ الإشعار: ' . $failure->getMessage();
             }
+            if ($m1PublishPreview !== null) unset($_SESSION['notice']);
         }
-        if ($confirming === null && $action !== 'setup') {
+        if ($confirming === null && $libraryPublishPreview === null && $action !== 'setup') {
             $who = $signedIn['username'] ?? $user['username'] ?? '?';
             audit($db, $who, $action, $section, m1Enabled() ? '' : auditDetail($action));
         }
-        if ($confirming === null && wantsJson() && $m2ViewData === null && $fiqhImportPreview === null && $hadithReviewBatchPreview === null && $hadithWorkspacePreview === null && $hadithRelease === null && ($articleImportPreview===null||$articleImportPreview['saved'])) {
+        if ($confirming === null && $libraryPublishPreview === null && $m1PublishPreview === null && wantsJson() && $m2ViewData === null && $fiqhImportPreview === null && $hadithReviewBatchPreview === null && $hadithWorkspacePreview === null && $hadithRelease === null && ($articleImportPreview===null||$articleImportPreview['saved'])) {
             header('Content-Type: application/json; charset=utf-8');
             $response = ['ok' => true, 'message' => $_SESSION['notice'] ?? ''];
             if ($action === 'save' && $section === 'library_sections') {
@@ -894,7 +982,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             unset($_SESSION['notice']);
             exit;
         }
-        if ($confirming === null && $m2ViewData === null && $qtjPreview === null && $jrnPreview === null && $fiqhImportPreview === null && $hadithImportPreview === null && $hadithEditorialPreview === null && $hadithReviewBatchPreview === null && $hadithWorkspacePreview === null && $hadithRelease === null && $academyPreview === null && ($articleImportPreview===null||$articleImportPreview['saved'])) {
+        if ($confirming === null && $libraryPublishPreview === null && $libResult === null && $m1PublishPreview === null && $m2ViewData === null && $qtjPreview === null && $jrnPreview === null && $fiqhImportPreview === null && $hadithImportPreview === null && $hadithEditorialPreview === null && $hadithReviewBatchPreview === null && $hadithWorkspacePreview === null && $hadithRelease === null && $academyPreview === null && $reviewQueuePreview === null && ($articleImportPreview===null||$articleImportPreview['saved'])) {
             $keepDua = $section === 'daily_duas' && $action !== 'delete' && ($_GET['edit'] ?? '') !== 'new';
             $keep = ($section === 'library_sections' || $keepDua) && is_string($_GET['edit'] ?? null)
                 ? $_GET['edit'] : '';
@@ -918,6 +1006,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 }
             }
             header('Location: ' . $target, true, 303);
+            exit;
+        }
+    } catch (M1PublishPreview $needs) {
+        // Nothing was written: the action would change what readers see, so its before/after is shown with a confirmation.
+        $m1PublishPreview = $needs->preview;
+        audit($db, (string) ($user['username'] ?? '?'), 'm4_publish_preview', $section, m1Enabled() ? '' : $m1PublishPreview['name']);
+        if (wantsJson()) {
+            http_response_code(409);
+            header('Content-Type: application/json; charset=utf-8');
+            echo encode(['ok' => false, 'preview' => true, 'message' => $needs->getMessage(), 'counts' => $m1PublishPreview['counts'],
+                'blocked' => $m1PublishPreview['publication']['reason'], 'm4_token' => $m1PublishPreview['token'], 'm4_promise' => $m1PublishPreview['promise']]);
             exit;
         }
     } catch (M2ConflictException $failure) {
@@ -963,7 +1062,7 @@ if ($active) {
     }
     $rows = in_array($section, BOOK_SECTIONS, true)
         ? ($draft['library'][$section] ?? [])
-        : (in_array($section, ['home', 'review', 'import_wizard', 'stories', 'history', 'reciters', 'releases', 'appearance', 'library_sections', 'account', 'app_settings', 'widget_content', 'library_promo', 'story_titles', 'episode_texts', 'adhkar_groups', 'users', 'audit', 'reports', 'chatgpt', 'cloud', 'fiqh_editor', 'hadith_editor', 'academy', 'catalog', 'relationships', 'topics', 'graph', 'import_center', 'tafsir', 'tafsir_journey', 'journeys', 'design_studio', 'workspace', 'bulk_center', 'recycle_bin', 'cms_registry', 'm3_release', 'pilot'], true)
+        : (in_array($section, ['home', 'review', 'import_wizard', 'stories', 'history', 'reciters', 'releases', 'appearance', 'library_sections', 'account', 'app_settings', 'widget_content', 'library_promo', 'story_titles', 'episode_texts', 'adhkar_groups', 'users', 'audit', 'reports', 'chatgpt', 'cloud', 'fiqh_editor', 'hadith_editor', 'academy', 'catalog', 'relationships', 'topics', 'graph', 'import_center', 'tafsir', 'tafsir_journey', 'journeys', 'design_studio', 'workspace', 'bulk_center', 'recycle_bin', 'cms_registry', 'm3_release', 'pilot', 'library_catalog', 'quran_catalog', 'defaults_catalog', 'worship_catalog'], true)
             ? [] : contentRows($draft, $section, $topic));
     $current = null;
     foreach ($rows as $index => $row) {
@@ -1119,14 +1218,14 @@ $adminText = static fn (string $label): string => adminTranslateLabel($label, $a
   <main id="admin-content" tabindex="-1">
     <header class="section-head">
       <div><h1><?= e($adminText($sections[$section])) ?></h1>
-        <?php if (!in_array($section, ['review', 'import_wizard', 'stories', 'releases', 'reports', 'chatgpt', 'cloud', 'fiqh_editor', 'hadith_editor', 'academy', 'catalog', 'relationships', 'topics', 'graph', 'import_center', 'tafsir_journey', 'journeys', 'design_studio', 'workspace', 'bulk_center', 'recycle_bin', 'cms_registry', 'm3_release', 'pilot'], true)): ?>
+        <?php if (!in_array($section, ['review', 'import_wizard', 'stories', 'releases', 'reports', 'chatgpt', 'cloud', 'fiqh_editor', 'hadith_editor', 'academy', 'catalog', 'relationships', 'topics', 'graph', 'import_center', 'tafsir_journey', 'journeys', 'design_studio', 'workspace', 'bulk_center', 'recycle_bin', 'cms_registry', 'm3_release', 'pilot', 'library_catalog', 'quran_catalog', 'defaults_catalog', 'worship_catalog'], true)): ?>
           <div class="section-meta">
             <span class="badge <?= $dirty ? 'warn' : 'published' ?>"><?= $dirty ? 'مسودة غير منشورة' : 'المكتبة محدثة' ?></span>
             <span>حجم المسودة <?= e(feedSizeLabel(strlen($state['draft']))) ?></span>
           </div>
         <?php endif; ?>
       </div>
-      <?php if ($dirty && !in_array($section, ['home', 'review', 'import_wizard', 'stories', 'releases', 'reports', 'chatgpt', 'cloud', 'fiqh_editor', 'hadith_editor', 'academy', 'catalog', 'relationships', 'topics', 'graph', 'import_center', 'tafsir_journey', 'journeys', 'design_studio', 'workspace', 'bulk_center', 'recycle_bin', 'cms_registry', 'm3_release', 'pilot'], true)): ?>
+      <?php if ($dirty && !in_array($section, ['home', 'review', 'import_wizard', 'stories', 'releases', 'reports', 'chatgpt', 'cloud', 'fiqh_editor', 'hadith_editor', 'academy', 'catalog', 'relationships', 'topics', 'graph', 'import_center', 'tafsir_journey', 'journeys', 'design_studio', 'workspace', 'bulk_center', 'recycle_bin', 'cms_registry', 'm3_release', 'pilot', 'library_catalog', 'quran_catalog', 'defaults_catalog', 'worship_catalog'], true)): ?>
         <?php if (allowedAction($user, 'publish', $section)): ?>
         <form method="post" action="<?= e(route($section, $topic, $edit)) ?>#confirm-action">
           <?php if (m1Enabled()): ?>
@@ -1158,16 +1257,14 @@ $adminText = static fn (string $label): string => adminTranslateLabel($label, $a
             : 'حجم المكتبة تجاوز ١ ميغابايت: نسخ التطبيق القديمة لن تستقبل هذا التحديث حتى يحدّثها المستخدم.') ?></p>
     <?php endif; ?>
     <?php if ($error): ?><p class="alert error" role="alert"><?= e($error) ?></p><?php endif; ?>
+    <?php m4ScreenViewer($user); m4ScreenSectionButton($section); ?>
+    <?php if ($m1PublishPreview !== null) m1PublishView($m1PublishPreview); ?>
+    <?php if ($libraryPublishPreview !== null) libM4PreviewView('publish', $libraryPublishPreview); ?>
 
     <?php if ($confirming !== null): ?>
       <section class="panel confirm" id="confirm-action" aria-labelledby="confirm-title" tabindex="-1">
         <h2 id="confirm-title">تأكيد الإجراء</h2>
         <p><?= e($confirming['message']) ?></p>
-        <?php if ($confirming['action'] === 'publish'): ?>
-          <?php $changes = array_merge(libraryDiff($publishedPayload, $publishableDraft), episodeTextChanges($db)); ?>
-          <h3>ما سيتغيّر في التطبيق</h3>
-          <?php require __DIR__ . '/diff-view.php'; ?>
-        <?php endif; ?>
         <div class="row">
           <form method="post">
             <?php foreach ($_POST as $name => $value): ?>
@@ -1179,9 +1276,6 @@ $adminText = static fn (string $label): string => adminTranslateLabel($label, $a
             <?php endforeach; ?>
             <input type="hidden" name="csrf" value="<?= e($_SESSION['csrf']) ?>">
             <input type="hidden" name="confirmed" value="yes">
-            <?php if ($confirming['action'] === 'publish'): ?>
-              <?php $optionalNews = true; $newsContent = $draft; require __DIR__ . '/content-news-fields.php'; ?>
-            <?php endif; ?>
             <button class="primary<?= in_array($confirming['action'], ['delete', 'archive_story', 'archive_stories'], true) ? ' danger' : '' ?>">نعم، تابع</button>
           </form>
           <a class="button quiet" href="<?= e(route($section, $topic, is_string($_GET['edit'] ?? null) ? $_GET['edit'] : '')) ?>">إلغاء</a>
@@ -1253,6 +1347,7 @@ $adminText = static fn (string $label): string => adminTranslateLabel($label, $a
       <?php require __DIR__ . '/agent-view.php'; ?>
     <?php endif; ?>
     <?php if ($section === 'stories'): ?>
+      <?php if (isset($libResult['preview'])) libM4PreviewView($libResult['kind'], $libResult['preview']); ?>
       <section class="panel">
         <h2>رفع تسجيلات</h2>
         <p>اختر ملفًا أو أكثر بأسماء مثل <bdi>Madar-Idris-007.mp3</bdi> أو <bdi>Madar-Idris-007.mp4</bdi>. تُرفع واحدًا بعد الآخر ويظهر تقدّم كل ملف، وتظهر في الفهرس بعد الرفع.</p>
@@ -1341,6 +1436,14 @@ $adminText = static fn (string $label): string => adminTranslateLabel($label, $a
       <?php qtjAdminView($db, $qtjPreview); ?>
     <?php elseif ($section === 'journeys'): ?>
       <?php jrnAdminView($db, $jrnPreview); ?>
+    <?php elseif ($section === 'library_catalog'): ?>
+      <?php libM4View($db, $user, $libResult ?? null); ?>
+    <?php elseif ($section === 'quran_catalog'): ?>
+      <?php qrM4View($db, $user, $libResult ?? null); ?>
+    <?php elseif ($section === 'defaults_catalog'): ?>
+      <?php dfM4View($db, $user, $libResult ?? null); ?>
+    <?php elseif ($section === 'worship_catalog'): ?>
+      <?php wsM4View($db, $user, $libResult ?? null); ?>
     <?php elseif ($section === 'pilot'): ?>
       <?php pilotAdminView($db); ?>
     <?php elseif ($section === 'tafsir'): ?>
@@ -1546,6 +1649,7 @@ $adminText = static fn (string $label): string => adminTranslateLabel($label, $a
 <?php endif; ?>
 <script src="admin.js?v=<?= e((string) @filemtime(__DIR__ . '/admin.js')) ?>" defer></script>
 <script src="academy-editor.js?v=<?= e((string) @filemtime(__DIR__ . '/academy-editor.js')) ?>" defer></script>
+<script src="academy-builder.js?v=<?= e((string) @filemtime(__DIR__ . '/academy-builder.js')) ?>" defer></script>
 <script src="bulk-select.js?v=<?= e((string) @filemtime(__DIR__ . '/bulk-select.js')) ?>" defer></script>
 <?php if (m2Enabled()): ?><script src="m2.js?v=<?= e((string) @filemtime(__DIR__ . '/m2.js')) ?>" defer></script><?php endif; ?>
 <?php if (m2Enabled() && $section === 'design_studio'): ?><script src="m2-design.js?v=<?= e((string) @filemtime(__DIR__ . '/m2-design.js')) ?>" defer></script><?php endif; ?>

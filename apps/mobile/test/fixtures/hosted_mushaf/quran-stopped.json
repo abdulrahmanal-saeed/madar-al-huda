@@ -1,0 +1,56 @@
+{
+    "readerLevel": 1,
+    "editions": [
+        {
+            "key": "tajweed",
+            "id": 19,
+            "available": true
+        },
+        {
+            "key": "madinah",
+            "id": 1,
+            "available": true
+        }
+    ],
+    "translations": [
+        {
+            "key": "quranenc:english_rwwad",
+            "enabled": true,
+            "language": "en",
+            "name": {
+                "ar": "ترجمة معاني القرآن الكريم إلى الإنجليزية (مركز رواد الترجمة)",
+                "en": "English translation of the meanings (Rowwad Translation Center)"
+            },
+            "attribution": {
+                "ar": "المصدر: موقع QuranEnc.com — مركز رواد الترجمة",
+                "en": "Source: QuranEnc.com — Rowwad Translation Center"
+            },
+            "host": "quranenc.com"
+        }
+    ],
+    "reciters": [],
+    "hosted": [
+        {
+            "key": "trial-print",
+            "version": 1,
+            "manifest": "d3efd787f4674dc5d5863a1155f445d851a3df55f405695046a0732b0680af00",
+            "available": false,
+            "protocol": "page-glyph-v1",
+            "readerLevel": 2,
+            "name": {
+                "ar": "مصحف صناعي للاختبار",
+                "en": "Synthetic test mushaf"
+            },
+            "riwaya": "hafs",
+            "source": "qul",
+            "license": "Synthetic",
+            "attribution": {
+                "ar": "صناعي",
+                "en": "Synthetic"
+            },
+            "pages": 54,
+            "linesPerPage": 15,
+            "bytes": 908971
+        }
+    ]
+}

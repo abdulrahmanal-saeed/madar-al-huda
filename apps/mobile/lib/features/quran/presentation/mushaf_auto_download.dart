@@ -47,7 +47,7 @@ class _MushafAutoDownloadState extends ConsumerState<MushafAutoDownload> {
         if (_wifi(results)) {
           _download();
         } else if (downloads.running(source)) {
-          downloads.stop(source);
+          downloads.pause(source);
         }
       });
     } on Object {
@@ -58,7 +58,9 @@ class _MushafAutoDownloadState extends ConsumerState<MushafAutoDownload> {
   void _download() {
     if (!mounted) return;
     unawaited(
-      ref.read(mushafDownloadProvider.notifier).start(MushafSource.tajweed),
+      ref
+          .read(mushafDownloadProvider.notifier)
+          .start(MushafSource.tajweed, automatic: true),
     );
   }
 

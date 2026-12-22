@@ -259,8 +259,7 @@ $_POST = ['axis' => 'language', 'decision' => 'changes_required', 'book' => $boo
 $dashboardPreview = hadithAdminWorkspacePreview($db, $reviewer);
 hcheck((int) $item['revision'] === 3 && $dashboardPreview['rows'][$id]['revision'] === 2 && hadithFeedRecord($db, $id) !== null,
     'the dashboard previews the older released revision without withdrawing it');
-$_POST = ['workspace_token' => $dashboardPreview['token'], 'hadith_confirm' => 'yes'];
-hadithAdminChange($db, $reviewer, 'hadith_workspace_commit');
+m1gRun(['workspace_token' => $dashboardPreview['token'], 'hadith_confirm' => 'yes'], static fn (): string => hadithAdminChange($db, $reviewer, 'hadith_workspace_commit'));
 hcheck(hadithFeedRecord($db, $id) === null, 'the dashboard confirms a withdrawal on the released revision only');
 $recordDecision([$id], 'language', 'approved', 'published');
 

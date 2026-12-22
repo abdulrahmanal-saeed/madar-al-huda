@@ -176,6 +176,10 @@ final class PublishedLibrary
         }
         foreach (self::publicRows($library['articles'] ?? null) as $row) {
             $category = $row['categoryId'] ?? null;
+            // An article with a lifecycle that is not approved (draft, in review, withdrawn) is never a public row.
+            if (is_array($row['lifecycle'] ?? null) && ($row['lifecycle']['state'] ?? null) !== 'approved') {
+                continue;
+            }
             if (($row['sharePage'] ?? true) === true
                 && ($category === null || (is_string($category) && ($visible === null || isset($visible[$category]))))) {
                 yield $row;

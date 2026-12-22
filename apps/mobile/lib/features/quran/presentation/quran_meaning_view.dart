@@ -21,6 +21,8 @@ class QuranMeaningView extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final offer = ref.watch(quranTranslationOfferProvider);
+    if (!offer.on) return const SizedBox.shrink();
     final l10n = context.l10n;
     final meaning = ref.watch(quranEnglishMeaningProvider(surah));
     Widget unavailable() => Column(
@@ -63,7 +65,8 @@ class QuranMeaningView extends ConsumerWidget {
                 Uri.https('quranenc.com', '/en/browse/english_rwwad'),
               ),
               child: Text(
-                '${l10n.duaTranslationSource}${context.labelSeparator}${chapter.version}',
+                '${offer.attribution ?? l10n.duaTranslationSource}'
+                '${context.labelSeparator}${chapter.version}',
               ),
             ),
           ],

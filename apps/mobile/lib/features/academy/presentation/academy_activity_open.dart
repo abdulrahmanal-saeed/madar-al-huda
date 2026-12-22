@@ -254,7 +254,7 @@ class _AcademyOpenActivityState extends ConsumerState<AcademyOpenActivity> {
             Padding(
               padding: const EdgeInsets.only(top: AppSpacing.sm),
               child: Text(
-                '${index + 1}. ${activity.prompts[index].text.forLanguage(lang) ?? ''}',
+                '${l10n.digits('${index + 1}.')} ${activity.prompts[index].text.forLanguage(lang) ?? ''}',
                 style: theme.textTheme.bodyLarge,
               ),
             ),
@@ -268,7 +268,7 @@ class _AcademyOpenActivityState extends ConsumerState<AcademyOpenActivity> {
             decoration: InputDecoration(
               labelText: activity.prompts.isEmpty
                   ? l10n.academyActivityYourAnswer
-                  : l10n.academyActivityAnswerNumber(index + 1),
+                  : l10n.digits(l10n.academyActivityAnswerNumber(index + 1)),
               border: const OutlineInputBorder(),
             ),
           ),
@@ -462,7 +462,9 @@ class _AcademyFillActivityState extends ConsumerState<AcademyFillActivity> {
           Semantics(
             liveRegion: true,
             child: Text(
-              l10n.academyActivityResult(outcome.correct, outcome.total),
+              l10n.digits(
+                l10n.academyActivityResult(outcome.correct, outcome.total),
+              ),
               style: Theme.of(context).textTheme.titleSmall,
             ),
           ),

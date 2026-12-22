@@ -31,12 +31,18 @@ final class LinksEntry extends LibraryEntry {
     required this.subtitle,
     required this.links,
     this.seasons = const [],
+    this.cover,
+    this.aliases = const {},
   });
 
   final LocalizedText title;
   final LocalizedText? subtitle;
   final List<SectionLink> links;
   final List<learning.LearningSeries> seasons;
+  final Uri? cover;
+
+  /// Names this section had before; old links still open it.
+  final Set<String> aliases;
 }
 
 /// The app's own order, used until the dashboard publishes one.
@@ -94,6 +100,11 @@ List<LibraryEntry> librarySectionsFrom(Map<String, Object?>? feed) {
           subtitle: _text(item['subtitle']),
           links: List.unmodifiable(links),
           seasons: _seasons(id, item['seasons']),
+          cover: _cover(item['cover']),
+          aliases: switch (item['aliases']) {
+            final List<Object?> names => {...names.whereType<String>()},
+            _ => const {},
+          },
         ),
       );
     }
@@ -154,10 +165,18 @@ List<learning.LearningSeries> _seasons(String sectionId, Object? raw) {
       if (files.isEmpty) continue;
       numbers.add(number);
       episodes.add(
-        learning.LessonEpisode(number, Map.unmodifiable(files), title: label),
+        learning.LessonEpisode(
+          number,
+          Map.unmodifiable(files),
+          title: label,
+          order: switch (row['order']) {
+            final int place => place,
+            _ => null,
+          },
+        ),
       );
     }
-    episodes.sort((a, b) => a.number.compareTo(b.number));
+    episodes.sort(learning.LessonEpisode.inOrder);
     if (episodes.isEmpty) continue;
     seasons.add(
       learning.LearningSeries(
@@ -165,10 +184,33 @@ List<learning.LearningSeries> _seasons(String sectionId, Object? raw) {
         title.ar,
         title.en,
         List.unmodifiable(episodes),
+        cover: _cover(season['cover']),
       ),
     );
   }
   return List.unmodifiable(seasons);
+}
+
+/// The section [name] leads to: its id, or a name it had before. A name two
+/// sections claim leads nowhere; it is never guessed.
+LinksEntry? linksSectionNamed(Iterable<LibraryEntry> entries, String name) {
+  final sections = entries.whereType<LinksEntry>();
+  for (final entry in sections) {
+    if (entry.id == name) return entry;
+  }
+  final token = name.trim().toLowerCase().replaceAll(RegExp(r'[\s_]+'), '-');
+  final owners = sections.where((entry) => entry.aliases.contains(token));
+  return owners.length == 1 ? owners.single : null;
+}
+
+Uri? _cover(Object? value) {
+  final url = value is String ? Uri.tryParse(value) : null;
+  return url != null &&
+          url.scheme == 'https' &&
+          url.host.isNotEmpty &&
+          url.userInfo.isEmpty
+      ? url
+      : null;
 }
 
 LocalizedText? _text(Object? value) {

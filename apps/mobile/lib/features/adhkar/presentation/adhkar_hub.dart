@@ -8,6 +8,7 @@ import '../../../core/localization/l10n_extension.dart';
 import '../../../core/localization/numbers.dart';
 import '../../../core/routing/app_routes.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../../core/widgets/fit_longest_word.dart';
 import '../../../core/widgets/madar_panel.dart';
 import '../../../core/widgets/madar_surfaces.dart';
 import '../../../core/widgets/responsive_content.dart';
@@ -310,14 +311,16 @@ class _HubCard extends StatelessWidget {
             background: tint?.background ?? scheme.surfaceContainer,
             foreground: tint?.foreground ?? scheme.onSurfaceVariant,
           ),
-          Text(
-            title,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              fontSize: 13.5,
-              height: 1.4,
-              fontWeight: FontWeight.w600,
+          FitLongestWord(
+            child: Text(
+              title,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontSize: 13.5,
+                height: 1.4,
+                fontWeight: FontWeight.w600,
+              ),
             ),
           ),
           if (subtitle case final subtitle?)

@@ -85,7 +85,8 @@ hcheck(episodeTextGet($db,'test',1)['draft_en']==='en' &&
 $digest = fn()=>m1Digest($db,library($db));
 $review = fn($d)=>locked($db,fn()=>m1Review($db,'daily',$d,false));
 $publish = static function($d) use ($db): void {
-    $_POST = ['candidate'=>$d,'revision'=>'1'];
+    // M4-09: every library publication also carries its own previewed confirmation.
+    $_POST = ['candidate'=>$d,'revision'=>'1','m4_token'=>libraryM4Preview($db, m1Session($db))['confirmation']['token'] ?? ''];
     updateLibrary($db,'publish',[],'daily','',m1Session($db));
 };
 putenv('MADAR_M1_DUAL_REVIEW=0');
@@ -205,6 +206,8 @@ putenv('MADAR_M1_DUAL_REVIEW=0');
 $db->exec("UPDATE library SET draft='{}', revision=2");
 $login(1);
 $_POST = ['candidate'=>$digest(),'revision'=>'2'];
+hreject(fn()=>updateLibrary($db,'publish',[],'daily','',m1Session($db)), 'معاينة');
+$_POST = ['candidate'=>$digest(),'revision'=>'2','m4_token'=>libraryM4Preview($db, m1Session($db))['confirmation']['token'] ?? ''];
 updateLibrary($db,'publish',[],'daily','',m1Session($db));
 hcheck((int)$db->query('SELECT max(revision) FROM publications')->fetchColumn()===2,'sole owner can publish');
 $academy = new PDO('sqlite::memory:', null, null, [

@@ -28,7 +28,7 @@ class ArticlesScreen extends ConsumerWidget {
       return const SectionDetailScaffold(section: AppSection.articles);
     }
     final result = ref.watch(articleCatalogProvider);
-    final catalog = result.asData?.value;
+    final catalog = result.asData?.value?.inLanguage(_ar(context));
     if (catalog == null && result.isLoading) {
       return Scaffold(
         appBar: AppBar(title: Text(AppSection.articles.title(context.l10n))),
@@ -528,6 +528,9 @@ class _ArticleDetailScreenState extends ConsumerState<ArticleDetailScreen> {
     final cover = articleUrl(article['coverImage']);
     final related = catalog.related(article);
     final base = readingBodyStyle(context, scale: reading.fontScale);
+    // Another language may stand in for a missing one, and says so.
+    final standIn = articleReadingLanguage(article, ar) != (ar ? 'ar' : 'en');
+    final direction = ar != standIn ? TextDirection.rtl : TextDirection.ltr;
     final minutes = articleMinutes(article, ar);
     return Scaffold(
       appBar: AppBar(
@@ -602,6 +605,7 @@ class _ArticleDetailScreenState extends ConsumerState<ArticleDetailScreen> {
                 const SizedBox(height: AppSpacing.lg),
                 Text(
                   title,
+                  textDirection: direction,
                   style: theme.textTheme.headlineSmall?.copyWith(
                     fontWeight: FontWeight.w800,
                     height: 1.35,
@@ -620,6 +624,15 @@ class _ArticleDetailScreenState extends ConsumerState<ArticleDetailScreen> {
                           ? '${number(minutes)} دقائق قراءة'
                           : '${number(minutes)} min read',
                     ),
+                    if (standIn)
+                      MetaPill(
+                        key: const Key('article-stand-in'),
+                        icon: Icons.translate,
+                        color: scheme.onSurfaceVariant,
+                        label: ar
+                            ? 'متاح بالإنجليزية فقط'
+                            : 'Available in Arabic only',
+                      ),
                   ],
                 ),
                 const SizedBox(height: AppSpacing.lg),
@@ -632,6 +645,7 @@ class _ArticleDetailScreenState extends ConsumerState<ArticleDetailScreen> {
                       base,
                     ),
                   ),
+                  textDirection: direction,
                   contextMenuBuilder: (context, editable) {
                     final value = editable.textEditingValue;
                     return AdaptiveTextSelectionToolbar.buttonItems(
@@ -682,6 +696,7 @@ class _ArticleDetailScreenState extends ConsumerState<ArticleDetailScreen> {
                           const SizedBox(height: AppSpacing.sm),
                           SelectableText(
                             references,
+                            textDirection: direction,
                             style: base.copyWith(
                               fontSize: (base.fontSize ?? 18) * .85,
                             ),

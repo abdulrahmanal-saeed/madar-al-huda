@@ -596,3 +596,14 @@ a.home-card.hot:hover { background: var(--accent-dark); }
 }
 html[dir="ltr"] .m2-specimen, html[dir="ltr"] .m2-table th, html[dir="ltr"] .m2-table td { text-align: start; }
 html[dir="ltr"] .m2-specimen .m2-hero { background: linear-gradient(125deg,var(--m2-hero-start),var(--m2-hero-end)); }
+
+/* Curriculum builder (M4-10): the buttons of a record stay on one line and wrap when there is no room. */
+.builder-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .35rem; }
+.builder-actions .inline { margin: 0; }
+.builder-actions button { min-height: 2.25rem; padding: .25rem .65rem; }
+
+/* A page of an added mushaf as it is printed (M4-11): fifteen lines, the words of a line spread to its width. */
+.mushaf-sheet { container-type: inline-size; max-inline-size: 34rem; margin: 1rem auto; padding: 1rem; border: 1px solid var(--line); border-radius: .75rem; }
+.mushaf-sheet > div { display: flex; justify-content: space-between; align-items: center; min-block-size: 2.1em; font-size: clamp(.8rem, 5.6cqi, 1.9rem); line-height: 1.9; white-space: nowrap; }
+.mushaf-sheet .centered, .mushaf-sheet .mushaf-head { justify-content: center; gap: .3em; }
+.mushaf-sheet .mushaf-head { font-family: "Amiri", serif; font-size: 1.15rem; }

@@ -186,7 +186,7 @@ void main() {
     final cases = <String, String>{
       'not json': '{{',
       'wrong format': '{"format":"other"}',
-      'newer schema': good.replaceFirst('"schema":1', '"schema":99'),
+      'newer schema': good.replaceFirst('"schema":2', '"schema":99'),
       'missing table': '{"format":"academy-progress/1","schema":1,"tables":{}}',
       'bad row': good.replaceFirst('"status":"started"', '"status":"banana"'),
       'unknown column': good.replaceFirst('"lesson_id"', '"surprise"'),

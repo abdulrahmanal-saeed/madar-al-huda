@@ -146,6 +146,14 @@ function hadithReleaseRun(PDO $db, array $user, array $items, string $operation,
     });
 }
 
+/** The release as the publication gate runs it: the frozen selection of the session, through the very same function. */
+function hadithReleaseGate(array $user, array $frozen): array
+{
+    return m1HadithSpec('hadith_release_commit', $frozen['operation'] === 'withdraw' ? 'withdraw' : 'bulk', $frozen['token'], $frozen['items'],
+        static fn (PDO $db): array => hadithReleaseRun($db, $user, $frozen['items'], $frozen['operation'], $frozen['confirmation']),
+        ['request' => [$frozen['items'], $frozen['operation'], $frozen['confirmation']], 'form' => ['action' => 'hadith_release_commit', 'release_token' => $frozen['token']], 'always' => true]);
+}
+
 function hadithAdminReleasePreview(PDO $db, array $user): array
 {
     hadithAssertHuman($user, HADITH_ROLES_REVIEW);
@@ -157,7 +165,9 @@ function hadithAdminReleasePreview(PDO $db, array $user): array
     $_SESSION['hadith_release_preview'] = ['token' => $token, 'actor' => hadithActor($user),
         'expires' => time() + 900, 'items' => $items, 'operation' => $operation, 'confirmation' => $preview['confirmation']];
     unset($preview['confirmation']);
-    return $preview + ['token' => $token];
+    // The before/after of the feed and the single-use confirmation; nothing to confirm when nothing would change.
+    $gate = $preview['changed'] === [] ? null : m1PublishPrepare($db, $user, hadithReleaseGate($user, $_SESSION['hadith_release_preview']));
+    return $preview + ['token' => $token, 'm4' => $gate];
 }
 
 function hadithAdminReleaseCommit(PDO $db, array $user): array
@@ -165,7 +175,7 @@ function hadithAdminReleaseCommit(PDO $db, array $user): array
     $preview = $_SESSION['hadith_release_preview'] ?? [];
     if (($preview['actor'] ?? null) !== hadithActor($user) || $preview['expires'] < time()
         || !hash_equals($preview['token'], field('release_token'))) throw new InvalidArgumentException('أعد معاينة النشر.');
-    $report = hadithReleaseRun($db, $user, $preview['items'], $preview['operation'], $preview['confirmation']);
+    $report = m1PublishRun($db, $user, hadithReleaseGate($user, $preview));
     unset($_SESSION['hadith_release_preview']);
     return $report;
 }

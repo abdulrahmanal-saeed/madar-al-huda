@@ -18,6 +18,7 @@ import '../../../core/widgets/madar_loader.dart';
 import '../../../core/widgets/madar_surfaces.dart';
 import '../../adhkar/data/adhkar_catalog.dart';
 import '../../hadith/data/hadeeth_enc.dart';
+import '../../hadith/data/hadith_repository.dart';
 import '../../hadith/presentation/hadith_screen.dart';
 import '../../quran/data/mushaf_edition.dart';
 import '../../worship/application/cairo_radio_control.dart';
@@ -261,7 +262,9 @@ class _GlobalSearchScreenState extends ConsumerState<GlobalSearchScreen> {
     );
     final edition = ref.watch(mushafEditionProvider).asData?.value;
     final adhkar = ref.watch(adhkarCatalogProvider).asData?.value;
-    final hadith = ref.watch(hadithCatalogProvider(language)).asData?.value;
+    final hadith = ref.watch(hadithTopicsProvider)
+        ? ref.watch(hadithCatalogProvider(language)).asData?.value
+        : null;
     final index = _indexFor(
       edition,
       adhkar,

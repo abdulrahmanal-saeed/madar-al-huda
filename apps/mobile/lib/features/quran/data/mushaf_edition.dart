@@ -32,8 +32,9 @@ class MushafEdition {
     this.pageStarts,
     this.juzStarts,
     this.hizbStarts,
-    this.hizbQuarterStarts,
-  );
+    this.hizbQuarterStarts, {
+    List<int>? standardPageStarts,
+  }) : standardPageStarts = standardPageStarts ?? pageStarts;
   static const id = 'tanzil-uthmani-1.1';
   static const textSha256 =
       '6933e133dd56db778c801bf738848454e43648105a151e8d84d86a7cae39ec5f';
@@ -44,6 +45,10 @@ class MushafEdition {
   final List<MushafVerse> verses;
   final List<int> surahStarts;
   final List<int> pageStarts;
+
+  /// The bundled 604-page division, which the daily reading plan counts in
+  /// whatever edition is being read.
+  final List<int> standardPageStarts;
   final List<int> juzStarts;
   final List<int> hizbStarts;
   final List<int> hizbQuarterStarts;
@@ -61,6 +66,55 @@ class MushafEdition {
 
   bool contains(AyahRef ref) =>
       ref.editionId == id && ref.ayah <= surahs[ref.surah - 1].verses.length;
+
+  /// The same text divided into the pages of another printed edition, given
+  /// the first verse of each page as `surah:ayah`.
+  MushafEdition withPageStarts(List<String> starts) {
+    final indexes = <int>[];
+    for (final start in starts) {
+      final parts = start.split(':').map(int.tryParse).toList();
+      if (parts case [final int surah, final int ayah]
+          when surah >= 1 &&
+              surah <= surahs.length &&
+              ayah >= 1 &&
+              ayah <= surahs[surah - 1].verses.length) {
+        final index = surahStarts[surah - 1] + ayah - 1;
+        if (indexes.isEmpty ? index == 0 : index > indexes.last) {
+          indexes.add(index);
+          continue;
+        }
+      }
+      throw FormatException('Mushaf page start $start');
+    }
+    if (indexes.isEmpty) throw const FormatException('Mushaf without pages');
+    return MushafEdition._(
+      surahs,
+      verses,
+      surahStarts,
+      List.unmodifiable(indexes),
+      juzStarts,
+      hizbStarts,
+      hizbQuarterStarts,
+      standardPageStarts: standardPageStarts,
+    );
+  }
+
+  /// The standard pages (from 1) that end inside page [index] of this
+  /// edition: what reading that page completes in the daily plan.
+  List<int> standardPagesEndingIn(int index) {
+    final start = pageStarts[index];
+    final end = index + 1 < pageStarts.length
+        ? pageStarts[index + 1]
+        : verses.length;
+    return [
+      for (var page = 0; page < standardPageStarts.length; page++)
+        if (page + 1 < standardPageStarts.length
+            ? standardPageStarts[page + 1] > start &&
+                  standardPageStarts[page + 1] <= end
+            : end == verses.length)
+          page + 1,
+    ];
+  }
 
   int indexOf(AyahRef ref) => surahStarts[ref.surah - 1] + ref.ayah - 1;
 

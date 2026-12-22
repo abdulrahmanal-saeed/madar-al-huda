@@ -69,6 +69,14 @@ final managedLibraryProvider =
       return load();
     });
 
+/// The Quran settings of a published [feed]. They sit with the library, not
+/// beside it as the reciters do.
+Map<String, Object?> publishedQuran(Map<String, Object?>? feed) =>
+    switch (feed?['library']) {
+      {'quran': final Map<String, Object?> quran} => quran,
+      _ => const {},
+    };
+
 /// Which library feeds this build can read.
 abstract final class ManagedFeedVersion {
   /// The newest feed shape this build understands (FEED_SCHEMA_VERSION on

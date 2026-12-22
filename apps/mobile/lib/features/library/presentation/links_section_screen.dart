@@ -5,6 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../../core/localization/l10n_extension.dart';
 import '../../../core/localization/numbers.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../../core/widgets/cover_image.dart';
 import '../../../core/widgets/responsive_content.dart';
 import '../../learning/presentation/episode_series_screen.dart';
 import '../domain/library_sections.dart';
@@ -27,13 +28,13 @@ class LinksSectionScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
     final language = Localizations.localeOf(context).languageCode;
-    final entry = ref
-        .watch(librarySectionsProvider)
-        .whereType<LinksEntry>()
-        .where((entry) => entry.id == id)
-        .firstOrNull;
+    final entry = linksSectionNamed(ref.watch(librarySectionsProvider), id);
+    // A link made under an old name carries that name in its season too.
+    final wanted = entry != null && seasonId?.startsWith('$id-season-') == true
+        ? '${entry.id}${seasonId!.substring(id.length)}'
+        : seasonId;
     final requested = entry?.seasons
-        .where((season) => season.id == seasonId)
+        .where((season) => season.id == wanted)
         .firstOrNull;
     if (entry != null && requested != null) {
       return EpisodeSeriesScreen(
@@ -62,6 +63,14 @@ class LinksSectionScreen extends ConsumerWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
+                      if (entry.cover case final cover?) ...[
+                        CoverImage(
+                          cover,
+                          key: const ValueKey('section-cover'),
+                          height: 180,
+                        ),
+                        const SizedBox(height: AppSpacing.md),
+                      ],
                       if (entry.subtitle case final subtitle?) ...[
                         Text(
                           subtitle.inLanguage(language),
@@ -73,7 +82,15 @@ class LinksSectionScreen extends ConsumerWidget {
                         Card(
                           child: ListTile(
                             key: ValueKey(season.id),
-                            leading: const Icon(Icons.folder_open_outlined),
+                            leading: switch (season.cover) {
+                              final cover? => CoverImage(
+                                cover,
+                                width: 56,
+                                height: 56,
+                                orElse: const Icon(Icons.folder_open_outlined),
+                              ),
+                              null => const Icon(Icons.folder_open_outlined),
+                            },
                             title: Text(season.title(language)),
                             subtitle: Text(
                               l10n.learningEpisodeCount(

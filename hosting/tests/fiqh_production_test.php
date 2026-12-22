@@ -43,3 +43,16 @@ try {
     foreach ($iterator as $file) { if ($file->isDir()) rmdir($file->getPathname()); else unlink($file->getPathname()); }
     rmdir($root);
 }
+
+// The deployment sends only a short list of files for this migration; every file they load must be on that list.
+$workflow = (string) file_get_contents(dirname(__DIR__, 2) . '/.github/workflows/hostinger-admin-deploy.yml');
+preg_match('/fiqh-migration\.tar\.gz" (hosting\/.+)$/m', $workflow, $sent);
+$sent = preg_split('/\s+/', trim($sent[1] ?? ''), -1, PREG_SPLIT_NO_EMPTY);
+if (count($sent) < 5) throw new RuntimeException('Migration file list not found in the deployment workflow');
+foreach (preg_grep('/\.php$/', $sent) as $file) {
+    preg_match_all("/^require_once __DIR__\s*\.\s*'([^']+)'/m", (string) file_get_contents(dirname(__DIR__, 2) . '/' . $file), $needs);
+    foreach ($needs[1] as $need) {
+        if (!in_array(dirname($file) . $need, $sent, true)) throw new RuntimeException("The deployment does not send $need, needed by $file");
+    }
+}
+echo "Fiqh migration package is complete\n";

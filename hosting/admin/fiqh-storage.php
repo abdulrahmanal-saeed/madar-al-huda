@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/fiqh-model.php';
+require_once __DIR__ . '/nested-tx.php';
 
 /**
  * Versioned fiqh storage inside the existing private library.sqlite3.
@@ -14,15 +15,7 @@ function fiqhTransaction(PDO $db, callable $callback): mixed
     if ((int) $db->query('PRAGMA foreign_keys')->fetchColumn() !== 1) {
         throw new RuntimeException('Fiqh requires SQLite foreign keys');
     }
-    $db->exec('BEGIN IMMEDIATE');
-    try {
-        $result = $callback();
-        $db->exec('COMMIT');
-        return $result;
-    } catch (Throwable $error) {
-        $db->exec('ROLLBACK');
-        throw $error;
-    }
+    return nestedTx($db, $callback);
 }
 
 function fiqhJson(array $value): string

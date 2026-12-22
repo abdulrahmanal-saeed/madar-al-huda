@@ -102,6 +102,11 @@ ssh -p 65002 <user>@<host> \
      --release=$HOME/tafsir-release-1.0.0'
 ```
 
+This first run changes nothing: it prints each book that would go live, the
+version it replaces and a code. Run the same command again with
+`--confirm=<code>` to publish. The code stops working if the release or the
+published set changes in between.
+
 The command prints one line per book (`OK <id> <version>: <ayahs> ayahs, sha …`)
 and exits non-zero if any book failed. Run it over SSH: the file lives in
 `admin/`, where `.htaccess` denies every PHP file except `index.php`.

@@ -50,6 +50,15 @@ class _JourneyLessonViewState extends State<JourneyLessonView> {
     return _refKeys[n] = GlobalKey(debugLabel: 'lesson-ref-$n');
   }
 
+  final _used = <String, int>{};
+
+  /// A lesson may quote one hadith twice, or have two practical steps: the
+  /// first keeps the plain key, each later one gets its own.
+  ValueKey<String> _once(String name) {
+    final times = _used.update(name, (n) => n + 1, ifAbsent: () => 1);
+    return ValueKey(times == 1 ? name : '$name-$times');
+  }
+
   void _jump(GlobalKey? key) {
     final target = key?.currentContext;
     if (target == null) return;
@@ -66,6 +75,7 @@ class _JourneyLessonViewState extends State<JourneyLessonView> {
     // Marker keys are handed out while building, first use of a number
     // first, so the "back" link returns to where the reader came from.
     _refKeys.clear();
+    _used.clear();
     final lesson = widget.lesson;
     final ar = widget.language == 'ar';
     final theme = Theme.of(context);
@@ -168,7 +178,7 @@ class _JourneyLessonViewState extends State<JourneyLessonView> {
     return Padding(
       padding: const EdgeInsets.only(top: AppSpacing.md),
       child: DecoratedBox(
-        key: ValueKey(
+        key: _once(
           practice ? 'journey-lesson-practice' : 'journey-lesson-summary',
         ),
         decoration: BoxDecoration(
@@ -261,7 +271,7 @@ class _JourneyLessonViewState extends State<JourneyLessonView> {
       ),
       LessonQuran() => _QuranQuote(block: block, language: widget.language),
       LessonHadith(:final label, :final text) => _Quote(
-        key: ValueKey('journey-lesson-hadith-${block.reference}'),
+        key: _once('journey-lesson-hadith-${block.reference}'),
         icon: Icons.format_quote_rounded,
         text: _quoted(text, widget.language),
         // An Arabic lesson shows its numbers in Arabic-Indic digits, also

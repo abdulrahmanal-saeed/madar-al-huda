@@ -720,6 +720,7 @@ $dump = hadithJson([hadithExportDrafts($db2, 'hadith', 50, 0), hadithImportContr
 hcheck(!str_contains($dump, 'rv-') && !str_contains($dump, 'suggestedText') && !str_contains($dump, 'Suggestion'), 'nor the draft export, the import contract or the coverage');
 hcheck(!str_contains(hadithJson($call('hadith_get_item', ['kind' => 'hadith', 'id' => 'mh:rv-60'])), 'Look <b>here</b>'), 'nor hadith_get_item');
 $allowed = ['hadith-review.php', 'hadith-review-query.php', 'hadith-review-admin.php', 'hadith-review-view.php', 'hadith-agent.php', 'hadith-storage.php', 'hadith-admin.php', 'hadith-admin-view.php', 'governance.php', 'index.php', 'hadith-archive-view.php', 'hadith-editorial-view.php', 'hadith-release-admin.php',
+    'm1-publish-specs.php', 'm4-classification.php', // the publication gate reads which holds hide a record; it never prints a review
     'hadith-review-migration.php', 'hadith-review-batch.php', 'hadith-workspace.php', 'hadith-workspace-view.php'];
 $leaks = [];
 foreach (array_merge(glob(__DIR__ . '/../*.php') ?: [], glob(__DIR__ . '/../admin/*.php') ?: [], glob(__DIR__ . '/../*/*.php') ?: []) as $file) {

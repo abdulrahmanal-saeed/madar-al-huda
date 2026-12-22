@@ -24,7 +24,7 @@ $sections['journeys'] = 'مراجعة الرحلات';
 preg_match("/const ACADEMY_ADMIN_TABS = (\[.*?\]);/", (string) file_get_contents(__DIR__ . '/../admin/academy-admin.php'), $tabsBlock);
 preg_match_all("/'([a-z]+)' => '([^']+)'/u", $tabsBlock[1] ?? '', $tabMatches);
 $academyTabs = array_combine($tabMatches[1], $tabMatches[2]);
-navCheck(count($academyTabs) === 12, 'academy tabs parsed');
+navCheck(count($academyTabs) === 13 && isset($academyTabs['builder']), 'academy tabs parsed');
 navCheck(str_contains((string) file_get_contents(__DIR__ . '/../admin/academy-admin-view.php'), '$tabs = ACADEMY_ADMIN_TABS;'), 'academy page uses the shared tab list');
 
 $library = [

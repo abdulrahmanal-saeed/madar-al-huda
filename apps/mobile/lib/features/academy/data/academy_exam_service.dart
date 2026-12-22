@@ -8,6 +8,7 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
+import '../domain/academy_made.dart';
 import '../domain/academy_models.dart';
 
 /// Why an exam could not be taken or graded. Each server refusal code has
@@ -39,6 +40,9 @@ enum AcademyExamFailure {
   /// The exam opens only after earlier lessons or tracks (checked on device).
   prerequisitesNotMet,
   serverError,
+
+  /// The time of the attempt was over before the answers arrived.
+  expired,
 }
 
 /// The server's refusal codes (hosting/admin/academy-exam-runtime.php).
@@ -53,6 +57,8 @@ const academyExamFailureCodes = <String, AcademyExamFailure>{
   'BAD_REQUEST': AcademyExamFailure.rejected,
   'PAYLOAD_TOO_LARGE': AcademyExamFailure.rejected,
   'ATTEMPT_NOT_FOUND': AcademyExamFailure.attemptNotFound,
+  'ATTEMPT_EXPIRED': AcademyExamFailure.expired,
+  'READER_TOO_OLD': AcademyExamFailure.unavailable,
   'ATTEMPT_ALREADY_SUBMITTED': AcademyExamFailure.alreadySubmitted,
   'PREREQUISITES_NOT_MET': AcademyExamFailure.prerequisitesNotMet,
   'RATE_LIMITED': AcademyExamFailure.tooManyRequests,
@@ -87,11 +93,19 @@ class AcademyExamService {
   Uri _url(Map<String, String> params) =>
       _base.replace(queryParameters: {..._base.queryParameters, ...params});
 
+  /// Exams made in the dashboard have their own endpoints; the rest is one.
   Future<AcademyExamAttempt> start(String examId) async {
+    final made = isAcademyMadeId(examId, AcademyMadeKind.exam);
     final Object? body;
     try {
       body = await _send(
-        http.Request('GET', _url({'feed': 'academy-exam', 'exam': examId})),
+        http.Request(
+          'GET',
+          _url({
+            'feed': made ? 'academy-catalog-exam' : 'academy-exam',
+            'exam': examId,
+          }),
+        ),
       );
     } on AcademyExamException catch (e) {
       // Nothing was under way yet: an unclassified refusal here means the
@@ -101,7 +115,7 @@ class AcademyExamService {
       }
       rethrow;
     }
-    final attempt = AcademyExamAttempt.parse(body);
+    final attempt = AcademyExamAttempt.parse(made ? _madeAttempt(body) : body);
     if (attempt == null || attempt.examId != examId) {
       throw const AcademyExamException(AcademyExamFailure.unavailable);
     }
@@ -116,21 +130,31 @@ class AcademyExamService {
     AcademyExamAttempt attempt,
     Map<String, String?> answers,
   ) async {
+    final made = isAcademyMadeId(attempt.examId, AcademyMadeKind.exam);
     final payload = jsonEncode({
-      'examId': attempt.examId,
+      if (!made) 'examId': attempt.examId,
       'attemptId': ?attempt.attemptId,
       'answers': [
         for (final q in attempt.questions)
-          {'id': q.id, 'revision': q.revision, 'answer': answers[q.id]},
+          {
+            'id': q.id,
+            if (!made) 'revision': q.revision,
+            'answer': answers[q.id],
+          },
       ],
     });
     if (utf8.encode(payload).length > maxRequestBytes) {
       throw const AcademyExamException(AcademyExamFailure.rejected);
     }
-    final request = http.Request('POST', _url({'feed': 'academy-grade'}))
-      ..headers['Content-Type'] = 'application/json'
-      ..body = payload;
-    final result = AcademyExamResult.parse(await _send(request));
+    final request =
+        http.Request(
+            'POST',
+            _url({'feed': made ? 'academy-catalog-grade' : 'academy-grade'}),
+          )
+          ..headers['Content-Type'] = 'application/json'
+          ..body = payload;
+    final graded = await _send(request);
+    final result = AcademyExamResult.parse(made ? _madeResult(graded) : graded);
     if (result == null ||
         result.examId != attempt.examId ||
         result.total != attempt.questionCount) {
@@ -138,6 +162,46 @@ class AcademyExamService {
     }
     return result;
   }
+
+  /// The version of the whole curriculum pins a made exam and its questions.
+  /// The start is noted by this device's clock, so its own difference from the
+  /// server's never shortens the time.
+  static Object? _madeAttempt(Object? raw) {
+    if (raw is! Map) return null;
+    final started = raw['startedAt'], expires = raw['expiresAt'];
+    return {
+      ...raw,
+      'examRevision': raw['version'],
+      'questions': [
+        for (final q in raw['questions'] as List? ?? const [])
+          if (q is Map) {...q, 'revision': 0},
+      ],
+      if (started is int && expires is int) ...{
+        'startedHere': DateTime.now().millisecondsSinceEpoch,
+        'seconds': expires - started,
+      },
+    };
+  }
+
+  static Object? _madeResult(Object? raw) => raw is! Map
+      ? null
+      : {
+          ...raw,
+          'review': [
+            for (final line in raw['review'] as List? ?? const [])
+              if (line is Map)
+                {
+                  ...line,
+                  'revision': 0,
+                  'feedback': _pair(
+                    academyMadeFeedback(line['feedback'], line['reference']),
+                  ),
+                },
+          ],
+        };
+
+  static Object? _pair(AcademyText? text) =>
+      text == null ? null : {'ar': text.ar, 'en': text.en};
 
   Future<Object?> _send(http.Request request) async {
     request

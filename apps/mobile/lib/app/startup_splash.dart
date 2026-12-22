@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/scheduler.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/config/m3_design.dart' show m3ArtworkFallbacks;
@@ -47,12 +48,25 @@ class _StartupSplashState extends State<StartupSplash> {
     // when the bundled splash already ended. Normal startup never waits.
     final enteringPreview = runtime?.preview == true && !_previewShown;
     if (!_visible && !enteringPreview) return;
-    final now = WidgetsBinding.instance.currentFrameTimeStamp;
     if (enteringPreview) {
       _previewShown = true;
       _visible = true;
-      _startedAt = now;
     }
+    // The very first build of the app may run before any frame has begun, and
+    // only a frame has a time stamp.
+    if (SchedulerBinding.instance.schedulerPhase == SchedulerPhase.idle) {
+      SchedulerBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _visible) _time(enteringPreview: enteringPreview);
+      });
+      return;
+    }
+    _time(enteringPreview: enteringPreview);
+  }
+
+  void _time({required bool enteringPreview}) {
+    final runtime = M3RuntimeScope.maybeOf(context)?.runtime;
+    final now = SchedulerBinding.instance.currentFrameTimeStamp;
+    if (enteringPreview) _startedAt = now;
     final start = _startedAt ??= now;
     final deadline =
         start +

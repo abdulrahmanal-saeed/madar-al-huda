@@ -22,8 +22,9 @@ class FileMushafCache implements MushafCache {
     return root;
   }();
 
-  static bool _safe(String name) =>
-      RegExp(r'^[a-z]+/p\d{1,3}\.(ttf|json)$').hasMatch(name);
+  static bool _safe(String name) => RegExp(
+    r'^([a-z]+|x\.[a-z][a-z0-9-]{2,40}\.\d{1,4})/(p\d{1,4}\.(ttf|json)|manifest\.json)$',
+  ).hasMatch(name);
 
   Future<File> _file(String name) async {
     if (!_safe(name)) throw ArgumentError.value(name, 'name');
@@ -68,7 +69,10 @@ class FileMushafCache implements MushafCache {
       await for (final entity in folder.list())
         if (entity is File &&
             !entity.path.endsWith('.part') &&
-            entity.path.substring(root.length + 1).startsWith(prefix))
+            entity.path
+                .substring(root.length + 1)
+                .replaceAll(r'\', '/')
+                .startsWith(prefix))
           entity,
     ];
   }

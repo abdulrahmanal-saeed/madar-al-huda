@@ -36,6 +36,7 @@ class JourneyEntry {
     this.readEnrollment,
     this.forgetProgress,
     this.homeVisible = true,
+    this.cover,
   });
 
   final JourneyDefinition definition;
@@ -43,6 +44,10 @@ class JourneyEntry {
   /// Whether the journey may show on Home; it is always in the journeys
   /// list.
   final bool homeVisible;
+
+  /// The picture the owner chose for the journey's card. Null keeps the
+  /// picture built into the app, or the plain card.
+  final Uri? cover;
 
   /// The journey's own screen.
   final String route;
@@ -116,6 +121,7 @@ JourneyEntry remoteJourneyEntry(RemoteJourney journey) => JourneyEntry(
   definition: journey.definition,
   route: AppRoutes.journeyPlan(journey.id),
   homeVisible: journey.homeVisible,
+  cover: journey.cover,
 );
 
 /// Journeys that are available in this build, in the order they are shown:

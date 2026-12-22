@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:madar_al_huda/app/app_shell.dart';
 import 'package:madar_al_huda/core/localization/app_locales.dart';
 import 'package:madar_al_huda/core/routing/app_routes.dart';
+import 'package:madar_al_huda/core/storage/key_value_store.dart';
 import 'package:madar_al_huda/features/quran/application/reading_preferences.dart';
 import 'package:madar_al_huda/features/quran/presentation/mushaf_page_view.dart';
 import 'package:material_ui/material_ui.dart';
@@ -14,7 +15,10 @@ void main() {
   testWidgets('text size and page background apply and are remembered', (
     tester,
   ) async {
-    final store = await pumpMadarApp(tester, initialLocation: AppRoutes.quran);
+    final store = InMemoryKeyValueStore({
+      ReadingPreferencesController.key: '{"mode":"scroll"}',
+    });
+    await pumpMadarApp(tester, initialLocation: AppRoutes.quran, store: store);
     final l10n = lookupAppLocalizations(const Locale('en'));
     MushafPageView page() =>
         tester.widget<MushafPageView>(find.byType(MushafPageView).first);

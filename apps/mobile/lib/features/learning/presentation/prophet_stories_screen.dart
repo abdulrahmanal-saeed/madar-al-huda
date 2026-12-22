@@ -72,7 +72,7 @@ class ProphetStoriesScreen extends ConsumerWidget {
           for (final media in episode.media.values)
             if ((scope == 'both' || scope == media.format.name) &&
                 files.source(media) != null)
-              () => files.download(media),
+              () => files.download(media, stopped: () => manager.stopping),
     ]);
     if (context.mounted) ref.invalidate(lessonSavedProvider);
   }
@@ -192,7 +192,7 @@ class _StoryCard extends StatelessWidget {
     final tint = MadarCategory.library.colors(theme.brightness);
     final formats = [
       for (final format in LessonFormat.values)
-        if (story.queue(format, 1).isNotEmpty) format,
+        if (story.queue(format).isNotEmpty) format,
     ];
     return Padding(
       key: ValueKey('story-${story.id}'),

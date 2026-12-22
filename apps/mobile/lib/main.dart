@@ -15,6 +15,7 @@ import 'core/audio/audio_playback.dart';
 import 'core/auth/google_account.dart';
 import 'core/config/m3_config_controller.dart';
 import 'core/content/content_news.dart';
+import 'core/content/download_notice.dart';
 import 'core/content/feature_preview.dart';
 import 'core/diagnostics/error_log.dart';
 import 'core/storage/key_value_store.dart';
@@ -105,6 +106,10 @@ Future<void> runMadar({List<Override> overrides = const []}) async {
           reminderSchedulerProvider.overrideWithValue(LocalReminderScheduler()),
         if (defaultTargetPlatform == TargetPlatform.android)
           prayerWidgetProvider.overrideWithValue(HomePrayerWidget()),
+        if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android)
+          downloadNoticesProvider.overrideWithValue(
+            const AndroidDownloadNotices(),
+          ),
         if (defaultTargetPlatform == TargetPlatform.android)
           mushafAutoDownloadProvider.overrideWithValue(true),
         if (!kIsWeb &&
@@ -155,6 +160,7 @@ final Set<String> storageAllowList = {
   ReadingPreferencesController.key,
   RemoteThemeController.cacheKey,
   MushafSourceController.key,
+  MushafSourceController.hostedKey,
   TajweedColors.key,
   AppUpdateGate.minimumKey,
   AdhkarLayoutScope.adhkar.key,

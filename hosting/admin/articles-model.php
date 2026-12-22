@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__.'/articles-lifecycle.php';
 
 /** Articles extend the existing library draft and published snapshot.
  * No additional database, no automatic content generation or publication. */
@@ -12,11 +13,11 @@ function articleCategories(array $payload):array {
 function articleId(mixed $id):bool {
     return is_string($id)&&preg_match('/^[a-z0-9][a-z0-9_-]{0,95}$/D',$id)===1;
 }
-function articlePair(mixed $pair,int $max=180000,bool $required=false):bool {
+function articlePair(mixed $pair,int $max=180000,bool $required=false,array $need=['ar','en']):bool {
     if (!is_array($pair)||array_diff(array_keys($pair),['ar','en'])!==[]) return false;
     foreach (['ar','en'] as $lang) {
         $text=$pair[$lang]??'';
-        if (!is_string($text)||strlen($text)>$max||($required&&trim($text)==='')) return false;
+        if (!is_string($text)||strlen($text)>$max||($required&&in_array($lang,$need,true)&&trim($text)==='')) return false;
     }
     return true;
 }
@@ -33,11 +34,13 @@ function articleCheckCategory(array $row):void {
         throw new InvalidArgumentException('Invalid article category');
 }
 function articleValidate(array $row,array $categories,bool $publish=false):void {
-    $fields=['id','categoryId','title','description','body','references','source','tags','relatedIds','order','featured','createdAt','updatedAt','coverImage'];
+    $fields=['id','categoryId','title','description','body','references','source','tags','relatedIds','order','featured','createdAt','updatedAt','coverImage','lifecycle'];
     if (array_diff(array_keys($row),$fields)!==[]||!articleId($row['id']??null))
         throw new InvalidArgumentException('Invalid article fields or ID');
+    articleLifecycleValidate($row['lifecycle']??null);
+    $need=articleNeededLocales($row);
     foreach (['title'=>1000,'description'=>5000,'body'=>180000,'references'=>24000] as $field=>$max)
-        if (!articlePair($row[$field]??[],$max,$publish&&$field!=='description'))
+        if (!articlePair($row[$field]??[],$max,$publish&&$field!=='description',$need))
             throw new InvalidArgumentException($row['id'].': invalid or missing '.$field.' (ar/en)');
     $category=$row['categoryId']??null;
     if ($category!==null&&(!articleId($category)||!in_array($category,array_column($categories,'id'),true)))
@@ -82,6 +85,7 @@ function articleApply(array $payload,array $operations,int $now):array {
         } else {
             if (($action==='create')===isset($rows[$id])) throw new InvalidArgumentException('Article exists or is missing: '.$id);
             if (isset($record['createdAt'])||isset($record['updatedAt'])) throw new InvalidArgumentException('Dates are server managed');
+            if (array_key_exists('lifecycle',$record)) throw new InvalidArgumentException('Lifecycle is managed from the dashboard');
             $previous=$rows[$id]??['createdAt'=>$now];
             $next=array_replace($previous,$record);
             foreach (['title','body','description','references','tags'] as $field) {
@@ -121,7 +125,8 @@ function articleValidatePublication(array $draft,?array $published):void {
         $seen[$id]=true;
         // Only pre-upgrade, unchanged legacy rows are grandfathered.
         if (isset($old[$id])&&$old[$id]===$row&&!isset($row['updatedAt'])) continue;
-        articleValidate($row,$cats,true);
+        // M4-04: a draft, in-review or withdrawn article is not going live, so an unfinished one never blocks the publication.
+        articleValidate($row,$cats,articleLifecycleOf($row)['state']==='approved');
     }
 }
 /** Existing general publish path, optimistic revision check and preview token. */
@@ -154,11 +159,14 @@ function articleBatch(PDO $db,array $ops,int $revision,?string $token,string $ac
         return ['saved'=>$token!==null,'published'=>false,'revision'=>$revision+($token!==null?1:0),'confirmation'=>$hash,'operations'=>$ops,'preview'=>$preview];
     });
 }
-function articleVisiblePayload(array $payload):array {
+function articleVisiblePayload(array $payload,?int $now=null,int $reader=1):array {
+    $now??=time();
     $cats=articleCategories($payload);
     $visible=array_values(array_filter($cats,fn($c)=>($c['visible']??true)===true));
     $ids=array_column($visible,'id');
-    $payload['library']['articles']=array_values(array_filter($payload['library']['articles']??[],fn($r)=>!isset($r['categoryId'])||in_array($r['categoryId'],$ids,true)));
+    $rows=array_filter($payload['library']['articles']??[],fn($r)=>!isset($r['categoryId'])||in_array($r['categoryId'],$ids,true));
+    // M4-04: only what is eligible at this moment; a withdrawn, embargoed or unapproved article is not in any feed.
+    $payload['library']['articles']=array_values(array_filter(array_map(fn($r)=>articleFeedRow($r,$now,$reader),$rows)));
     $payload['library']['articleCategories']=$visible;
     $payload['library']['articleSchemaVersion']=1;
     return $payload;

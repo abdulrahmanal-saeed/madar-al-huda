@@ -1,7 +1,7 @@
 /// The readable blocks of a lesson, in the learner's language.
 library;
 
-enum AcademyBlockKind { heading, paragraph, table }
+enum AcademyBlockKind { heading, paragraph, table, quote, listItem, note }
 
 final class AcademyBlock {
   const AcademyBlock({required this.kind, required this.text, this.level = 2});
@@ -41,6 +41,9 @@ List<AcademyBlock> lessonBlocks(
         'heading' => AcademyBlockKind.heading,
         'paragraph' => AcademyBlockKind.paragraph,
         'table' => AcademyBlockKind.table,
+        'quote' => AcademyBlockKind.quote,
+        'list_item' => AcademyBlockKind.listItem,
+        'note' => AcademyBlockKind.note,
         _ => null,
       };
       if (kind == null) continue;

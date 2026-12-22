@@ -218,7 +218,12 @@ class _RecordedDownloads extends AudioDownloads {
   final requested = <String>[];
 
   @override
-  Future<void> download(ChapterReciter reader, int chapter) async {
+  Future<void> download(
+    ChapterReciter reader,
+    int chapter, {
+    String? title,
+    bool Function()? stopped,
+  }) async {
     requested.add('${reader.key}:$chapter');
   }
 }

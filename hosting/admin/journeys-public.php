@@ -24,9 +24,9 @@ const JRN_PUBLIC_ID = '/^[A-Za-z0-9][A-Za-z0-9_.-]{0,95}$/D';
  * serve (an unknown feed, a bad id, or a journey or session that is not
  * released). Reads only; it never writes a public file.
  */
-function jrnPublicPayload(PDO $db, string $feed, array $query): ?array
+function jrnPublicPayload(PDO $db, string $feed, array $query, ?int $now = null): ?array
 {
-    $bundle = jrnStageBundle($db);
+    $bundle = jrnStageBundle($db, $now);
     $files = $bundle['files'];
     $complete = [];
     foreach (json_decode($files['catalog.json'], true, 64, JSON_THROW_ON_ERROR)['journeys'] as $row) {

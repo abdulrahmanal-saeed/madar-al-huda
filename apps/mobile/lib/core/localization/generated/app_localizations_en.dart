@@ -3000,7 +3000,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String academyExamIntro(int count, int mark) {
-    return '$count questions. Pass mark $mark. Taking the exam needs an internet connection; your result is kept on this device only.';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count questions',
+      one: '1 question',
+    );
+    return '$_temp0. Pass mark $mark. Taking the exam needs an internet connection; your result is kept on this device only.';
   }
 
   @override
@@ -3209,6 +3215,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get academyActivityCheck => 'Check my answers';
+
+  @override
+  String academyStepsDone(int done, int total) {
+    return '$done of $total done';
+  }
 
   @override
   String academyActivityResult(int correct, int total) {
@@ -3979,4 +3990,141 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get lessonRelatedHeading =>
       'Related material (optional, after the lesson)';
+
+  @override
+  String get academyMadeHeading => 'More to study';
+
+  @override
+  String academyMadeSubjects(String level) {
+    return 'More subjects in $level';
+  }
+
+  @override
+  String get academyMadeOptional => 'Optional';
+
+  @override
+  String academyMadeLockedTitle(String name) {
+    return '$name is locked';
+  }
+
+  @override
+  String get academyMadeLockedBody => 'Finish these first, and it opens:';
+
+  @override
+  String academyMadeAlso(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'And $count more',
+      one: 'And 1 more',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String academyMadeMinutes(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count minutes',
+      one: '1 minute',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String academyMadeMinLessons(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Complete any $count lessons',
+      one: 'Complete any 1 lesson',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get academyMadeSources => 'Sources';
+
+  @override
+  String academyExamTimeLimit(String time) {
+    return 'Time limit: $time. It starts when you start the exam.';
+  }
+
+  @override
+  String academyExamTimeLeft(String time) {
+    return 'Time left: $time';
+  }
+
+  @override
+  String get academyExamTimeOver => 'The time is over. Send your answers now.';
+
+  @override
+  String get academyExamExpired =>
+      'The time of this attempt was over before the answers arrived. Start a new attempt.';
+
+  @override
+  String academyExamAttemptsLeft(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count attempts left',
+      one: '1 attempt left',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String academyExamRetryAt(String time) {
+    return 'You have used your attempts. You can try again on $time.';
+  }
+
+  @override
+  String get occasionsTitle => 'Coming occasions';
+
+  @override
+  String get occasionsNote =>
+      'Dates are calculated and may differ by a day or two with the moon sighting where you live.';
+
+  @override
+  String get occasionSighted => 'After sighting';
+
+  @override
+  String occasionInDays(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'In $count days',
+      one: 'Tomorrow',
+      zero: 'Today',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String zakatReference(String price) {
+    return 'Reference price per gram: $price';
+  }
+
+  @override
+  String zakatReferenceSource(String source, String date) {
+    return 'Source: $source, as of $date';
+  }
+
+  @override
+  String zakatReferenceOld(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count days',
+      one: '1 day',
+    );
+    return 'This price is $_temp0 old. Type the current one.';
+  }
+
+  @override
+  String get zakatReferenceUse => 'Use this price';
+
+  @override
+  String get zakatReferenceOpen => 'Open the source';
 }

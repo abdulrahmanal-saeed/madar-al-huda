@@ -22,6 +22,7 @@ import '../../learning/data/learning_files.dart';
 import '../../learning/data/prophet_stories.dart';
 import '../../library/domain/library_sections.dart';
 import '../../quran/data/chapter_reciters.dart';
+import '../../quran/data/hosted_mushaf.dart';
 import '../../quran/data/mushaf_source.dart';
 import '../../quran/data/offline_recitations.dart';
 import '../../tafsir/presentation/tafsir_manager.dart';
@@ -357,7 +358,10 @@ class _ReciterRow extends ConsumerWidget {
     final language = Localizations.localeOf(context).languageCode;
     final chapters = [
       for (var chapter = 1; chapter <= 114; chapter++)
-        if (reader.covers(chapter)) chapter,
+        // A surah no longer offered stays listed while a copy is here.
+        if (reader.covers(chapter) ||
+            saved.contains(offlineAudioKey(reader, chapter)))
+          chapter,
     ];
     final done = chapters
         .where((chapter) => saved.contains(offlineAudioKey(reader, chapter)))
@@ -414,7 +418,14 @@ class _ReciterRow extends ConsumerWidget {
                           .read(collectionDownloadsProvider.notifier)
                           .start(reader.name(language), [
                             for (final chapter in remaining)
-                              () => store.download(reader, chapter, (_) {}),
+                              () => store.download(
+                                reader,
+                                chapter,
+                                (_) {},
+                                stopped: () => ref
+                                    .read(collectionDownloadsProvider.notifier)
+                                    .stopping,
+                              ),
                           ])
                           .whenComplete(refresh),
                     ),
@@ -528,7 +539,12 @@ class _SeriesRowState extends ConsumerState<_SeriesRow> {
                           .read(collectionDownloadsProvider.notifier)
                           .start(widget.series.title(language), [
                             for (final item in media)
-                              () => files.download(item),
+                              () => files.download(
+                                item,
+                                stopped: () => ref
+                                    .read(collectionDownloadsProvider.notifier)
+                                    .stopping,
+                              ),
                           ])
                           .whenComplete(after),
                     ),
@@ -560,6 +576,23 @@ Future<bool> _confirmRemoval(BuildContext context, String name) async {
   return confirmed ?? false;
 }
 
+/// The editions listed for download: those offered now, then stopped ones,
+/// which keep whatever is already on the device.
+final _mushafDownloadListProvider =
+    Provider.autoDispose<List<({MushafSource source, bool offered})>>((ref) {
+      final offered = ref.watch(mushafCatalogProvider);
+      final published = ref.watch(publishedMushafsProvider);
+      return [
+        for (final source in offered) (source: source, offered: true),
+        for (final source in [
+          ...MushafSource.selectable,
+          for (final edition in published.stoppedHosted)
+            MushafSource.hosted(edition),
+        ])
+          if (!offered.contains(source)) (source: source, offered: false),
+      ];
+    });
+
 /// The printed Mushaf editions, saved page by page for reading offline.
 class MushafDownloads extends ConsumerStatefulWidget {
   const MushafDownloads({super.key});
@@ -572,10 +605,13 @@ class _MushafDownloadsState extends ConsumerState<MushafDownloads> {
   @override
   void initState() {
     super.initState();
-    final downloads = ref.read(mushafDownloadProvider.notifier);
-    for (final source in MushafSource.selectable) {
-      unawaited(downloads.refresh(source));
-    }
+    // Also when the list changes: a published edition appears here at once.
+    ref.listenManual(_mushafDownloadListProvider, (_, sources) {
+      final downloads = ref.read(mushafDownloadProvider.notifier);
+      for (final row in sources) {
+        unawaited(downloads.refresh(row.source));
+      }
+    }, fireImmediately: true);
   }
 
   @override
@@ -606,18 +642,41 @@ class _MushafDownloadsState extends ConsumerState<MushafDownloads> {
                     : 'Every page you open is kept on your phone. Download the whole Mushaf to read it all offline.',
               ),
             ),
-            for (final source in MushafSource.selectable)
+            for (final (:source, :offered) in ref.watch(
+              _mushafDownloadListProvider,
+            ))
               Builder(
                 builder: (context) {
                   final entry = state[source];
                   final saved = entry?.saved ?? 0;
+                  // A stopped edition is listed only to free its space.
+                  if (!offered && saved == 0) return const SizedBox.shrink();
                   final running = entry?.running ?? false;
-                  final complete = saved >= mushafPageCount;
-                  final status = complete
+                  final complete = saved >= source.pages;
+                  final megabytes = switch (source.hosted) {
+                    final edition? => (edition.bytes / (1024 * 1024)).ceil(),
+                    null => null,
+                  };
+                  final pages = arabic
+                      ? '${number(saved)} من ${number(source.pages)} صفحة'
+                      : '${number(saved)} of ${number(source.pages)} pages';
+                  final status = !offered
+                      ? (arabic
+                            ? 'متوقف الآن، ملفاته محفوظة على جهازك'
+                            : 'Paused now · its files are kept on your phone')
+                      : entry == null
+                      // Counting reads every saved page; until it ends, zero
+                      // would look like a lost download.
+                      ? (arabic
+                            ? 'جارٍ فحص الصفحات المحفوظة…'
+                            : 'Checking saved pages…')
+                      : complete
                       ? (arabic ? 'محمّل بالكامل' : 'Fully downloaded')
+                      : megabytes == null
+                      ? pages
                       : arabic
-                      ? '${number(saved)} من ${number(mushafPageCount)} صفحة'
-                      : '${number(saved)} of ${number(mushafPageCount)} pages';
+                      ? '$pages، ${number(megabytes)} ميجابايت'
+                      : '$pages · ${number(megabytes)} MB';
                   return Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
@@ -631,7 +690,9 @@ class _MushafDownloadsState extends ConsumerState<MushafDownloads> {
                                     : '$status · Stopped, check your connection')
                               : status,
                         ),
-                        trailing: complete
+                        trailing: entry == null
+                            ? null
+                            : complete || !offered
                             ? IconButton(
                                 tooltip: arabic ? 'حذف من الجهاز' : 'Remove',
                                 onPressed: () =>
@@ -657,7 +718,7 @@ class _MushafDownloadsState extends ConsumerState<MushafDownloads> {
                             horizontal: AppSpacing.lg,
                           ),
                           child: LinearProgressIndicator(
-                            value: saved / mushafPageCount,
+                            value: saved / source.pages,
                             backgroundColor:
                                 theme.colorScheme.surfaceContainerHighest,
                           ),

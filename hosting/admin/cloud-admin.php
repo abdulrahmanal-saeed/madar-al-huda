@@ -16,7 +16,7 @@ function cloudAdminOverview(PDO $db): array
     $lastOk = $db->query("SELECT * FROM cloud_manifests WHERE status='verified' ORDER BY verified_at DESC LIMIT 1")->fetch(PDO::FETCH_ASSOC) ?: null;
     $lastFail = $db->query("SELECT * FROM cloud_jobs WHERE status='failed' ORDER BY updated_at DESC LIMIT 1")->fetch(PDO::FETCH_ASSOC) ?: null;
     $paths = [];
-    foreach (['.madar-admin' => storage(), 'backups' => storage().'/backups', 'academy-backups' => storage().'/academy-backups', 'stories-archive' => storage().'/stories-archive', 'library-media' => storage().'/library-media', 'academy-media' => storage().'/academy-media'] as $label => $p) {
+    foreach (['.madar-admin' => storage(), 'backups' => storage().'/backups', 'academy-backups' => storage().'/academy-backups', 'stories-archive' => storage().'/stories-archive', 'library-media' => storage().'/library-media', 'academy-media' => storage().'/academy-media', 'academy-catalog-media' => storage().'/academy-catalog-media'] as $label => $p) {
         $paths[$label] = cloudDirStats($p);
     }
     return [

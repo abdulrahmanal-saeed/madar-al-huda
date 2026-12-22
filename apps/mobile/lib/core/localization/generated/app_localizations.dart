@@ -5225,7 +5225,7 @@ abstract class AppLocalizations {
   /// Exam start explanation.
   ///
   /// In en, this message translates to:
-  /// **'{count} questions. Pass mark {mark}. Taking the exam needs an internet connection; your result is kept on this device only.'**
+  /// **'{count, plural, =1{1 question} other{{count} questions}}. Pass mark {mark}. Taking the exam needs an internet connection; your result is kept on this device only.'**
   String academyExamIntro(int count, int mark);
 
   /// Exam could not be reached.
@@ -5569,6 +5569,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Check my answers'**
   String get academyActivityCheck;
+
+  /// Progress of an academy level or subject: finished lessons and exams out of all of them
+  ///
+  /// In en, this message translates to:
+  /// **'{done} of {total} done'**
+  String academyStepsDone(int done, int total);
 
   /// Result of a checked activity.
   ///
@@ -6853,6 +6859,150 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Related material (optional, after the lesson)'**
   String get lessonRelatedHeading;
+
+  /// Academy home: heading over levels the owner added.
+  ///
+  /// In en, this message translates to:
+  /// **'More to study'**
+  String get academyMadeHeading;
+
+  /// Heading over subjects added under a built-in level.
+  ///
+  /// In en, this message translates to:
+  /// **'More subjects in {level}'**
+  String academyMadeSubjects(String level);
+
+  /// Label of an optional subject or unit.
+  ///
+  /// In en, this message translates to:
+  /// **'Optional'**
+  String get academyMadeOptional;
+
+  /// Title of the sheet about something not open yet.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} is locked'**
+  String academyMadeLockedTitle(String name);
+
+  /// Body of the sheet about something not open yet.
+  ///
+  /// In en, this message translates to:
+  /// **'Finish these first, and it opens:'**
+  String get academyMadeLockedBody;
+
+  /// How many more things are needed than the sheet lists.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{And 1 more} other{And {count} more}}'**
+  String academyMadeAlso(int count);
+
+  /// Length of a lesson or an exam.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 minute} other{{count} minutes}}'**
+  String academyMadeMinutes(int count);
+
+  /// A unit that is complete after some of its lessons.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Complete any 1 lesson} other{Complete any {count} lessons}}'**
+  String academyMadeMinLessons(int count);
+
+  /// Heading over the sources of a lesson.
+  ///
+  /// In en, this message translates to:
+  /// **'Sources'**
+  String get academyMadeSources;
+
+  /// Shown before an exam with a time limit.
+  ///
+  /// In en, this message translates to:
+  /// **'Time limit: {time}. It starts when you start the exam.'**
+  String academyExamTimeLimit(String time);
+
+  /// Countdown during an exam.
+  ///
+  /// In en, this message translates to:
+  /// **'Time left: {time}'**
+  String academyExamTimeLeft(String time);
+
+  /// Shown when the countdown reaches zero.
+  ///
+  /// In en, this message translates to:
+  /// **'The time is over. Send your answers now.'**
+  String get academyExamTimeOver;
+
+  /// An exam attempt sent too late.
+  ///
+  /// In en, this message translates to:
+  /// **'The time of this attempt was over before the answers arrived. Start a new attempt.'**
+  String get academyExamExpired;
+
+  /// Attempts left at an exam with a limit.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 attempt left} other{{count} attempts left}}'**
+  String academyExamAttemptsLeft(int count);
+
+  /// Shown when the attempt limit is reached.
+  ///
+  /// In en, this message translates to:
+  /// **'You have used your attempts. You can try again on {time}.'**
+  String academyExamRetryAt(String time);
+
+  /// Title of the list of Islamic occasions.
+  ///
+  /// In en, this message translates to:
+  /// **'Coming occasions'**
+  String get occasionsTitle;
+
+  /// Note under the list of occasions.
+  ///
+  /// In en, this message translates to:
+  /// **'Dates are calculated and may differ by a day or two with the moon sighting where you live.'**
+  String get occasionsNote;
+
+  /// An occasion whose date was announced.
+  ///
+  /// In en, this message translates to:
+  /// **'After sighting'**
+  String get occasionSighted;
+
+  /// How far an occasion is.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{Today} =1{Tomorrow} other{In {count} days}}'**
+  String occasionInDays(int count);
+
+  /// A price published by the app owner.
+  ///
+  /// In en, this message translates to:
+  /// **'Reference price per gram: {price}'**
+  String zakatReference(String price);
+
+  /// Where a reference price came from.
+  ///
+  /// In en, this message translates to:
+  /// **'Source: {source}, as of {date}'**
+  String zakatReferenceSource(String source, String date);
+
+  /// A reference price past its age.
+  ///
+  /// In en, this message translates to:
+  /// **'This price is {count, plural, =1{1 day} other{{count} days}} old. Type the current one.'**
+  String zakatReferenceOld(int count);
+
+  /// Button that fills the price field.
+  ///
+  /// In en, this message translates to:
+  /// **'Use this price'**
+  String get zakatReferenceUse;
+
+  /// Button that opens the source of a price.
+  ///
+  /// In en, this message translates to:
+  /// **'Open the source'**
+  String get zakatReferenceOpen;
 }
 
 class _AppLocalizationsDelegate

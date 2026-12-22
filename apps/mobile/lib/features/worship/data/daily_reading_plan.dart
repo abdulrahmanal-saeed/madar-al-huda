@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/content/library_defaults.dart';
 import '../../../core/storage/storage_providers.dart';
 import '../../quran/data/mushaf_edition.dart';
 import 'khatma.dart';
@@ -30,7 +31,15 @@ class DailyReadingPlanController extends Notifier<DailyReadingPlan> {
   @override
   DailyReadingPlan build() {
     final parts = ref.watch(keyValueStoreProvider).getString(key)?.split('|');
-    if (parts == null || parts.length != 3 || parts.first != MushafEdition.id) {
+    if (parts == null) {
+      // No plan on this device yet: its pace starts where the owner chose.
+      final pages = ref.watch(startingDefaultsProvider).khatmaPages;
+      return (
+        pagesPerSession: pages ?? _initial.pagesPerSession,
+        pagesRead: _initial.pagesRead,
+      );
+    }
+    if (parts.length != 3 || parts.first != MushafEdition.id) {
       return _initial;
     }
     final pagesPerSession = int.tryParse(parts[1]);

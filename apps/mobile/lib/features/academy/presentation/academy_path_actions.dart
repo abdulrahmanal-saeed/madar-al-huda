@@ -167,14 +167,18 @@ void showAcademyTrackLocked(
         AcademyWayCard(
           icon: Icons.format_list_numbered_rounded,
           title: l10n.academyWayFinishLessons(nowName),
-          subtitle: l10n.academyLessonsProgress(cleared, ids.length),
+          subtitle: l10n.digits(
+            l10n.academyLessonsProgress(cleared, ids.length),
+          ),
           progress: ids.isEmpty ? 0 : cleared / ids.length,
         ),
         if (exam != null)
           AcademyWayCard(
             icon: Icons.fast_forward_rounded,
             title: l10n.academyWayPassExam(nowName),
-            subtitle: l10n.academyPassMarkLine(catalog.exams[exam]!.passMark),
+            subtitle: l10n.digits(
+              l10n.academyPassMarkLine(catalog.exams[exam]!.passMark),
+            ),
             secondary: true,
           ),
       ],

@@ -15,7 +15,9 @@ import 'package:madar_al_huda/core/content/managed_library.dart';
 import 'package:madar_al_huda/core/storage/key_value_store.dart';
 import 'package:madar_al_huda/core/storage/storage_providers.dart';
 import 'package:madar_al_huda/features/academy/data/academy_data.dart';
+import 'package:madar_al_huda/features/academy/data/academy_made_data.dart';
 import 'package:madar_al_huda/features/academy/data/academy_user_store.dart';
+import 'package:madar_al_huda/features/academy/domain/academy_made.dart';
 import 'package:madar_al_huda/features/academy/domain/academy_models.dart';
 import 'package:madar_al_huda/features/adhkar/data/adhkar_catalog.dart';
 import 'package:madar_al_huda/features/adhkar/data/quran_dua_index.dart';
@@ -44,6 +46,23 @@ class OfflineHadeethEnc extends HadeethEnc {
     Map<String, String> fields, {
     Duration fresh = Duration.zero,
   }) async => throw StateError('HadeethEnc unavailable in tests');
+
+  @override
+  Future<Object?> fetch(String path, Map<String, String> fields) async =>
+      throw StateError('HadeethEnc unavailable in tests');
+}
+
+/// What the owner made in the dashboard, already loaded.
+class LoadedAcademyMade extends AcademyMade {
+  LoadedAcademyMade(this.outline);
+  final AcademyMadeOutline outline;
+
+  @override
+  Future<AcademyMadeOutline> build() async {
+    await Future<void>.value();
+    ref.read(academyCoreProvider.notifier).use(outline.core);
+    return outline;
+  }
 }
 
 /// Phone-sized logical viewport (Pixel-class device).
@@ -77,6 +96,7 @@ Future<InMemoryKeyValueStore> pumpMadarApp(
   Map<String, Object?>? managedLibrary,
   AcademyCatalog academyCatalog = AcademyCatalog.empty,
   AcademyUserStore? academyStore,
+  AcademyMadeOutline? academyMade,
   List<Override> additionalOverrides = const [],
 }) async {
   final kv = store ?? InMemoryKeyValueStore();
@@ -117,6 +137,9 @@ Future<InMemoryKeyValueStore> pumpMadarApp(
         // Nothing published and no device database unless a test supplies them.
         academyCatalogProvider.overrideWith((_) => academyCatalog),
         academyUserStoreProvider.overrideWith((_) => academyStore),
+        academyMadeProvider.overrideWith(
+          () => LoadedAcademyMade(academyMade ?? AcademyMadeOutline.empty),
+        ),
         // No platform link plugin in widget tests.
         appLinkStreamProvider.overrideWithValue(const Stream.empty()),
         if (quranApi != null) quranApiProvider.overrideWithValue(quranApi),

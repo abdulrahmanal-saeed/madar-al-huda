@@ -250,7 +250,8 @@ function academyAdminDriveAction(PDO $db, array $user, string $action): string
                 . "، مستبعد {$r['excluded']}، مؤجل {$r['blocked']}" . ($r['capacityError'] !== null ? ' — ' . $r['capacityError'] : '')
                 . ($r['remaining'] > 0 ? "، متبقٍ {$r['remaining']}" . ($r['capacityError'] === null ? ' (اضغط مرة أخرى)' : ' (عالج التخزين أولًا)') : '') . ($r['choiceRequired'] > 0 ? "، يلزم اختيار النسخة في {$r['choiceRequired']} خانة" : '') . '. لم يُنشر شيء.';
         case 'academy_media_select':
-            $r = academyMediaVariantSelect($db, $actor, academyPost('media_id'));
+            $r = m1PublishRun($db, $user, m1AttachmentsSpec($action, academyPost('media_id'), static fn (PDO $db): ?array => academyMediaVariant($db, academyPost('media_id')),
+                static fn (PDO $db): array => academyMediaVariantSelect($db, $actor, academyPost('media_id'))));
             return 'صارت ' . $r['mediaId'] . ' النسخة النشطة' . ($r['slot'] !== null ? ' في ' . $r['slot'] : '') . '. لم يُنشر شيء.';
         case 'academy_exam_import':
             $examId = academyPost('exam_id');

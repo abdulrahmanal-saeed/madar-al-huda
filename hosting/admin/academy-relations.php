@@ -83,6 +83,7 @@ function academyRelationSet(PDO $db, array $user, int $id, string $status, strin
         if ($status === 'resolved' && academyRelationTargetExists($db, (string) $link['target_type'], (string) $link['target_ref']) === false) {
             throw new InvalidArgumentException('الهدف غير موجود في مخزنه على هذا الخادم، فلا يمكن اعتماد الرابط. صحّح المرجع أو ارفض الرابط.');
         }
+        if (($link['status'] === 'resolved') !== ($status === 'resolved')) m1AttachmentAssert($db, (string) $link['from_id']);
         $db->prepare('UPDATE academy_relationships SET status = ?, note = ? WHERE id = ?')->execute([$status, $note, $id]);
         if (function_exists('audit') && function_exists('auditTable')) {
             auditTable($db);

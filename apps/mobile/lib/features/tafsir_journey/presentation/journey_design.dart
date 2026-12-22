@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/widgets/fit_longest_word.dart';
 import '../../../core/widgets/madar_surfaces.dart';
 import '../domain/journey_progress.dart';
 import 'journey_unit_label.dart';
@@ -68,10 +69,15 @@ class JourneyBanner extends StatelessWidget {
     required this.actionLabel,
     this.portrait = false,
     this.onStart,
+    this.fallback,
     super.key,
   });
 
-  final AssetImage image;
+  final ImageProvider image;
+
+  /// Drawn when [image] cannot be loaded; without it the card keeps its ink
+  /// background, so the words stay readable.
+  final AssetImage? fallback;
   final bool portrait;
   final Widget label;
   final String title;
@@ -89,6 +95,15 @@ class JourneyBanner extends StatelessWidget {
       excludeFromSemantics: true,
       alignment: Alignment.centerLeft,
       fit: BoxFit.cover,
+      errorBuilder: (_, _, _) => switch (fallback) {
+        final spare? => Image(
+          image: spare,
+          excludeFromSemantics: true,
+          alignment: Alignment.centerLeft,
+          fit: BoxFit.cover,
+        ),
+        null => const SizedBox.expand(),
+      },
     );
     final button = FilledButton(
       style: FilledButton.styleFrom(
@@ -143,12 +158,14 @@ class JourneyBanner extends StatelessWidget {
               const SizedBox(height: 4),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 6),
-                child: Text(
-                  title,
-                  textAlign: TextAlign.center,
-                  style: typography.titleMedium?.copyWith(
-                    color: Colors.white,
-                    fontWeight: FontWeight.w800,
+                child: FitLongestWord(
+                  child: Text(
+                    title,
+                    textAlign: TextAlign.center,
+                    style: typography.titleMedium?.copyWith(
+                      color: Colors.white,
+                      fontWeight: FontWeight.w800,
+                    ),
                   ),
                 ),
               ),
@@ -214,11 +231,13 @@ class JourneyBanner extends StatelessWidget {
                         child: label,
                       ),
                       const SizedBox(height: 6),
-                      Text(
-                        title,
-                        style: typography.headlineMedium?.copyWith(
-                          color: Colors.white,
-                          fontWeight: FontWeight.w800,
+                      FitLongestWord(
+                        child: Text(
+                          title,
+                          style: typography.headlineMedium?.copyWith(
+                            color: Colors.white,
+                            fontWeight: FontWeight.w800,
+                          ),
                         ),
                       ),
                       const SizedBox(height: 8),

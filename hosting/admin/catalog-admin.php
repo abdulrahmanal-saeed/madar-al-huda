@@ -62,6 +62,9 @@ function catalogAdminChange(PDO $db, array $user, string $section, string $actio
         case 'relationship_bulk_publish':
             if (($user['role'] ?? '') !== 'owner') throw new InvalidArgumentException('النشر الجماعي متاح للمالك فقط.');
             if (field('confirm_override') !== '1') throw new InvalidArgumentException('أكّد تجاوز المراجعة الفردية أولًا.');
+            if (!m1PublishActive('relationships.publication')) {
+                return m1PublishRun($db, $user, m1RelationshipSpec($action, 'bulk', $section, null, static fn (PDO $db): string => catalogAdminChange($db, $user, $section, $action)));
+            }
             $targets = [];
             $skipped = ['readonly' => 0, 'published' => 0, 'blocked' => 0, 'other' => 0, 'examples' => []];
             foreach (relationshipAll($db) as $row) {
@@ -95,8 +98,7 @@ function catalogAdminChange(PDO $db, array $user, string $section, string $actio
             }
             $now = time();
             $done = 0;
-            $db->exec('BEGIN IMMEDIATE');
-            try {
+            nestedTx($db, static function () use ($db, $targets, $now, $actor, &$done): void {
                 $update = $db->prepare("UPDATE relationship_records SET publication_status = 'published', editorial_status = 'published', revision = revision + 1, updated_at = ?, updated_by = ? WHERE id = ? AND revision = ? AND publication_status = 'draft'");
                 $revision = $db->prepare('INSERT INTO relationship_revisions (relationship_id, revision, body, actor, at, reason) VALUES (?, ?, ?, ?, ?, ?)');
                 $review = $db->prepare('INSERT INTO relationship_reviews (relationship_id, revision, decision, note, reviewer, at) VALUES (?, ?, ?, ?, ?, ?)');
@@ -109,11 +111,7 @@ function catalogAdminChange(PDO $db, array $user, string $section, string $actio
                     if (function_exists('audit')) audit($db, $actor, 'relationship_bulk_publish_override', 'relationships', $row['id']);
                     $done++;
                 }
-                $db->exec('COMMIT');
-            } catch (Throwable $error) {
-                catalogRollback($db);
-                throw $error;
-            }
+            });
             relationshipCacheClear($db);
             return 'نُشر ' . $done . ' علاقة بتجاوز المالك. لم تُنشر ' . $skipped['blocked'] . ' لوجود موانع، و'
                 . $skipped['readonly'] . ' قراءة فقط، و' . $skipped['published'] . ' منشورة سابقًا.'

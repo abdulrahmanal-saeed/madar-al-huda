@@ -49,6 +49,22 @@ void main() {
     expect(container.read(widgetStyleProvider), WidgetStyle.adaptive);
   });
 
+  test('the production store keeps an added Mushaf edition', () async {
+    SharedPreferencesAsyncPlatform.instance =
+        InMemorySharedPreferencesAsync.empty();
+    final store = await SharedPreferencesKeyValueStore.create(
+      allowList: storageAllowList,
+    );
+    for (final key in [
+      MushafSourceController.key,
+      MushafSourceController.hostedKey,
+    ]) {
+      expect(store.getString(key), isNull);
+      await store.setString(key, '{}');
+      expect(store.getString(key), '{}');
+    }
+  });
+
   test('the production store accepts journey progress', () async {
     SharedPreferencesAsyncPlatform.instance =
         InMemorySharedPreferencesAsync.empty();

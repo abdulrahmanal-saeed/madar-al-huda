@@ -120,6 +120,7 @@ class _JourneyRecitationControlsState
               catalog?.reciters ?? const [],
               published: selection.active,
               configured: selection.configured,
+              sources: ref.watch(audioSourcesProvider),
             )
             .where(
               (reader) => _ranges.every((range) => reader.covers(range.surah)),

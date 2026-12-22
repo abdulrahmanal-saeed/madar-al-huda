@@ -1,7 +1,52 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/content/managed_library.dart';
 import 'quran_services.dart';
+
+/// The approved recitation sources, by the keys the dashboard uses. The owner
+/// can order them and switch them off; no other source can be named.
+abstract final class AudioSourceKey {
+  static const foundation = 'quran-foundation';
+  static const publisher = 'mp3quran';
+  static const all = [foundation, publisher];
+}
+
+/// The sources in use, the preferred first.
+final audioSourcesProvider = Provider<List<String>>((ref) {
+  final feed = ref.watch(managedLibraryProvider).asData?.value;
+  return parseAudioSources(publishedQuran(feed)['audioSources']);
+});
+
+/// Falls back to the built-in order when the list is missing, incomplete,
+/// names an unknown source or leaves none: a damaged list never mutes the app.
+List<String> parseAudioSources(Object? raw) {
+  if (raw is! List<Object?>) return AudioSourceKey.all;
+  final order = <String>[];
+  final enabled = <String>[];
+  for (final row in raw) {
+    if (row case {'key': final String key, 'enabled': final bool on}
+        when AudioSourceKey.all.contains(key) && !order.contains(key)) {
+      order.add(key);
+      if (on) enabled.add(key);
+    } else {
+      return AudioSourceKey.all;
+    }
+  }
+  return order.length == AudioSourceKey.all.length && enabled.isNotEmpty
+      ? List.unmodifiable(enabled)
+      : AudioSourceKey.all;
+}
+
+/// The readings the dashboard can name (QURAN_RIWAYAT), Arabic and English.
+const riwayaNames = {
+  'hafs': ('رواية حفص', 'Hafs'),
+  'warsh': ('رواية ورش', 'Warsh'),
+  'qalon': ('رواية قالون', 'Qalun'),
+  'shuba': ('رواية شعبة', 'Shubah'),
+  'douri': ('رواية الدوري', 'Al-Duri'),
+  'susi': ('رواية السوسي', 'Al-Susi'),
+};
 
 class ChapterReciter {
   const ChapterReciter({
@@ -12,6 +57,12 @@ class ChapterReciter {
     this.downloadBase,
     this.foundationId,
     this.unavailable = const {},
+    this.streamsPublisher = true,
+    this.publisherFirst = false,
+    this.stopped = const {},
+    this.riwaya = 'hafs',
+    this.highlights = true,
+    this.portrait,
   });
 
   final String key;
@@ -20,11 +71,94 @@ class ChapterReciter {
   final String? publisher;
   final Uri? downloadBase;
   final int? foundationId;
+
+  /// Surahs the source has no recording of.
   final Set<int> unavailable;
+
+  /// Surahs the owner stopped offering. A copy already on the device stays,
+  /// and can still be removed.
+  final Set<int> stopped;
+
+  /// The reading recited, one of [riwayaNames].
+  final String riwaya;
+
+  /// Whether the verse being recited is marked on the page.
+  final bool highlights;
+  final Uri? portrait;
+
+  /// Whether the publisher's recordings may be fetched now. Recordings
+  /// already saved on the device play either way.
+  final bool streamsPublisher;
+
+  /// Whether the publisher is preferred to Quran Foundation.
+  final bool publisherFirst;
+
+  ChapterReciter _withSources(List<String> sources, {int? foundation}) =>
+      foundation == null && listEquals(sources, AudioSourceKey.all)
+      ? this
+      : ChapterReciter(
+          key: key,
+          arabicName: arabicName,
+          englishName: englishName,
+          publisher: publisher,
+          downloadBase: downloadBase,
+          foundationId: sources.contains(AudioSourceKey.foundation)
+              ? foundation
+              : null,
+          unavailable: unavailable,
+          streamsPublisher: sources.contains(AudioSourceKey.publisher),
+          publisherFirst: sources.first == AudioSourceKey.publisher,
+          stopped: stopped,
+          riwaya: riwaya,
+          highlights: highlights,
+          portrait: portrait,
+        );
+
+  ChapterReciter _withDetails(Map<String, Object?>? row) {
+    if (row == null) return this;
+    final portrait = Uri.tryParse('${row['portrait'] ?? ''}');
+    final stopped = {
+      if (row['disabledSurahs'] case final List<Object?> surahs)
+        ...surahs.whereType<int>(),
+    };
+    return ChapterReciter(
+      key: key,
+      arabicName: arabicName,
+      englishName: englishName,
+      publisher: publisher,
+      downloadBase: downloadBase,
+      foundationId: foundationId,
+      // The reader's own list already leaves out what the owner stopped.
+      unavailable: unavailable.difference(stopped),
+      stopped: stopped,
+      riwaya: riwayaNames.containsKey(row['riwaya'])
+          ? row['riwaya']! as String
+          : riwaya,
+      highlights: row['timing'] != 'none',
+      portrait:
+          portrait != null && portrait.scheme == 'https' && portrait.host != ''
+          ? portrait
+          : null,
+    );
+  }
+
+  /// The riwaya's name when it is not Hafs, whose text the Mushaf shows.
+  String? otherRiwaya(String language) => switch (riwayaNames[riwaya]) {
+    final names? when riwaya != 'hafs' =>
+      language == 'ar' ? names.$1 : names.$2,
+    _ => null,
+  };
+
+  /// The publisher's recording, when it may be fetched.
+  Uri? publisherStream(int chapter) =>
+      streamsPublisher && covers(chapter) ? publisherAudio(chapter) : null;
 
   String name(String language) => language == 'ar' ? arabicName : englishName;
 
-  bool covers(int chapter) =>
+  /// Whether [chapter] is offered now.
+  bool covers(int chapter) => _recorded(chapter) && !stopped.contains(chapter);
+
+  bool _recorded(int chapter) =>
       chapter >= 1 && chapter <= 114 && !unavailable.contains(chapter);
 
   bool get hasOfflineAudio => publisher != null || downloadBase != null;
@@ -38,7 +172,7 @@ class ChapterReciter {
 
   Uri? publisherAudio(int chapter) {
     final base = downloadBase;
-    if (!covers(chapter)) return null;
+    if (!_recorded(chapter)) return null;
     final number = chapter.toString().padLeft(3, '0');
     if (base != null) return base.resolve('$number.mp3');
     final edition = publisher;
@@ -98,23 +232,18 @@ List<ChapterReciter> chapterRecitersFor(
   Iterable<QuranResource> verifiedFoundation, {
   Iterable<ChapterReciter> published = publishedChapterReciters,
   bool configured = false,
+  List<String> sources = AudioSourceKey.all,
 }) {
   final foundation = {for (final item in verifiedFoundation) item.id: item};
   final maher = foundation.remove(159);
   return [
     for (final reader in published)
       if (reader.covers(chapter))
-        if (reader.key == '159' && maher != null)
-          ChapterReciter(
-            key: reader.key,
-            arabicName: reader.arabicName,
-            englishName: reader.englishName,
-            publisher: reader.publisher,
-            foundationId: maher.id,
-          )
-        else
-          reader,
-    if (!configured)
+        reader._withSources(
+          sources,
+          foundation: reader.key == '159' ? maher?.id : null,
+        ),
+    if (!configured && sources.contains(AudioSourceKey.foundation))
       for (final item in foundation.values)
         ChapterReciter(
           key: '${item.id}',
@@ -138,17 +267,30 @@ const defaultReciterSelection = (
 );
 
 final reciterSelectionProvider = Provider<ReciterSelection>((ref) {
-  final data = ref.watch(managedLibraryProvider).asData?.value?['reciters'];
-  if (data is! List<Object?>) return defaultReciterSelection;
-  final original = {
-    for (final reciter in publishedChapterReciters) reciter.key: reciter,
+  final feed = ref.watch(managedLibraryProvider).asData?.value;
+  final details = {
+    if (publishedQuran(feed)['reciters'] case final List<Object?> rows)
+      for (final row in rows.whereType<Map<String, Object?>>())
+        if (row['id'] case final String id) id: row,
   };
+  final original = {
+    for (final reciter in publishedChapterReciters)
+      reciter.key: reciter._withDetails(details[reciter.key]),
+  };
+  final data = feed?['reciters'];
+  if (data is! List<Object?>) {
+    final readers = original.values.toList();
+    return details.isEmpty
+        ? defaultReciterSelection
+        : (configured: false, active: readers, all: readers);
+  }
   final all = {...original};
   final active = <String, ChapterReciter>{};
   for (final item in data.whereType<Map<String, Object?>>()) {
     final id = item['id'];
     if (id is! String) continue;
-    final current = original[id] ?? _licensedReader(id, item);
+    final current =
+        original[id] ?? _licensedReader(id, item)?._withDetails(details[id]);
     if (current == null) continue;
     all[id] = current;
     if (item['enabled'] == true) active[id] = current;

@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 
+import '../../../core/content/collection_downloads.dart';
 import 'chapter_reciters.dart';
 
 typedef OfflineAudioKey = ({String reciterKey, int chapter});
@@ -36,8 +37,26 @@ class AudioDownloads extends Notifier<AudioDownload?> {
   @override
   AudioDownload? build() => null;
 
-  Future<void> download(ChapterReciter reader, int chapter) async {
+  bool _stop = false;
+
+  /// What the running download is called, when it was started on its own.
+  String? get title => _title;
+  String? _title;
+
+  /// Ends the running download; what was fetched of it is dropped.
+  void stop() => _stop = true;
+
+  /// [title] names a surah downloaded on its own. A batch passes [stopped]
+  /// instead: the batch has its own name and its own stop.
+  Future<void> download(
+    ChapterReciter reader,
+    int chapter, {
+    String? title,
+    bool Function()? stopped,
+  }) async {
     if (state != null) return;
+    _stop = false;
+    _title = title;
     final key = offlineAudioKey(reader, chapter);
     state = (key: key, progress: null);
     try {
@@ -50,7 +69,7 @@ class AudioDownloads extends Notifier<AudioDownload?> {
             (previous == null || value - previous >= .02 || value == 1)) {
           state = (key: key, progress: value);
         }
-      });
+      }, stopped: () => _stop || (stopped?.call() ?? false));
       if (ref.mounted) ref.invalidate(offlineAudioLibraryProvider);
     } finally {
       if (ref.mounted) state = null;
@@ -86,7 +105,9 @@ class OfflineAudioStore {
       if (match == null) continue;
       final chapter = int.parse(match[2]!);
       final reader = readers.where((item) => item.key == match[1]).firstOrNull;
-      if (reader != null && reader.covers(chapter) && await path.length() > 3) {
+      if (reader != null &&
+          reader.publisherAudio(chapter) != null &&
+          await path.length() > 3) {
         entries.add(offlineAudioKey(reader, chapter));
       }
     }
@@ -127,9 +148,10 @@ class OfflineAudioStore {
   Future<void> download(
     ChapterReciter reader,
     int chapter,
-    void Function(double?) onProgress,
-  ) async {
-    final url = reader.publisherAudio(chapter);
+    void Function(double?) onProgress, {
+    bool Function()? stopped,
+  }) async {
+    final url = reader.publisherStream(chapter);
     if (url == null) throw StateError('No offline edition for this chapter');
     final dir = await _directory();
     await dir.create(recursive: true);
@@ -156,6 +178,7 @@ class OfflineAudioStore {
       var received = 0;
       await sink.addStream(
         response.stream.timeout(_timeout).map((bytes) {
+          if (stopped?.call() ?? false) throw const DownloadStopped();
           if (prefix.length < 3) {
             prefix.addAll(bytes.take(3 - prefix.length));
             if (prefix.length == 3 && !_isMp3(prefix)) {
@@ -184,6 +207,9 @@ class OfflineAudioStore {
     } finally {
       try {
         await sink?.close();
+      } on Object {
+        // Closed already by the failure being reported, which must not be
+        // hidden by this one.
       } finally {
         if (await partial.exists()) await partial.delete();
       }

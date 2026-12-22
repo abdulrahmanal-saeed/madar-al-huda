@@ -35,6 +35,12 @@ const JRN_DOCUMENT_KINDS = [...JRN_TEXT_KINDS, 'lesson'];
 const JRN_LESSON_PRACTICE = ['تطبيق عملي اختياري', 'Optional practical step'];
 const JRN_LESSON_SUMMARY = ['خلاصة الدرس', 'Summary'];
 const JRN_SETTINGS_DEFAULT = ['enabled' => false, 'homeVisible' => false, 'homePriority' => 100, 'offline' => true, 'cover' => null];
+/**
+ * Optional controls added by M4-J1/J2. They are stored only once the owner sets them explicitly (a journey saved
+ * before M4 keeps exactly the bytes it had), and a missing key reads as the value shown here: no window, and the
+ * legacy behaviour in which publishing a journey also switches it on.
+ */
+const JRN_CONTROL_EXTRA = ['availableFrom' => null, 'availableUntil' => null, 'explicit' => false];
 const JRN_COVER_PATTERN = '#^/journey-media/[A-Za-z0-9][A-Za-z0-9._-]{0,63}/[A-Za-z0-9][A-Za-z0-9._/-]{0,190}\.(?:jpg|jpeg|png|webp)$#D';
 
 /** Append one line to the journey history. It never holds content text. */
@@ -659,8 +665,9 @@ function jrnSettings(PDO $db, string $journeyId): array
     $query = $db->prepare('SELECT body, actor, updated_at FROM journey_settings WHERE journey_id = ?');
     $query->execute([$journeyId]);
     $row = $query->fetch(PDO::FETCH_ASSOC);
-    if ($row === false) return JRN_SETTINGS_DEFAULT + ['updatedAt' => null, 'updatedBy' => null];
-    return array_merge(JRN_SETTINGS_DEFAULT, array_intersect_key(qtjReadJson($row['body']), JRN_SETTINGS_DEFAULT))
+    if ($row === false) return JRN_SETTINGS_DEFAULT + JRN_CONTROL_EXTRA + ['updatedAt' => null, 'updatedBy' => null];
+    $known = JRN_SETTINGS_DEFAULT + JRN_CONTROL_EXTRA;
+    return array_merge($known, array_intersect_key(qtjReadJson($row['body']), $known))
         + ['updatedAt' => (int) $row['updated_at'], 'updatedBy' => $row['actor']];
 }
 
@@ -673,6 +680,36 @@ function jrnSaveSettings(PDO $db, string $journeyId, array $raw, string $actor):
 {
     if ($journeyId === JRN_TAFSIR_ID) throw new InvalidArgumentException('The Tafsir Journey keeps its own switches.');
     if (jrnDefinition($db, $journeyId) === null) throw new InvalidArgumentException('NOT_FOUND: Unknown journey.');
+    // A caller that does not know the M4 controls (the older forms) must not erase what the owner set.
+    $current = jrnSettings($db, $journeyId);
+    $body = jrnSettingsBody($journeyId, $raw + array_intersect_key($current, JRN_CONTROL_EXTRA));
+    $db->exec('BEGIN IMMEDIATE');
+    try {
+        jrnWriteSettingsLocked($db, $journeyId, $body, $actor);
+        $db->exec('COMMIT');
+    } catch (Throwable $e) {
+        catalogRollback($db);
+        throw $e;
+    }
+    return $body + ['journeyId' => $journeyId, 'published' => false];
+}
+
+/** The day a window bound names, or null; throws for anything that is not a real calendar day. */
+function jrnWindowDay(mixed $value, string $label): ?string
+{
+    if ($value === null || $value === '') return null;
+    if (!is_string($value) || preg_match('/^\d{4}-\d{2}-\d{2}$/D', $value) !== 1) throw new InvalidArgumentException("$label must be a day like 2027-03-01.");
+    $date = DateTimeImmutable::createFromFormat('!Y-m-d', $value, new DateTimeZone('UTC'));
+    if ($date === false || $date->format('Y-m-d') !== $value) throw new InvalidArgumentException("$label is not a real day.");
+    return $value;
+}
+
+/**
+ * Check one proposed set of availability settings and return the body to store. The M4 controls are written only
+ * when they differ from their defaults, so a journey nobody changed keeps its stored bytes.
+ */
+function jrnSettingsBody(string $journeyId, array $raw): array
+{
     $priority = $raw['homePriority'] ?? null;
     $cover = $raw['cover'] ?? null;
     foreach (['enabled', 'homeVisible', 'offline'] as $flag) {
@@ -684,17 +721,26 @@ function jrnSaveSettings(PDO $db, string $journeyId, array $raw, string $actor):
         || !str_starts_with($cover, '/journey-media/' . $journeyId . '/'))) {
         throw new InvalidArgumentException('The cover must be an image path under /journey-media/' . $journeyId . '/.');
     }
+    $from = jrnWindowDay($raw['availableFrom'] ?? null, 'availableFrom');
+    $until = jrnWindowDay($raw['availableUntil'] ?? null, 'availableUntil');
+    if ($from !== null && $until !== null && $until < $from) throw new InvalidArgumentException('availableUntil is before availableFrom.');
+    $explicit = $raw['explicit'] ?? false;
+    if (!is_bool($explicit)) throw new InvalidArgumentException('explicit must be true or false.');
     $body = ['enabled' => $raw['enabled'], 'homeVisible' => $raw['homeVisible'], 'homePriority' => $priority,
         'offline' => $raw['offline'], 'cover' => $cover];
-    $db->exec('BEGIN IMMEDIATE');
-    try {
-        jrnWriteSettingsLocked($db, $journeyId, $body, $actor);
-        $db->exec('COMMIT');
-    } catch (Throwable $e) {
-        catalogRollback($db);
-        throw $e;
-    }
-    return $body + ['journeyId' => $journeyId, 'published' => false];
+    if ($from !== null) $body['availableFrom'] = $from;
+    if ($until !== null) $body['availableUntil'] = $until;
+    if ($explicit) $body['explicit'] = true;
+    return $body;
+}
+
+/** Whether a journey's availability window (if it has one) includes [$now]. UTC days, both ends included. */
+function jrnWithinWindow(array $settings, ?int $now = null): bool
+{
+    $today = gmdate('Y-m-d', $now ?? time());
+    $from = $settings['availableFrom'] ?? null;
+    $until = $settings['availableUntil'] ?? null;
+    return ($from === null || $today >= $from) && ($until === null || $today <= $until);
 }
 
 /** Internal helper. Caller owns the write transaction and authorization. */
@@ -774,7 +820,7 @@ function jrnWithdraw(PDO $db, string $journeyId, bool $ownerConfirmed, string $a
  * journey, its definition and the exact released session drafts. A session
  * whose released revision is no longer approved is left out and reported.
  */
-function jrnStageBundle(PDO $db): array
+function jrnStageBundle(PDO $db, ?int $now = null): array
 {
     jrnMigrate($db);
     $files = [];
@@ -785,7 +831,7 @@ function jrnStageBundle(PDO $db): array
         if ($journey['builtIn']) continue;
         $release = jrnCurrentRelease($db, $id);
         $settings = jrnSettings($db, $id);
-        if ($release === null || !$settings['enabled']) continue;
+        if ($release === null || !$settings['enabled'] || !jrnWithinWindow($settings, $now)) continue;
         $query = $db->prepare('SELECT body, body_hash FROM journey_definition_revisions WHERE journey_id = ? AND revision = ?');
         $query->execute([$id, $release['definitionRevision']]);
         $row = $query->fetch(PDO::FETCH_ASSOC);

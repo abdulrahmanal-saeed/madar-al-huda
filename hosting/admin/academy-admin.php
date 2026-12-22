@@ -15,9 +15,13 @@ require_once __DIR__ . '/academy-editor.php';
 require_once __DIR__ . '/academy-admin-ai.php';
 require_once __DIR__ . '/academy-lesson-editor.php';
 require_once __DIR__ . '/academy-media-gc.php';
+require_once __DIR__ . '/academy-admin-curriculum.php';
+require_once __DIR__ . '/academy-admin-assessment.php';
+require_once __DIR__ . '/academy-admin-lifecycle.php';
+require_once __DIR__ . '/academy-admin-builder.php';
 
 /** The academy page's tabs; the admin menu links to each one directly. */
-const ACADEMY_ADMIN_TABS = ['overview' => 'نظرة عامة', 'curriculum' => 'شجرة المنهج', 'lessons' => 'الدروس والنشر', 'editor' => 'محرر الدروس', 'exams' => 'الامتحانات', 'bank' => 'بنك الأسئلة', 'center' => 'مركز المتابعة', 'drive' => 'الاستيراد من Drive', 'import' => 'الاستيراد', 'media' => 'الوسائط', 'links' => 'الروابط', 'storage' => 'إدارة التخزين'];
+const ACADEMY_ADMIN_TABS = ['overview' => 'نظرة عامة', 'builder' => 'منشئ المناهج', 'curriculum' => 'شجرة المنهج', 'lessons' => 'الدروس والنشر', 'editor' => 'محرر الدروس', 'exams' => 'الامتحانات', 'bank' => 'بنك الأسئلة', 'center' => 'مركز المتابعة', 'drive' => 'الاستيراد من Drive', 'import' => 'الاستيراد', 'media' => 'الوسائط', 'links' => 'الروابط', 'storage' => 'إدارة التخزين'];
 
 /*
  * Dashboard actions for the Academy. They read the posted form, call the same
@@ -75,44 +79,7 @@ function academyAdminImportCommit(PDO $db, array $user): string
     return "حُفظت مسودات الأكاديمية: جديد {$done['created']}، محدّث {$done['updated']}، دون تغيير {$done['unchanged']}، محجوز {$done['quarantined']}. لم يُعتمد أو يُنشر شيء.";
 }
 
-function academyAdminPublish(PDO $db, array $user): string
-{
-    academyMigrate($db);
-    if (academyPost('academy_confirm') !== 'yes') throw new InvalidArgumentException('أكّد النشر بوضع علامة في خانة التأكيد.');
-    academyAssertHuman($user, ACADEMY_PUBLISH_ROLES);
-    if (isset($_POST['selected_lessons'])) {
-        if (!is_array($_POST['selected_lessons'])) throw new InvalidArgumentException('اختيار الدروس غير صالح.');
-        $out = academyPublishLessons($db, $user, $_POST['selected_lessons']);
-        return 'تم نشر ' . $out['lessons'] . ' درسًا وملحقاتها (' . $out['records'] . ' سجلًا).';
-    }
-    if (academyPost('kind') === 'lesson') throw new InvalidArgumentException('اختر الدرس من قائمة النشر الحالية وأعد المحاولة.');
-    $revision = filter_var(academyPost('revision'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
-    if ($revision === false) throw new InvalidArgumentException('رقم النسخة غير صالح.');
-    $out = academyPublish($db, $user, academyPost('kind'), academyPost('id'), $revision);
-    return 'نُشرت النسخة ' . $out['publishedRevision'] . ' من ' . $out['id'] . '. تظهر في التطبيق فقط إذا كان مفتاح الأكاديمية مفعّلًا.';
-}
-
-function academyAdminWithdraw(PDO $db, array $user): string
-{
-    return academyAdminArchive($db, $user);
-}
-
-/** Takes a record (a lesson with its components) off the app and keeps it as an editable draft. */
-function academyAdminUnpublish(PDO $db, array $user): string
-{
-    academyMigrate($db);
-    if (academyPost('academy_confirm') !== 'yes') throw new InvalidArgumentException('أكّد إلغاء النشر بوضع علامة في خانة التأكيد.');
-    $out = academyUnpublish($db, $user, academyPost('kind'), academyPost('id'), academyPost('reason'));
-    return 'أُلغي نشر ' . $out['id'] . ' وأصبح مسودة (' . $out['records'] . ' سجل). لم يُحذف شيء.';
-}
-
-function academyAdminArchive(PDO $db, array $user): string
-{
-    academyMigrate($db);
-    if (academyPost('academy_confirm') !== 'yes') throw new InvalidArgumentException('أكّد الأرشفة بوضع علامة في خانة التأكيد.');
-    $out = academyArchive($db, $user, academyPost('kind'), academyPost('id'), academyPost('reason'));
-    return 'أُرشف ' . $out['id'] . ' (' . $out['records'] . ' سجل). لا يظهر في التطبيق، ويبقى بسجله كاملًا ويمكن إعادته مسودة.';
-}
+/* Publish, unpublish, archive and restore live in academy-admin-lifecycle.php: every one needs the M4-PRE preview. */
 
 /** The owner's edit of a record (JSON) saved as a new draft revision; publishing stays a separate step. */
 function academyAdminItemSave(PDO $db, array $user): string
@@ -168,7 +135,9 @@ function academyAdminMediaUpload(PDO $db, array $user, string $action): array
                 $data = file_get_contents($tmp, false, null, 0, ACADEMY_MEDIA_CHUNK_BYTES + 1);
                 return academyMediaUploadChunk($db, $actor, academyPost('uploadId'), $int('offset'), $data === false ? '' : $data);
             })(),
-            'academy_media_finish' => academyMediaUploadFinish($db, $actor, academyPost('uploadId'), academyPost('duration')),
+            'academy_cat_media_start' => academyCatalogMediaStart($db, $user, academyPost('lesson'), academyPost('language'), academyPost('type'), $int('bytes'), academyPost('sha256')),
+            'academy_cat_media_finish' => academyCatalogMediaFinish($db, $user, academyPost('uploadId'), academyPost('duration')),
+            'academy_media_finish' => academyMediaUploadFinishGated($db, $user, academyPost('uploadId'), academyPost('duration')),
         };
     } catch (RuntimeException $failure) {
         throw new InvalidArgumentException($failure->getMessage());
@@ -242,7 +211,12 @@ function academyAdminChange(PDO $db, array $user, string $action): string
                 return 'أُغلق الملف غير المطابق.';
             })(),
             'academy_relation_set' => (static function () use ($db, $user): string {
-                $out = academyRelationSet($db, $user, (int) academyPost('id'), academyPost('status'), academyPost('note'));
+                $id = (int) academyPost('id');
+                $out = m1PublishRun($db, $user, m1AttachmentsSpec('academy_relation_set', $id, static function (PDO $db) use ($id): mixed {
+                    $row = $db->prepare('SELECT * FROM academy_relationships WHERE id = ?');
+                    $row->execute([$id]);
+                    return $row->fetch(PDO::FETCH_NUM);
+                }, static fn (PDO $db): array => academyRelationSet($db, $user, $id, academyPost('status'), academyPost('note'))));
                 return 'حُدّثت حالة الرابط: ' . $out['status'] . '. لا يظهر في التطبيق إلا إذا كان درسه منشورًا.';
             })(),
             'academy_grant_create' => (static function () use ($db, $user): string {
@@ -260,9 +234,13 @@ function academyAdminChange(PDO $db, array $user, string $action): string
                 academyGrantRevoke($db, $user, academyPost('grant_id'));
                 return 'أُلغي التفويض فورًا.';
             })(),
-            'academy_publish' => academyAdminPublish($db, $user),
-            'academy_withdraw', 'academy_archive' => academyAdminArchive($db, $user),
-            'academy_unpublish', 'academy_restore' => academyAdminUnpublish($db, $user),
+            'academy_cat_save', 'academy_cat_core_save', 'academy_cat_question_add', 'academy_cat_bulk', 'academy_cat_move', 'academy_cat_link', 'academy_cat_state', 'academy_cat_copy', 'academy_cat_revision_restore', 'academy_cat_media_detach', 'academy_cat_publish', 'academy_cat_withdraw', 'academy_cat_rollback' => academyAdminBuilder($db, $user, $action),
+            'academy_curriculum_draft', 'academy_curriculum_unit_save', 'academy_curriculum_unit_remove', 'academy_curriculum_discard',
+            'academy_curriculum_cancel', 'academy_curriculum_publish', 'academy_curriculum_withdraw' => academyAdminCurriculum($db, $user, $action),
+            'academy_assessment_passmark', 'academy_assessment_rollback', 'academy_assessment_publish', 'academy_preview_cancel',
+            'academy_certificate_draft', 'academy_certificate_save', 'academy_certificate_discard', 'academy_certificate_rollback',
+            'academy_certificate_publish', 'academy_certificate_withdraw' => academyAdminAssessment($db, $user, $action),
+            'academy_publish', 'academy_withdraw', 'academy_archive', 'academy_unpublish', 'academy_restore' => academyAdminLifecycle($db, $user, $action),
             'academy_item_save' => academyAdminItemSave($db, $user),
             'academy_exam_decide' => academyAdminExamDecide($db, $user),
             'academy_ai_commit' => academyAdminAiCommit($db, $user),

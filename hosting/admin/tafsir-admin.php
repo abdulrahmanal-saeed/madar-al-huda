@@ -4,11 +4,31 @@ declare(strict_types=1);
 require_once __DIR__ . '/status-ui.php';
 
 require_once __DIR__ . '/tafsir-model.php';
+require_once __DIR__ . '/m1-publish-m4.php';
+
+/** Saving a book's details is live when the book is published: the manifest and the site read them at once. */
+const TAFSIR_GATED_ACTIONS = ['tafsir_publish', 'tafsir_unpublish', 'tafsir_rebuild', 'tafsir_book_save'];
+
+/** What the publication gate needs to know about one tafsir action. The action itself stays in tafsirAdminChange. */
+function tafsirAdminGate(array $user, string $action): array
+{
+    $versions = match ($action) {
+        'tafsir_publish' => [[field('book_id'), field('version')]],
+        default => null,
+    };
+    return m1TafsirSpec($action, $action === 'tafsir_unpublish' ? 'withdraw' : 'publish', [field('book_id'), field('version')], $versions,
+        static fn (PDO $db): string => tafsirAdminChange($db, $user, $action), $action !== 'tafsir_book_save');
+}
 
 /** Handles one posted tafsir action and returns the notice to show. */
 function tafsirAdminChange(PDO $db, array $user, string $action): string
 {
     tafsirMigrate($db);
+    if (in_array($action, TAFSIR_GATED_ACTIONS, true) && !m1PublishActive('tafsir.publication')) {
+        return m1PublishRun($db, $user, tafsirAdminGate($user, $action));
+    }
+    // A trial builds in its own folder; otherwise both are null and the real folders are used.
+    [$root, $publicRoot] = m1TafsirRoots();
     switch ($action) {
         case 'tafsir_book_save':
             $id = tafsirBookSave($db, $user, [
@@ -51,11 +71,11 @@ function tafsirAdminChange(PDO $db, array $user, string $action): string
             if (field('confirmed') !== 'yes') {
                 throw new InvalidArgumentException('أكّد النشر أولًا.');
             }
-            tafsirPublish($db, $user, field('book_id'), $version);
+            tafsirPublish($db, $user, field('book_id'), $version, $root, $publicRoot);
             return 'نُشر الإصدار ' . $version . ' وأُعيد بناء manifest والملفات المضغوطة.';
 
         case 'tafsir_unpublish':
-            tafsirUnpublish($db, $user, field('book_id'));
+            tafsirUnpublish($db, $user, field('book_id'), $publicRoot, $root);
             return 'أوقف نشر التفسير وأُزيل من manifest.';
 
         case 'tafsir_version_delete':
@@ -63,7 +83,7 @@ function tafsirAdminChange(PDO $db, array $user, string $action): string
             return 'حُذف الإصدار غير المنشور.';
 
         case 'tafsir_rebuild':
-            $count = tafsirRebuildAll($db, $user);
+            $count = tafsirRebuildAll($db, $user, $root, $publicRoot);
             return 'أُعيد بناء ' . $count . ' تفسير منشور وmanifest.';
 
         case 'tafsir_edit_save':

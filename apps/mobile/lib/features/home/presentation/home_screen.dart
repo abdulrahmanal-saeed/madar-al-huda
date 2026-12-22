@@ -14,6 +14,7 @@ import '../../../core/config/m3_config_controller.dart';
 import '../../../core/config/m3_runtime_scope.dart';
 import '../../../core/content/app_settings.dart';
 import '../../../core/content/feature_preview.dart';
+import '../../../core/content/library_defaults.dart';
 import '../../../core/localization/civil_hijri_date.dart';
 import '../../../core/localization/l10n_extension.dart';
 import '../../../core/platform/web_app.dart';
@@ -23,6 +24,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/theme/brand_season.dart';
 import '../../../core/theme/design_contract.dart';
+import '../../../core/widgets/fit_longest_word.dart';
 import '../../../core/widgets/madar_media.dart';
 import '../../../core/widgets/madar_panel.dart';
 import '../../../core/widgets/madar_surfaces.dart';
@@ -94,7 +96,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         : null;
     final date = schedule?.today.first.time ?? now;
     final season = ref.watch(brandSeasonProvider);
-    final hijri = civilHijriDate(date, locale.languageCode);
+    final hijri = civilHijriDate(
+      date,
+      locale.languageCode,
+      adjust: ref.watch(
+        libraryDefaultsProvider.select((d) => d.calendar.adjust),
+      ),
+    );
     final edition = showMushaf
         ? ref.watch(mushafEditionProvider).asData?.value
         : null;
@@ -436,22 +444,24 @@ class _HomeHeader extends StatelessWidget {
                   ),
                 ),
               ),
-              Text(
-                titleOverride.isNotEmpty
-                    ? titleOverride
-                    : switch (season) {
-                        BrandSeason.regular => l10n.homeGreeting,
-                        BrandSeason.ramadan =>
-                          ar ? 'رمضان كريم' : 'Ramadan Kareem',
-                        BrandSeason.eid => ar ? 'عيد مبارك' : 'Eid Mubarak',
-                      },
-                style: TextStyle(
-                  fontFamily: AppTheme.displayFontFamily,
-                  fontFamilyFallback: const [AppTheme.fontFamily],
-                  fontSize: 26,
-                  height: 1.4,
-                  fontWeight: FontWeight.w600,
-                  color: scheme.onSurface,
+              FitLongestWord(
+                child: Text(
+                  titleOverride.isNotEmpty
+                      ? titleOverride
+                      : switch (season) {
+                          BrandSeason.regular => l10n.homeGreeting,
+                          BrandSeason.ramadan =>
+                            ar ? 'رمضان كريم' : 'Ramadan Kareem',
+                          BrandSeason.eid => ar ? 'عيد مبارك' : 'Eid Mubarak',
+                        },
+                  style: TextStyle(
+                    fontFamily: AppTheme.displayFontFamily,
+                    fontFamilyFallback: const [AppTheme.fontFamily],
+                    fontSize: 26,
+                    height: 1.4,
+                    fontWeight: FontWeight.w600,
+                    color: scheme.onSurface,
+                  ),
                 ),
               ),
             ],

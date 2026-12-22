@@ -6,9 +6,12 @@ import '../core/config/m3_config.dart';
 import '../core/config/m3_config_controller.dart';
 import '../core/platform/web_app.dart';
 import '../core/routing/app_routes.dart';
+import '../features/academy/domain/academy_made.dart' show isAcademyMadeId;
 import '../features/academy/presentation/academy_exam_screen.dart';
 import '../features/academy/presentation/academy_lesson_screen.dart';
 import '../features/academy/presentation/academy_level_screen.dart';
+import '../features/academy/presentation/academy_made_lesson_screen.dart';
+import '../features/academy/presentation/academy_made_screen.dart';
 import '../features/academy/presentation/academy_quiz_screen.dart';
 import '../features/academy/presentation/academy_screen.dart';
 import '../features/academy/presentation/academy_track_screen.dart';
@@ -271,9 +274,12 @@ GoRouter buildAppRouter({
                   ),
                   GoRoute(
                     path: 'level/:level',
-                    builder: (_, state) => AcademyLevelScreen(
-                      level: state.pathParameters['level']!,
-                    ),
+                    builder: (_, state) {
+                      final level = state.pathParameters['level']!;
+                      return isAcademyMadeId(level)
+                          ? AcademyMadeScreen(id: level)
+                          : AcademyLevelScreen(level: level);
+                    },
                   ),
                   GoRoute(
                     path: 'track/:level/:track',
@@ -284,15 +290,21 @@ GoRouter buildAppRouter({
                   ),
                   GoRoute(
                     path: 'lesson/:id',
-                    builder: (_, state) => AcademyLessonScreen(
-                      lessonId: state.pathParameters['id']!,
-                    ),
+                    builder: (_, state) {
+                      final id = state.pathParameters['id']!;
+                      return isAcademyMadeId(id)
+                          ? AcademyMadeLessonScreen(lessonId: id)
+                          : AcademyLessonScreen(lessonId: id);
+                    },
                   ),
                   GoRoute(
                     path: 'quiz/:id',
-                    builder: (_, state) => AcademyQuizScreen(
-                      lessonId: state.pathParameters['id']!,
-                    ),
+                    builder: (_, state) {
+                      final id = state.pathParameters['id']!;
+                      return isAcademyMadeId(id)
+                          ? AcademyMadeQuizScreen(lessonId: id)
+                          : AcademyQuizScreen(lessonId: id);
+                    },
                   ),
                   GoRoute(
                     path: 'exam/:id',

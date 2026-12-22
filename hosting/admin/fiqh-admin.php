@@ -6,6 +6,10 @@ require_once __DIR__ . '/import-wizard.php';
 require_once __DIR__ . '/status-ui.php';
 require_once __DIR__ . '/fiqh-review.php';
 require_once __DIR__ . '/fiqh-import.php';
+require_once __DIR__ . '/m1-publish-m4.php';
+
+/** Actions whose effect readers can see. Categories are served straight from their table, so saving one may be live too. */
+const FIQH_GATED_ACTIONS = ['fiqh_publish', 'fiqh_publish_bulk', 'fiqh_archive', 'fiqh_metadata_save'];
 
 function fiqhAdminReady(PDO $db): bool
 {
@@ -92,6 +96,9 @@ function fiqhAdminChange(PDO $db, array $user, string $action): string
         throw new InvalidArgumentException('Fiqh staging is unavailable or access denied');
     }
     $actor = 'user:' . (int) $user['id'];
+    if (in_array($action, FIQH_GATED_ACTIONS, true) && !m1PublishActive('fiqh.publication')) {
+        return m1PublishRun($db, $user, fiqhAdminGate($user, $action));
+    }
     if ($action === 'fiqh_import_commit') {
         if (field('fiqh_confirm') !== 'yes') throw new InvalidArgumentException('Confirm the preview first');
         $payload=fiqhAdminJson(field('import_payload'));
@@ -149,6 +156,24 @@ function fiqhAdminChange(PDO $db, array $user, string $action): string
         return 'تم سحب المسألة من النشر مع الاحتفاظ بالمسودة والسجل.';
     }
     throw new InvalidArgumentException('Unknown draft action');
+}
+
+/** What the publication gate needs to know about one fiqh action. The action itself stays in fiqhAdminChange. */
+function fiqhAdminGate(array $user, string $action): array
+{
+    $bulk = $action === 'fiqh_publish_bulk';
+    $ids = static function (PDO $db) use ($action, $bulk): array {
+        if (!$bulk) return $action === 'fiqh_metadata_save' ? [] : [field('id')];
+        if (field('bulk_scope') !== 'all_ready') return array_column(fiqhAdminBulkItems($_POST['issues'] ?? null), 'id');
+        return array_column(fiqhReadyToPublish($db, fiqhStableId(field('category')) ? field('category') : null), 'id');
+    };
+    $subject = match ($action) {
+        'fiqh_publish_bulk' => [field('bulk_scope'), field('category'), $_POST['issues'] ?? null],
+        'fiqh_metadata_save' => [field('kind'), field('record')],
+        default => field('id'),
+    };
+    return m1FiqhSpec($action, $action === 'fiqh_archive' ? 'withdraw' : ($bulk ? 'bulk' : 'publish'), $subject, $ids,
+        static fn (PDO $db): string => fiqhAdminChange($db, $user, $action));
 }
 
 /** Checked rows of the issue list, each "id|revision|event". */

@@ -6,6 +6,7 @@ import '../../../core/localization/l10n_extension.dart';
 import '../../../core/localization/numbers.dart';
 import '../../../core/routing/app_routes.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../../core/widgets/fit_longest_word.dart';
 import '../../../core/widgets/madar_surfaces.dart';
 import '../../adhkar/data/adhkar_catalog.dart';
 import '../../adhkar/data/adhkar_progress.dart';
@@ -92,12 +93,14 @@ class WorshipNowCard extends ConsumerWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      group.title.inLanguage(language),
-                      style: TextStyle(
-                        color: colors.ink,
-                        fontSize: 14,
-                        fontWeight: FontWeight.w700,
+                    FitLongestWord(
+                      child: Text(
+                        group.title.inLanguage(language),
+                        style: TextStyle(
+                          color: colors.ink,
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
                     ),
                     Text(
@@ -148,9 +151,11 @@ class WorshipNowCard extends ConsumerWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  group.title.inLanguage(language),
-                  style: theme.textTheme.titleMedium,
+                FitLongestWord(
+                  child: Text(
+                    group.title.inLanguage(language),
+                    style: theme.textTheme.titleMedium,
+                  ),
                 ),
                 const SizedBox(height: AppSpacing.xs),
                 Text(

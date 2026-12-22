@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../theme/app_theme.dart';
 import '../theme/app_tokens.dart';
+import 'fit_longest_word.dart';
 
 /// Body text for long reading (articles, fiqh, episode texts): the reading
 /// typeface for Arabic, a generous line height, and the user's text size.
@@ -72,11 +73,13 @@ class SectionHero extends StatelessWidget {
                   ),
                   const SizedBox(width: AppSpacing.md),
                   Expanded(
-                    child: Text(
-                      title,
-                      style: theme.textTheme.titleLarge?.copyWith(
-                        color: scheme.onPrimary,
-                        fontWeight: FontWeight.w800,
+                    child: FitLongestWord(
+                      child: Text(
+                        title,
+                        style: theme.textTheme.titleLarge?.copyWith(
+                          color: scheme.onPrimary,
+                          fontWeight: FontWeight.w800,
+                        ),
                       ),
                     ),
                   ),

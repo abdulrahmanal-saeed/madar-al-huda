@@ -30,9 +30,14 @@ class RemoteJourney {
     this.homeVisible = true,
     this.homePriority = 100,
     this.offline = false,
+    this.cover,
   });
 
   final JourneyDefinition definition;
+
+  /// The picture the owner chose for the journey's card, from the journeys'
+  /// own media folder.
+  final Uri? cover;
 
   /// Whether the journey may show on Home. It is always in the journeys list.
   final bool homeVisible;
@@ -76,6 +81,7 @@ List<RemoteJourney> parseRemoteJourneys(Object? raw) {
         homeVisible: row['homeVisible'] != false,
         homePriority: priority is int ? priority : 100,
         offline: row['offline'] == true,
+        cover: journeyCover(row['cover']),
       ),
     );
   }
@@ -85,6 +91,18 @@ List<RemoteJourney> parseRemoteJourneys(Object? raw) {
   });
   return List.unmodifiable(journeys);
 }
+
+final _coverPath = RegExp(
+  r'^/journey-media/[A-Za-z0-9][A-Za-z0-9._-]*/[A-Za-z0-9][A-Za-z0-9._/-]*'
+  r'\.(?:jpg|jpeg|png|webp)$',
+);
+
+/// The address of a card picture named by the feed, or null: only a picture
+/// of the journeys' own media folder is ever loaded.
+Uri? journeyCover(Object? path) =>
+    path is String && _coverPath.hasMatch(path) && !path.contains('..')
+    ? Uri.https(journeysFeedUrl.host, path)
+    : null;
 
 /// The released journeys, from the last copy the device saved when the
 /// server cannot be reached. Empty until the first answer, and when the

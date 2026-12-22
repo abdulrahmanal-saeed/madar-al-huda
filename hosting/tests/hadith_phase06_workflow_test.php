@@ -3,6 +3,7 @@ declare(strict_types=1);
 require __DIR__ . '/hadith_support.php';
 require_once __DIR__ . '/../admin/hadith-feed.php';
 require_once __DIR__ . '/../admin/hadith-admin.php';
+require_once __DIR__ . '/m1_publish_support.php';
 
 $db = hdb();
 hlibrary($db);

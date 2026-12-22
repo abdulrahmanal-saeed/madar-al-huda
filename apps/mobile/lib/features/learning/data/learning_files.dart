@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 
+import '../../../core/content/collection_downloads.dart';
 import 'learning_catalog.dart';
 
 final learningFilesProvider = Provider<LearningFiles>((ref) {
@@ -57,6 +58,15 @@ class LearningFiles {
         'id': media.fileName,
       });
     }
+    final made = RegExp(r'^(X-MD-[0-9A-HJKMNP-TV-Z]{8})\.(mp3|mp4)$')
+        .firstMatch(media.fileName);
+    if (made != null) {
+      // A file of a lesson made in the dashboard, on the same terms.
+      return Uri.https('quran.abdulrahmanalsaeed.com', '/admin/', {
+        'feed': 'academy-media',
+        'id': made[1],
+      });
+    }
     final root = base;
     if (root == null) return null;
     return root.replace(
@@ -97,14 +107,15 @@ class LearningFiles {
     return File('${root.path}/learning-media-v1/${media.fileName}');
   }
 
-  Future<void> download(LessonMedia media) => _downloads.putIfAbsent(
-    media.fileName,
-    () => _download(media).whenComplete(() {
-      _downloads.remove(media.fileName);
-    }),
-  );
+  Future<void> download(LessonMedia media, {bool Function()? stopped}) =>
+      _downloads.putIfAbsent(
+        media.fileName,
+        () => _download(media, stopped).whenComplete(() {
+          _downloads.remove(media.fileName);
+        }),
+      );
 
-  Future<void> _download(LessonMedia media) async {
+  Future<void> _download(LessonMedia media, bool Function()? stopped) async {
     if (await saved(media) != null) return;
     final uri = source(media);
     if (uri == null) throw StateError('No learning media source');
@@ -118,6 +129,7 @@ class LearningFiles {
       try {
         await sink.addStream(
           input.map((chunk) {
+            if (stopped?.call() ?? false) throw const DownloadStopped();
             written += chunk.length;
             if (written > media.bytes) {
               throw const FormatException('Media exceeds catalog size');
@@ -125,9 +137,15 @@ class LearningFiles {
             return chunk;
           }),
         );
-      } finally {
-        await sink.close();
+      } on Object {
+        try {
+          await sink.close();
+        } on Object {
+          // Closed already by the failure being reported.
+        }
+        rethrow;
       }
+      await sink.close();
       if (written != media.bytes) {
         throw const FormatException('Incomplete episode download');
       }

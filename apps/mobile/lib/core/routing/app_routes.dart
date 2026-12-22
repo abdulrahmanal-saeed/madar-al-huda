@@ -12,6 +12,9 @@ abstract final class AppRoutes {
   static const String academyReview = '/academy/review';
   static String academyQuiz(String lessonId) => '/academy/quiz/$lessonId';
   static String academyExam(String examId) => '/academy/exam/$examId';
+
+  /// A level or a subject the owner made in the dashboard.
+  static String academyMade(String id) => '/academy/level/$id';
   static const String library = '/library';
 
   /// Parent path of the prayer pages, Adhkar, the daily reading and the

@@ -212,6 +212,45 @@ $reviewFilteredEmpty = $reviewStateFilter !== '' && $reviewWaiting === [] && $re
   </section>
 <?php endif ?>
 
+<?php if (is_array($reviewQueuePreview ?? null)):
+    $rq = $reviewQueuePreview;
+    $rqSim = $rq['simulation'];
+    $rqPost = $rq['post'];
+    $rqLabels = ['starts_listing' => 'يبدأ بالظهور', 'stops_listing' => 'يتوقف عن الظهور', 'changes' => 'يتغيّر', 'changes_revision' => 'تتغير النسخة المنشورة'];
+    $rqDiff = $rq['kind'] === 'journey' ? $rqSim['diff']['journeys'] : $rqSim['changes']; ?>
+  <section class="panel" id="queue-publish-preview" aria-labelledby="queue-publish-preview-title">
+    <h2 id="queue-publish-preview-title">معاينة النشر قبل التنفيذ — لم يتغيّر شيء بعد</h2>
+    <?php if (!$rqSim['ok']): ?>
+      <p role="alert"><strong>لا يمكن المتابعة:</strong></p>
+      <ul><?php foreach ($rqSim['errors'] as $problem): ?><li><?= e($problem) ?></li><?php endforeach ?></ul>
+    <?php endif ?>
+    <ul><?php foreach ($rqDiff as $key => $change): ?>
+      <li><bdi><?= e((string) $key) ?></bdi> — <?= e($rqLabels[$change['change']] ?? $change['change']) ?></li>
+    <?php endforeach ?></ul>
+    <?php if ($rq['kind'] === 'journey' && $rqSim['ok']): ?>
+      <ul><?php foreach ($rqSim['diff']['sessions'] as $key => $change): ?>
+        <li><bdi><?= e((string) $key) ?></bdi> — <?= e($change['change']) ?> · القارئ القديم: <bdi><?= e(implode('/', array_merge($change['oldReader']['after']['ar'] ?? [], $change['oldReader']['after']['en'] ?? []))) ?></bdi></li>
+      <?php endforeach ?></ul>
+      <?php if (($rqSim['settings']['before'] ?? null) !== ($rqSim['settings']['after'] ?? null)): ?>
+        <p role="note">ستتغيّر خيارات التفعيل والظهور لهذه الرحلة كما في السلوك القديم قبل أول قرار صريح منك: تفعيل وإظهار في الرئيسية.</p>
+      <?php else: ?><p role="note">خيارات التفعيل والظهور تبقى كما اخترتها.</p><?php endif ?>
+    <?php endif ?>
+    <p>هذه محاكاة على الخادم تنفّذ الإجراء الحقيقي ثم تتراجع، ولا تدّعي تطابق شاشات Flutter. التأكيد لمرة واحدة وينتهي بعد 15 دقيقة.</p>
+    <?php m4ScreenButton(['kind' => 'queue', 'post' => $rqPost]); ?>
+    <?php m4PreviewBlockedNotice($rq['publication'] ?? null); ?>
+    <?php if ($rq['confirmation'] !== null): ?>
+      <form method="post"><?php controls('review_selected'); ?>
+        <input type="hidden" name="kind" value="<?= e($rqPost['kind']) ?>"><input type="hidden" name="decision" value="publish"><input type="hidden" name="note" value="<?= e($rqPost['note']) ?>">
+        <?php if ($rqPost['journey'] !== ''): ?><input type="hidden" name="journey" value="<?= e($rqPost['journey']) ?>"><input type="hidden" name="stamp" value="<?= e($rqPost['stamp']) ?>"><?php endif ?>
+        <?php foreach ($rqPost['picked'] as $picked): ?><input type="hidden" name="picked[]" value="<?= e($picked) ?>"><?php endforeach ?>
+        <input type="hidden" name="m4_token" value="<?= e($rq['confirmation']['token']) ?>">
+        <label><input type="checkbox" required name="confirmed" value="yes"> راجعت المعاينة وأؤكد النشر</label>
+        <button class="primary">نشر</button>
+      </form>
+    <?php endif ?>
+  </section>
+<?php endif ?>
+
 <?php foreach ($reviewWaiting as $index => $group):
     $form = 'queue-' . $index;
     $kind = $group['kind'];
@@ -243,7 +282,7 @@ $reviewFilteredEmpty = $reviewStateFilter !== '' && $reviewWaiting === [] && $re
           <button name="decision" value="approve" data-bulk-submit>اعتماد المحدد</button>
         <?php endif ?>
         <?php if ($kind !== 'hadith' && empty($journey['builtIn'])): ?>
-          <button name="decision" value="publish" data-bulk-submit class="primary"><?= $releaseOnly ? 'نشر الرحلة' :
+          <button <?= in_array($kind, ['journey', 'academy'], true) ? 'name="action" value="review_selected_preview"' : 'name="decision" value="publish"' ?> data-bulk-submit class="primary"><?= $releaseOnly ? 'نشر الرحلة' :
             ($journey ? 'اعتماد المحدد ونشر الرحلة كاملة' : 'اعتماد ونشر المحدد') ?></button>
         <?php endif ?>
         <label><input type="checkbox" required name="confirmed" value="yes"> <?= $kind === 'relations' ? 'أؤكد المراجعة العلمية للعلاقات المحددة' : 'أؤكد قراري لهذا القسم' ?></label>

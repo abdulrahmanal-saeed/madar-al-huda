@@ -5,6 +5,7 @@ import '../theme/app_tokens.dart';
 import 'responsive_content.dart';
 import 'section_card.dart';
 import 'settings_button.dart';
+import 'text_room.dart';
 
 /// Root screen of a tab: large title, short intro, and its sections.
 class HubScaffold extends StatelessWidget {
@@ -47,7 +48,7 @@ class HubScaffold extends StatelessWidget {
                 maxCrossAxisExtent: 220,
                 mainAxisSpacing: AppSpacing.md,
                 crossAxisSpacing: AppSpacing.md,
-                mainAxisExtent: MediaQuery.textScalerOf(context).scale(164),
+                mainAxisExtent: textRoom(context, 164),
               ),
               itemCount: sections.length,
               itemBuilder: (context, i) =>

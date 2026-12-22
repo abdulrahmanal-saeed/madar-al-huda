@@ -248,7 +248,9 @@ class _AcademyActivityCardState extends ConsumerState<AcademyActivityCard> {
           child: Text(
             o.correct == o.total && widget.activity.strings['complete'] != null
                 ? _string('complete', '')
-                : context.l10n.academyActivityResult(o.correct, o.total),
+                : context.l10n.digits(
+                    context.l10n.academyActivityResult(o.correct, o.total),
+                  ),
             style: Theme.of(context).textTheme.titleSmall,
           ),
         ),
@@ -457,7 +459,7 @@ class _AcademyActivityCardState extends ConsumerState<AcademyActivityCard> {
           for (var i = 0; i < _order.length; i++)
             ListTile(
               key: ValueKey('order-${_order[i]}'),
-              leading: Text('${i + 1}'),
+              leading: Text(context.l10n.digits('${i + 1}')),
               title: Text(byId[_order[i]]?.text.forLanguage(lang) ?? _order[i]),
               subtitle: o == null
                   ? null

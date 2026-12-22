@@ -416,6 +416,59 @@ void main() {
       },
     );
 
+    testWidgets('a cover chosen by the owner is drawn, else the built-in one', (
+      tester,
+    ) async {
+      await tester.binding.setSurfaceSize(const Size(320, 640));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final url = Uri.https('example.org', '/one.webp');
+      final chosen = JourneyEntry(
+        definition: parsed(calendarJourney(id: 'made-one')),
+        route: AppRoutes.journeyPlan('made-one'),
+        cover: url,
+      );
+      await card(tester, summarizeJourney(chosen, null));
+      expect(find.image(NetworkImage('$url')), findsOneWidget);
+      // The picture cannot be loaded here; the words are all still there.
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+      final plain = JourneyEntry(
+        definition: chosen.definition,
+        route: chosen.route,
+      );
+      await card(tester, summarizeJourney(plain, null));
+      expect(find.byType(Image), findsNothing);
+      final replaced = JourneyEntry(
+        definition: parsed(calendarJourney(id: 'ramadan-v2')),
+        route: AppRoutes.journeyPlan('ramadan-v2'),
+        cover: url,
+      );
+      await card(tester, summarizeJourney(replaced, null));
+      await tester.pump();
+      expect(find.image(NetworkImage('$url')), findsOneWidget);
+    });
+
+    test('only a picture of the journeys folder is accepted as a cover', () {
+      expect(
+        '${journeyCover('/journey-media/one/cover.webp')}',
+        'https://quran.abdulrahmanalsaeed.com/journey-media/one/cover.webp',
+      );
+      for (final bad in [
+        null,
+        7,
+        '',
+        'https://example.org/a.webp',
+        '//example.org/a.webp',
+        '/journey-media/../admin/a.webp',
+        '/journey-media/one/../../a.webp',
+        '/journey-media/one/a.svg',
+        '/other/one/a.webp',
+        '/journey-media/one/a.webp?x=1',
+      ]) {
+        expect(journeyCover(bad), isNull, reason: '$bad');
+      }
+    });
+
     testWidgets('the card counts down, then shows the day of Ramadan', (
       tester,
     ) async {

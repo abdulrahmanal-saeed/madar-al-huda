@@ -5,6 +5,7 @@ require_once __DIR__ . '/../admin/academy-review.php';
 require_once __DIR__ . '/../admin/academy-feed.php';
 require_once __DIR__ . '/../admin/academy-admin.php';
 require_once __DIR__ . '/../admin/governance.php';
+require_once __DIR__ . '/m1_publish_support.php';
 
 /* Academy relationships. Synthetic placeholder text only. */
 function acl(bool $ok, string $m): void { if (!$ok) throw new RuntimeException('FAILED: ' . $m); }
@@ -62,9 +63,12 @@ acl($feedLinks() === ['none'], 'draft lesson: nothing in the feed');
 academyPublish($db, $owner, 'lesson', 'FND-AQD-01', (int) academyItem($db, 'lesson', 'FND-AQD-01')['revision']);
 acl($feedLinks() === [['targetType' => 'quran_verse', 'targetRef' => '2:255']], 'only the resolved verse is published');
 $_POST = [];
-$out = academyRelationSet($db, $owner, (int) $hadith['id'], 'resolved', 'checked in the hadith section');
+$linkSet = static fn (string $status, string $note = ''): array => m1gRun(['id' => (string) $hadith['id'], 'status' => $status, 'note' => $note], static fn (): array => [academyAdminChange($db, $owner, 'academy_relation_set')]);
+acl((function () use ($db, $owner, $hadith): bool { try { academyRelationSet($db, $owner, (int) $hadith['id'], 'resolved', 'x'); } catch (InvalidArgumentException) { return true; } return false; })() && count($feedLinks()) === 1, 'the direct write on a live lesson is refused');
+$linkSet('resolved', 'checked in the hadith section');
+$out = ['status' => (string) $db->query('SELECT status FROM academy_relationships WHERE id = ' . (int) $hadith['id'])->fetchColumn()];
 acl($out['status'] === 'resolved' && count($feedLinks()) === 2, 'resolved by a person appears');
-academyRelationSet($db, $owner, (int) $hadith['id'], 'rejected');
+$linkSet('rejected');
 acl(count($feedLinks()) === 1 && !str_contains(json_encode($feedLinks()), 'checked'), 'rejected disappears, notes never published');
 academyWithdraw($db, $owner, 'lesson', 'FND-AQD-01', 'test');
 acl($feedLinks() === ['none'], 'withdrawn lesson: links gone');

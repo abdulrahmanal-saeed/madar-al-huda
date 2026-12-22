@@ -11,6 +11,7 @@ import '../application/reading_preferences.dart';
 import '../data/mushaf_edition.dart';
 import '../data/mushaf_source.dart';
 import '../domain/quran_storage_contracts.dart';
+import 'mushaf_fixed_page.dart';
 
 class MushafPageView extends ConsumerStatefulWidget {
   const MushafPageView({
@@ -20,6 +21,11 @@ class MushafPageView extends ConsumerStatefulWidget {
     required this.onVerse,
     required this.onChooseVerse,
     this.selected,
+    this.source,
+    this.fixed = false,
+    this.bare = false,
+    this.cornerRoom = 0,
+    this.onZoom,
     this.preferences = (
       fontSize: defaultReadingFontSize,
       paper: ReadingPaper.auto,
@@ -32,6 +38,20 @@ class MushafPageView extends ConsumerStatefulWidget {
   final AyahRef? selected;
   final ValueChanged<AyahRef> onVerse;
   final VoidCallback onChooseVerse;
+
+  /// The edition whose pages [edition] is divided into; the chosen one when
+  /// not given.
+  final MushafSource? source;
+
+  /// The whole page fitted into the space given, instead of flowing text.
+  final bool fixed;
+
+  /// A [fixed] page without its own bars; see [MushafFixedPage.bare].
+  final bool bare;
+
+  /// Space left free at the start of the page's first row, for a button.
+  final double cornerRoom;
+  final ValueChanged<bool>? onZoom;
 
   /// The reader's text size and page background.
   final ReadingPreferences preferences;
@@ -164,7 +184,8 @@ class MushafPageViewState extends ConsumerState<MushafPageView> {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final verses = widget.edition.page(widget.index);
-    final source = ref.watch(mushafSourceProvider);
+    final MushafSource source =
+        widget.source ?? ref.watch<MushafSource>(mushafSourceProvider);
     final requested = source == MushafSource.tanzil
         ? null
         : ref.watch(
@@ -196,6 +217,27 @@ class MushafPageViewState extends ConsumerState<MushafPageView> {
       colors.primary.withValues(alpha: .24),
       paper,
     );
+    if (widget.fixed) {
+      _ranges.clear();
+      return MushafFixedPage(
+        edition: widget.edition,
+        index: widget.index,
+        source: source,
+        page: qcf,
+        // After a first failure the text is shown while it keeps trying.
+        loading:
+            requested != null && requested.isLoading && !requested.hasError,
+        family: pageFont,
+        colors: (paper: paper, ink: ink, border: border, banner: banner),
+        highlight: highlight,
+        selected: widget.selected,
+        onVerse: widget.onVerse,
+        onChooseVerse: widget.onChooseVerse,
+        onZoom: widget.onZoom,
+        bare: widget.bare,
+        cornerRoom: widget.cornerRoom,
+      );
+    }
     final quranStyle = TextStyle(
       fontFamily: AppTheme.quranFontFamily,
       fontSize: widget.preferences.fontSize,
@@ -244,6 +286,7 @@ class MushafPageViewState extends ConsumerState<MushafPageView> {
               children: [
                 Row(
                   children: [
+                    SizedBox(width: widget.cornerRoom),
                     Expanded(
                       child: Text(
                         '$pageSurah${context.labelSeparator}${context.l10n.readerJuzLabel(juz == lastJuz ? juz : '$juz–$lastJuz')}',
