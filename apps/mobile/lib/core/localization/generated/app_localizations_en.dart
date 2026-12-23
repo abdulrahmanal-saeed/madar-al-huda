@@ -432,6 +432,13 @@ class AppLocalizationsEn extends AppLocalizations {
       'Minimize animations and screen transitions';
 
   @override
+  String get settingsSeasonal => 'Seasonal decorations';
+
+  @override
+  String get settingsSeasonalSubtitle =>
+      'Colours and garlands of Ramadan, Eid and other seasons';
+
+  @override
   String get settingsAccount => 'Account';
 
   @override

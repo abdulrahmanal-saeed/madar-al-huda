@@ -14,7 +14,6 @@ import '../core/routing/app_sections.dart';
 import '../core/storage/storage_providers.dart';
 import '../core/theme/app_theme.dart';
 import '../core/theme/app_tokens.dart';
-import '../core/theme/brand_season.dart';
 import '../core/theme/remote_theme.dart';
 import '../core/widgets/madar_media.dart';
 import '../features/academy/data/academy_made_data.dart';
@@ -34,6 +33,7 @@ import '../features/worship/application/worship_location.dart';
 import 'app_router.dart';
 import 'deep_links.dart';
 import 'first_run.dart';
+import 'season_view.dart';
 import 'startup_splash.dart';
 
 /// Root widget. Wires settings (language, theme, motion) into MaterialApp.
@@ -70,9 +70,12 @@ class _MadarAppState extends ConsumerState<MadarApp> {
     final settings = ref.watch(settingsControllerProvider);
     final router = ref.watch(appRouterProvider);
     final remote = ref.watch(remoteThemeProvider);
-    final season = ref.watch(brandSeasonProvider);
-    final m3Runtime = ref.watch(m3RuntimeConfigProvider);
-    final m3State = ref.watch(m3ConfigControllerProvider);
+    final view = ref.watch(seasonViewProvider);
+    final season = view.season;
+    final m3Runtime = view.runtime;
+    final m3Preview = ref.watch(
+      m3ConfigControllerProvider.select((state) => state.isPreview),
+    );
     final m3Design = m3Runtime.design.enabled ? m3Runtime.design.runtime : null;
     final highContrast = MediaQuery.maybeOf(context)?.highContrast ?? false;
 
@@ -92,6 +95,7 @@ class _MadarAppState extends ConsumerState<MadarApp> {
           AppLocales.resolveDeviceLocale(deviceLocales),
       themeMode: settings.theme.themeMode,
       theme: AppTheme.light(
+        campaign: view.colors(dark: false),
         reduceMotion: settings.reduceMotion,
         remote: remote,
         season: season,
@@ -99,6 +103,7 @@ class _MadarAppState extends ConsumerState<MadarApp> {
         highContrast: highContrast,
       ),
       darkTheme: AppTheme.dark(
+        campaign: view.colors(dark: true),
         reduceMotion: settings.reduceMotion,
         remote: remote,
         season: season,
@@ -145,38 +150,44 @@ class _MadarAppState extends ConsumerState<MadarApp> {
             ),
           ),
         );
-        final decorated = season == BrandSeason.regular
-            ? synced
-            : Stack(
-                fit: StackFit.expand,
-                children: [
-                  synced,
-                  Align(
-                    alignment: Alignment.topCenter,
-                    child: IgnorePointer(
-                      child: Image.asset(
-                        season.asset(
-                          'top-garland',
-                          dark: Theme.of(context).brightness == Brightness.dark,
-                        ),
-                        width: 384,
-                        fit: BoxFit.contain,
-                        excludeFromSemantics: true,
-                      ),
+        final garland = view.garland(
+          dark: Theme.of(context).brightness == Brightness.dark,
+        );
+        // Always the same tree: a season that opens or closes while someone
+        // reads or listens only adds or removes the garland above.
+        final decorated = Stack(
+          fit: StackFit.expand,
+          children: [
+            synced,
+            if (garland != null)
+              Align(
+                alignment: Alignment.topCenter,
+                child: IgnorePointer(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxHeight: 96),
+                    child: Image(
+                      key: const ValueKey('season-garland'),
+                      image: garland,
+                      width: 384,
+                      fit: BoxFit.contain,
+                      excludeFromSemantics: true,
+                      errorBuilder: (_, _, _) => const SizedBox.shrink(),
                     ),
                   ),
-                ],
-              );
+                ),
+              ),
+          ],
+        );
         // A required update blocks everything, the first run included.
         final scope = M3RuntimeScope(
           runtime: m3Runtime,
-          artwork: m3State.artwork,
+          artwork: view.artwork,
           child: decorated,
         );
         if (!widget.showStartupSplash) {
           return M3RuntimeScope(
             runtime: m3Runtime,
-            artwork: m3State.artwork,
+            artwork: view.artwork,
             child: AppUpdateGate(child: scope),
           );
         }
@@ -185,12 +196,12 @@ class _MadarAppState extends ConsumerState<MadarApp> {
         final returning = firstRunDone(ref.read(keyValueStoreProvider));
         return M3RuntimeScope(
           runtime: m3Runtime,
-          artwork: m3State.artwork,
+          artwork: view.artwork,
           child: StartupSplash(
             season: season,
             onDismissed: () {
               if (returning &&
-                  !m3State.isPreview &&
+                  !m3Preview &&
                   !Uri.base.queryParameters.containsKey('m3_preview')) {
                 unawaited(_setUpLocation(context, ref));
               }

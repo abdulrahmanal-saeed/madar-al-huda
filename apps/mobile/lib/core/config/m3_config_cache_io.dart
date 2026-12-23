@@ -217,6 +217,18 @@ class FileM3ConfigCache implements M3ConfigCache {
     }
   }
 
+  /// Every picture digest a kept release names.
+  Future<Set<String>> _digests(Directory root, int generation) async {
+    final file = _genFile(root, generation);
+    if (!await file.exists()) return const {};
+    return {
+      for (final match in RegExp(
+        r'"sha256"\s*:\s*"([0-9a-f]{64})"',
+      ).allMatches(await file.readAsString()))
+        match.group(1)!,
+    };
+  }
+
   Future<void> _prune(Directory root, int active, int? previous) async {
     try {
       final keep = {active, ?previous};
@@ -229,6 +241,12 @@ class FileM3ConfigCache implements M3ConfigCache {
               for (var i = 0; i < m3MaxCardSlots; i++) 'card$i',
             ])
               _artFile(root, m3ArtworkCacheKey(g, slot)).uri.pathSegments.last,
+          for (final g in keep)
+            for (final sha in await _digests(root, g))
+              _artFile(
+                root,
+                m3ArtworkCacheKey(g, m3CampaignArtworkKey(sha)),
+              ).uri.pathSegments.last,
         };
         await for (final item in artDir.list(followLinks: false)) {
           final name = item.uri.pathSegments.last;

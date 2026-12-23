@@ -317,6 +317,9 @@ Map<String, M3ArtworkRef> m3RemoteReferences(M3RuntimeConfig runtime) {
       for (var index = 0; index < cards.length; index++)
         if (cards[index].visible && cards[index].asset.isRemote)
           'card$index': cards[index].asset,
+    // Ahead of the season, so that it opens complete without a connection.
+    for (final campaign in runtime.campaigns)
+      for (final picture in campaign.pictures) ?picture.key: picture.ref,
   };
 }
 

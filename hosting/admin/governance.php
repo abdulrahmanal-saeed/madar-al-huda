@@ -7,7 +7,7 @@ declare(strict_types=1);
  */
 
 /** Sections only the owner manages. */
-const OWNER_SECTIONS = ['appearance', 'app_settings', 'widget_content', 'library_sections', 'reciters', 'releases', 'users', 'audit', 'reports', 'chatgpt', 'cloud', 'tafsir_journey', 'journeys', 'design_studio', 'm3_release', 'pilot', 'library_catalog', 'media_center', 'publication', 'quran_catalog', 'defaults_catalog', 'worship_catalog'];
+const OWNER_SECTIONS = ['appearance', 'app_settings', 'widget_content', 'library_sections', 'reciters', 'releases', 'users', 'audit', 'reports', 'chatgpt', 'cloud', 'tafsir_journey', 'journeys', 'design_studio', 'm3_release', 'pilot', 'library_catalog', 'media_center', 'publication', 'campaigns', 'quran_catalog', 'defaults_catalog', 'worship_catalog'];
 
 /** Actions and the roles allowed to take them. */
 const ACTION_ROLES = [
@@ -128,6 +128,7 @@ const ACTION_ROLES = [
     'academy_certificate_publish' => ['owner'],
     'academy_certificate_withdraw' => ['owner'],
     'media_scan' => ['owner'], 'media_verify' => ['owner'], 'media_folder' => ['owner'], 'media_file' => ['owner'],
+    'cmp_create' => ['owner'], 'cmp_copy' => ['owner'], 'cmp_remove' => ['owner'], 'cmp_save' => ['owner'], 'cmp_look' => ['owner'], 'cmp_approve_preview' => ['owner'], 'cmp_approve' => ['owner'], 'cmp_stop_preview' => ['owner'], 'cmp_stop' => ['owner'],
     'pub_preview' => ['owner'], 'pub_schedule' => ['owner'], 'pub_cancel' => ['owner'], 'pub_stop_preview' => ['owner'], 'pub_stop' => ['owner'], 'pub_reuse' => ['owner'],
     'media_upload_start' => ['owner'], 'media_upload_chunk' => ['owner'], 'media_upload_finish' => ['owner'], 'media_upload_cancel' => ['owner'], 'media_meta' => ['owner'], 'media_optimize' => ['owner'],
     'media_replace_preview' => ['owner'], 'media_replace_apply' => ['owner'], 'media_replace_undo' => ['owner'], 'media_hold_preview' => ['owner'], 'media_hold_apply' => ['owner'], 'media_restore' => ['owner'], 'media_links' => ['owner'],
@@ -372,6 +373,8 @@ const AUDIT_ACTIONS = [
     'm4_screen_confirm' => 'اعتماد شاشة في المعاينة الخاصة', 'm4_screen_close' => 'إغلاق المعاينة الخاصة وحذف نسختها',
     'm4_publish_preview' => 'معاينة إجراء يغيّر ما يراه المستخدمون (لم يُنفذ)', 'm4_publish_cancel' => 'إلغاء معاينة نشر بلا أثر',
     'review_selected' => 'قرار على العناصر المحددة في قائمة المراجعة', 'review_selected_preview' => 'معاينة نشر العناصر المحددة في قائمة المراجعة',
+    'cmp_create' => 'إنشاء حملة موسمية في المسودة', 'cmp_copy' => 'نسخ حملة في المسودة', 'cmp_remove' => 'إخراج حملة من المسودة', 'cmp_save' => 'حفظ مسودة حملة', 'cmp_look' => 'تجهيز معاينة خاصة لحملة',
+    'cmp_approve_preview' => 'مراجعة اعتماد حملة (لم يُنفذ)', 'cmp_approve' => 'اعتماد حملة ووصولها للمستخدمين', 'cmp_stop_preview' => 'مراجعة إيقاف حملة (لم يُنفذ)', 'cmp_stop' => 'إيقاف حملة عند المستخدمين',
     'pub_preview' => 'معاينة موعد نشر', 'pub_schedule' => 'تحديد موعد نشر', 'pub_cancel' => 'إلغاء موعد نشر', 'pub_stop_preview' => 'معاينة إيقاف عنصر معروض', 'pub_stop' => 'إيقاف عنصر معروض قبل نهايته', 'pub_reuse' => 'إعادة عنصر من موعد سابق إلى المسودة',
     'media_scan' => 'فحص الوسائط', 'media_verify' => 'فحص بصمات الوسائط', 'media_folder' => 'تغيير مجلد عرض لملف', 'media_file' => 'فتح ملف من مركز الوسائط',
     'media_upload_start' => 'بدء رفع ملف لمركز الوسائط', 'media_upload_chunk' => 'رفع جزء من ملف وسائط', 'media_upload_finish' => 'إنهاء رفع ملف لمركز الوسائط', 'media_upload_cancel' => 'إلغاء رفع ملف وسائط',

@@ -23,6 +23,18 @@ function m3ViewDateInput(?int $stamp): string
     return $stamp ? gmdate('Y-m-d\TH:i', $stamp) : '';
 }
 
+/** The real Flutter web build opened on a private preview. [$more] is read by that preview only (a day, decorations off). */
+function m3PreviewWebUrl(string $token, array $more = []): string
+{
+    $web = getenv('MADAR_M3_WEB_URL');
+    $web = is_string($web) && trim($web) !== '' ? trim($web) : '/';
+    // The real Flutter Web build is served at /; /app/ is the shared-link
+    // landing page and must never host the private preview iframe.
+    if ($web === '/app' || $web === '/app/' || str_starts_with($web, '/app?')) $web = '/';
+    $base = $web === '/' ? '/' : rtrim($web, '/') . '/';
+    return $base . (str_contains($base, '?') ? '&' : '?') . http_build_query(['m3_preview' => $token] + $more);
+}
+
 function m3RenderSection(PDO $db, array $user, string $section): void
 {
     if (!m3Enabled() || !m3Protected()) {
@@ -38,26 +50,17 @@ function m3RenderSection(PDO $db, array $user, string $section): void
     $draft = m3ValidateDraft($draftState['body'], null, true);
     $pairs = m3PairList($db);
     $keys = m3KeyList($db);
-    $releases = m3ReleaseList($db, 40);
+    // The schema 2 half of a pair is shown on the row of the release it was signed with.
+    $all = m3ReleaseList($db, 80);
+    $twins = array_column(array_filter($all, static fn (array $r): bool => $r['twin_of'] !== null), 'generation', 'twin_of');
+    $releases = array_slice(array_filter($all, static fn (array $r): bool => $r['twin_of'] === null), 0, 40);
     $themes = m2ThemeList($db);
     $activeKey = 0;
     foreach ($keys as $key) if (($key['status'] ?? '') === 'active') $activeKey++;
     $signingConfigured = is_string(getenv('MADAR_M3_SIGNING_KEY')) && trim((string) getenv('MADAR_M3_SIGNING_KEY')) !== '';
     $previewToken = $_SESSION['m3_preview_token'] ?? null;
     if (!is_string($previewToken) || preg_match('/^[a-f0-9]{48}$/D', $previewToken) !== 1) $previewToken = null;
-    $webUrl = getenv('MADAR_M3_WEB_URL');
-    if (!is_string($webUrl) || trim($webUrl) === '') $webUrl = '/';
-    $webUrl = trim($webUrl);
-    // The real Flutter Web build is served at /; /app/ is the shared-link
-    // landing page and must never host the private preview iframe.
-    if ($webUrl === '/app' || $webUrl === '/app/' || str_starts_with($webUrl, '/app?')) {
-        $webUrl = '/';
-    }
-    $previewUrl = null;
-    if ($previewToken !== null) {
-        $previewBase = $webUrl === '/' ? '/' : rtrim($webUrl, '/') . '/';
-        $previewUrl = $previewBase . (str_contains($previewBase, '?') ? '&' : '?') . 'm3_preview=' . rawurlencode($previewToken);
-    }
+    $previewUrl = $previewToken === null ? null : m3PreviewWebUrl($previewToken);
     $draftRevision = (int) $draftState['revision'];
     ?>
     <section class="panel m3-panel" aria-labelledby="m3-title">
@@ -350,7 +353,7 @@ function m3RenderSection(PDO $db, array $user, string $section): void
           <tbody>
             <?php foreach ($releases as $release): ?>
             <tr>
-              <td><b><?= e((string) $release['generation']) ?></b><?php if ($release['based_on_generation'] !== null): ?><br><small><?= e(m3L('رجوع من ', 'from ') . $release['based_on_generation']) ?></small><?php endif; ?></td>
+              <td><b><?= e((string) $release['generation']) ?></b><?php if (isset($twins[$release['generation']])): ?><br><small><?= e(m3L('ومعه حملات للنسخ الجديدة: ', 'with campaigns for newer builds: ') . $twins[$release['generation']]) ?></small><?php endif; ?><?php if ($release['based_on_generation'] !== null): ?><br><small><?= e(m3L('رجوع من ', 'from ') . $release['based_on_generation']) ?></small><?php endif; ?></td>
               <td><?= e($release['channel']) ?> / <?= e($release['platform']) ?><br><small><?= e($release['renderer']) ?></small></td>
               <td><?= e((string) $release['min_app_build']) ?><?= $release['max_app_build'] !== null ? ' – ' . e((string) $release['max_app_build']) : '+' ?></td>
               <td><code><?= e($release['key_id']) ?></code></td>

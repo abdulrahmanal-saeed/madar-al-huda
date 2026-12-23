@@ -7,8 +7,10 @@ import 'package:intl/intl.dart' show DateFormat;
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../../app/season_view.dart';
 import '../../../core/audio/audio_playback.dart';
 import '../../../core/audio/devotional_audio_button.dart';
+import '../../../core/config/m3_campaign.dart';
 import '../../../core/config/m3_config.dart';
 import '../../../core/config/m3_config_controller.dart';
 import '../../../core/config/m3_runtime_scope.dart';
@@ -47,6 +49,7 @@ import '../../worship/application/cairo_radio_control.dart';
 import '../../worship/application/worship_location.dart';
 import '../../worship/domain/worship_moment.dart';
 import '../data/daily_duas.dart';
+import 'campaign_banners.dart';
 import 'widget_content_screen.dart';
 import 'worship_now_card.dart';
 
@@ -95,7 +98,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         ? PrayerSchedule.calculate(place: place, now: now, hanafi: hanafi)
         : null;
     final date = schedule?.today.first.time ?? now;
-    final season = ref.watch(brandSeasonProvider);
+    final view = ref.watch(seasonViewProvider);
+    final backdrop = view.background(dark: theme.brightness == Brightness.dark);
     final hijri = civilHijriDate(
       date,
       locale.languageCode,
@@ -157,7 +161,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final gapXl = SizedBox(height: AppSpacing.xl * spacing);
 
     Widget header({String titleOverride = ''}) => _HomeHeader(
-      season: season,
+      season: view.season,
+      greeting: view.greeting(arabic: locale.languageCode == 'ar'),
       date: dateLabel,
       city: city,
       titleOverride: titleOverride,
@@ -179,10 +184,16 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       ],
     );
 
+    final banners = [
+      for (final banner in view.campaign?.banners ?? const <M3CampaignBanner>[])
+        if (routeOpen(banner.route)) banner,
+    ];
+
     List<Widget> legacyChildren() => [
       gapSm,
       header(),
       gap,
+      if (banners.isNotEmpty) ...[CampaignBanners(banners: banners), gap],
       const HomeUpdateBanner(),
       if (settings.announcement case final announcement?) ...[
         _AnnouncementCard(announcement: announcement),
@@ -362,6 +373,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         if (widgets.isEmpty) continue;
         if (list.length > 1) list.add(gap);
         list.addAll(widgets);
+        if (banners.isNotEmpty && item.component == 'header') {
+          list.addAll([gap, CampaignBanners(banners: banners)]);
+        }
+      }
+      if (banners.isNotEmpty &&
+          !list.any((widget) => widget is CampaignBanners)) {
+        list.insertAll(1, [CampaignBanners(banners: banners), gap]);
       }
       list.add(gapXl);
       return list;
@@ -370,15 +388,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     return Scaffold(
       body: DecoratedBox(
         decoration: BoxDecoration(
-          image: season == BrandSeason.regular
+          image: backdrop == null
               ? null
               : DecorationImage(
-                  image: AssetImage(
-                    season.asset(
-                      'screen-background',
-                      dark: theme.brightness == Brightness.dark,
-                    ),
-                  ),
+                  image: backdrop,
+                  // A picture that cannot be drawn leaves the plain page.
+                  onError: (_, _) {},
                   fit: BoxFit.cover,
                   alignment: Alignment.topCenter,
                 ),
@@ -408,12 +423,16 @@ class _HomeHeader extends StatelessWidget {
   const _HomeHeader({
     required this.date,
     required this.season,
+    required this.greeting,
     required this.actions,
     this.city,
     this.titleOverride = '',
   });
 
   final BrandSeason season;
+
+  /// The open campaign's own words; empty for the ones of the season.
+  final String greeting;
   final String date;
   final String? city;
   final List<Widget> actions;
@@ -446,7 +465,9 @@ class _HomeHeader extends StatelessWidget {
               ),
               FitLongestWord(
                 child: Text(
-                  titleOverride.isNotEmpty
+                  greeting.isNotEmpty
+                      ? greeting
+                      : titleOverride.isNotEmpty
                       ? titleOverride
                       : switch (season) {
                           BrandSeason.regular => l10n.homeGreeting,
@@ -698,18 +719,6 @@ class _M3HomeCards extends StatelessWidget {
   final List<M3HomeCard> cards;
   final DateTime now;
 
-  bool _pushRoute(String route) =>
-      route.startsWith(AppRoutes.settings) ||
-      route == AppRoutes.dailyReading ||
-      route == AppRoutes.qibla ||
-      route == AppRoutes.worship ||
-      route == AppRoutes.tasbih ||
-      route == AppRoutes.memorize ||
-      route == AppRoutes.stats ||
-      route == AppRoutes.zakat ||
-      route == AppRoutes.ramadan ||
-      route == AppRoutes.widgetContent;
-
   Widget _remoteCard(BuildContext context, M3HomeCard card) {
     final scope = M3RuntimeScope.maybeOf(context);
     final index = scope?.runtime.home.cards.indexWhere(
@@ -746,13 +755,7 @@ class _M3HomeCards extends StatelessWidget {
               padding: const EdgeInsets.only(bottom: AppSpacing.md),
               child: MadarCard(
                 key: ValueKey('m3-home-card-${card.id}'),
-                onTap: () {
-                  if (_pushRoute(card.route)) {
-                    context.push(card.route);
-                  } else {
-                    context.go(card.route);
-                  }
-                },
+                onTap: () => openHomeRoute(context, card.route),
                 child: Row(
                   children: [
                     ClipRRect(

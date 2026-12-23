@@ -478,6 +478,7 @@ Map<String, Object?> m3TestEnvelope({
   Map<String, Map<String, String>>? darkPalettes,
   Map<String, Object?>? highContrast,
   int draftRevision = 7,
+  List<Object?>? campaigns,
 }) {
   final payload = m3TestPayload(
     generation: preview ? 0 : generation,
@@ -496,10 +497,13 @@ Map<String, Object?> m3TestEnvelope({
     darkPalettes: darkPalettes,
     highContrast: highContrast,
   );
+  if (campaigns != null) {
+    payload.addAll({'schemaVersion': 2, 'campaigns': campaigns});
+  }
   if (payloadOverrides != null) payload.addAll(payloadOverrides);
   final now = issuedAt ?? DateTime.now().toUtc().millisecondsSinceEpoch ~/ 1000;
   final manifest = <String, Object?>{
-    'schemaVersion': 1,
+    'schemaVersion': campaigns == null ? 1 : 2,
     'kind': 'madar-config-manifest',
     'preview': preview,
     'generation': preview ? 0 : generation,

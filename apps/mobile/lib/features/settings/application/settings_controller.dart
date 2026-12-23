@@ -17,7 +17,8 @@ final settingsControllerProvider =
 enum _Field {
   language,
   theme,
-  reduceMotion;
+  reduceMotion,
+  seasonalDecorations;
 
   /// Returns [into] with this field's value taken from [from].
   AppSettings copy({required AppSettings from, required AppSettings into}) =>
@@ -25,6 +26,9 @@ enum _Field {
         language => into.copyWith(language: from.language),
         theme => into.copyWith(theme: from.theme),
         reduceMotion => into.copyWith(reduceMotion: from.reduceMotion),
+        seasonalDecorations => into.copyWith(
+          seasonalDecorations: from.seasonalDecorations,
+        ),
       };
 }
 
@@ -83,6 +87,12 @@ class SettingsController extends Notifier<AppSettings> {
     _Field.reduceMotion,
     state.copyWith(reduceMotion: enabled),
     () => _repository.saveReduceMotion(enabled: enabled),
+  );
+
+  Future<void> setSeasonalDecorations({required bool enabled}) => _request(
+    _Field.seasonalDecorations,
+    state.copyWith(seasonalDecorations: enabled),
+    () => _repository.saveSeasonalDecorations(enabled: enabled),
   );
 
   Future<void> _request(

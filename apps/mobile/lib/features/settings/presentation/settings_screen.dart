@@ -27,6 +27,7 @@ class SettingsScreen extends ConsumerWidget {
   static Key languageOptionKey(AppLanguage l) => ValueKey('language-$l');
   static Key themeOptionKey(AppThemePreference t) => ValueKey('theme-$t');
   static const Key reduceMotionKey = ValueKey('reduce-motion');
+  static const Key seasonalKey = ValueKey('seasonal-decorations');
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -129,6 +130,21 @@ class SettingsScreen extends ConsumerWidget {
                             onChanged: (enabled) => run(
                               () =>
                                   controller.setReduceMotion(enabled: enabled),
+                            ),
+                          ),
+                          const _Divider(),
+                          SwitchListTile(
+                            key: seasonalKey,
+                            secondary: const MadarRowIcon(
+                              Icons.celebration_outlined,
+                            ),
+                            title: Text(l10n.settingsSeasonal),
+                            subtitle: Text(l10n.settingsSeasonalSubtitle),
+                            value: settings.seasonalDecorations,
+                            onChanged: (enabled) => run(
+                              () => controller.setSeasonalDecorations(
+                                enabled: enabled,
+                              ),
                             ),
                           ),
                         ],

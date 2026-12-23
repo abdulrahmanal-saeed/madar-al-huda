@@ -9,6 +9,7 @@ import 'package:madar_al_huda/core/config/m3_config_controller.dart';
 import 'package:madar_al_huda/core/config/m3_crypto.dart';
 import 'package:madar_al_huda/core/storage/key_value_store.dart';
 import 'package:madar_al_huda/core/storage/storage_providers.dart';
+import 'package:madar_al_huda/core/theme/brand_season.dart';
 
 /// Real PHP publisher -> Dart verifier/activation -> higher-generation rollback.
 /// Run through `hosting/tests/m3_interop_test.py`; skipped in plain unit runs.
@@ -156,6 +157,71 @@ void main() {
           M3CanonicalJson.encode(jsonDecode(read('rollback.json'))),
         );
       }
+
+      // A campaign the real dashboard approved, then changed by a
+      // difference, then stopped. The twin an older build is given carries no word of it.
+      final names = jsonDecode(read('meta.json')) as Map<String, dynamic>;
+      final twin = M3EnvelopeVerifier.verifyJson(
+        read('campaign1.json'),
+        keys: keys,
+        context: client,
+        maxGeneration: 0,
+      );
+      expect(twin.payload['schemaVersion'], 1);
+      expect(twin.payload.containsKey('campaigns'), isFalse);
+      final answers = [
+        'campaign2.json',
+        'campaign_changed_delta.json',
+        'campaign_stopped.json',
+      ];
+      final phone = ProviderContainer(
+        overrides: [
+          keyValueStoreProvider.overrideWithValue(InMemoryKeyValueStore()),
+          m3ConfigCacheProvider.overrideWithValue(MemoryM3ConfigCache()),
+          m3PinnedKeysProvider.overrideWithValue(keys),
+          m3ClientContextProvider.overrideWithValue(client),
+          m3ConfigFetcherProvider.overrideWithValue((uri, _) async {
+            expect(uri.queryParameters['schema'], '2');
+            return M3FetchResponse(
+              status: 200,
+              body: read(answers.removeAt(0)),
+            );
+          }),
+        ],
+      );
+      addTearDown(phone.dispose);
+      await phone.read(m3ConfigControllerProvider.notifier).refresh();
+      final now = phone.read(m3ConfigControllerProvider);
+      expect(now.generation, names['gen4']);
+      final campaign = now.runtime.campaigns.single;
+      expect(campaign.id, names['campaign']);
+      expect(campaign.season, BrandSeason.ramadan);
+      expect(campaign.greetingAr, isNotEmpty);
+      expect(campaign.banners.single.titleEn, 'Read today');
+      expect(campaign.banners.single.route, '/quran');
+      expect(campaign.sections!.first.visible, isFalse);
+      expect(campaign.window.isOpen(DateTime(2027, 2, 7)), isFalse);
+      expect(campaign.window.isOpen(DateTime(2027, 2, 8)), isTrue);
+      expect(campaign.window.isOpen(DateTime(2027, 3, 9)), isTrue);
+      expect(campaign.window.isOpen(DateTime(2027, 3, 10)), isFalse);
+      await phone.read(m3ConfigControllerProvider.notifier).refresh();
+      expect(answers, hasLength(1), reason: 'the difference was enough');
+      expect(
+        phone
+            .read(m3ConfigControllerProvider)
+            .runtime
+            .campaigns
+            .single
+            .banners
+            .single
+            .titleEn,
+        'Read a page today',
+      );
+      await phone.read(m3ConfigControllerProvider.notifier).refresh();
+      final after = phone.read(m3ConfigControllerProvider);
+      expect(after.generation, greaterThan(now.generation));
+      expect(after.runtime.campaigns, isEmpty);
+      expect(answers, isEmpty);
     },
     skip: dirPath == null
         ? 'Requires M3_INTEROP_DIR from hosting/tests/m3_interop_test.py'

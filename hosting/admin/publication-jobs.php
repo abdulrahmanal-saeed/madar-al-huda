@@ -175,7 +175,7 @@ function publicationCandidates(PDO $db): array
         if (isset($taken["$kind:$subject"]) || m4PreviewCanonical($was) === m4PreviewCanonical($item)) continue;
         $out[] = ['kind' => $kind, 'subject' => $subject, 'title' => publicationTitle($kind, $item), 'new' => $was === null, 'item' => $item];
     }
-    if (publicationReleases($db)) foreach ($db->query("SELECT generation, channel, platform, manifest_sha256 FROM m3_releases WHERE status = 'staged' ORDER BY generation DESC LIMIT 20")->fetchAll(PDO::FETCH_ASSOC) as $r) {
+    if (publicationReleases($db)) foreach ($db->query("SELECT generation, channel, platform, manifest_sha256 FROM m3_releases WHERE status = 'staged' AND twin_of IS NULL ORDER BY generation DESC LIMIT 20")->fetchAll(PDO::FETCH_ASSOC) as $r) {
         if (isset($taken['release:' . ($subject = "{$r['channel']}/{$r['platform']}")])) continue;
         $out[] = ['kind' => 'release', 'subject' => $subject, 'title' => "Gen {$r['generation']} · {$r['channel']}/{$r['platform']}", 'new' => false, 'item' => ['generation' => (int) $r['generation'], 'manifest' => $r['manifest_sha256']]];
     }
@@ -184,14 +184,16 @@ function publicationCandidates(PDO $db): array
 
 function publicationReleases(PDO $db): bool
 {
-    return function_exists('m3Enabled') && m3Enabled() && $db->query("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'm3_releases'")->fetchColumn() !== false;
+    if (!function_exists('m3Enabled') || !m3Enabled() || $db->query("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'm3_releases'")->fetchColumn() === false) return false;
+    m3Tables($db);
+    return true;
 }
 
 /** Signed designs have one live release per channel and platform; that release is what a scheduled one was approved against. */
 function publicationLiveRelease(PDO $db, string $subject): ?array
 {
     [$channel, $platform] = explode('/', $subject . '/');
-    $q = $db->prepare("SELECT generation, manifest_sha256 FROM m3_releases WHERE channel = ? AND platform = ? AND status = 'published' ORDER BY generation DESC LIMIT 1");
+    $q = $db->prepare("SELECT generation, manifest_sha256 FROM m3_releases WHERE channel = ? AND platform = ? AND status = 'published' AND twin_of IS NULL ORDER BY generation DESC LIMIT 1");
     $q->execute([$channel, $platform]);
     $r = $q->fetch(PDO::FETCH_ASSOC);
     return $r === false ? null : ['generation' => (int) $r['generation'], 'manifest' => $r['manifest_sha256']];

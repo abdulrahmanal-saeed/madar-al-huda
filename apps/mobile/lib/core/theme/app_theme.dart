@@ -36,7 +36,16 @@ abstract final class AppTheme {
     BrandSeason season = BrandSeason.regular,
     DesignRuntimeConfig? design,
     bool highContrast = false,
-  }) => _forMode(false, reduceMotion, remote, season, design, highContrast);
+    Map<String, Color>? campaign,
+  }) => _forMode(
+    false,
+    reduceMotion,
+    remote,
+    season,
+    design,
+    highContrast,
+    campaign,
+  );
 
   static ThemeData dark({
     bool reduceMotion = false,
@@ -44,7 +53,16 @@ abstract final class AppTheme {
     BrandSeason season = BrandSeason.regular,
     DesignRuntimeConfig? design,
     bool highContrast = false,
-  }) => _forMode(true, reduceMotion, remote, season, design, highContrast);
+    Map<String, Color>? campaign,
+  }) => _forMode(
+    true,
+    reduceMotion,
+    remote,
+    season,
+    design,
+    highContrast,
+    campaign,
+  );
 
   static ThemeData _forMode(
     bool dark,
@@ -53,9 +71,14 @@ abstract final class AppTheme {
     BrandSeason season,
     DesignRuntimeConfig? design,
     bool highContrast,
+    Map<String, Color>? campaign,
   ) {
     final profile = season.profile(dark: dark);
-    final palette = design != null
+    // High contrast is the reader's own need: it outranks every campaign.
+    final own = highContrast ? null : campaign;
+    final palette = own != null
+        ? BrandColors.resolve(profile, own)
+        : design != null
         ? design.paletteFor(
             darkMode: dark,
             profile: profile,
@@ -65,6 +88,7 @@ abstract final class AppTheme {
         ? bundledHighContrastPalette(profile, dark: dark)
         : remote?.palettes[profile] ?? BrandColors.fallback(profile);
     final legacy =
+        own == null &&
         design == null &&
         !highContrast &&
         remote != null &&

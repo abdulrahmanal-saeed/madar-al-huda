@@ -255,7 +255,8 @@ class _LibraryPromoCarouselState extends ConsumerState<LibraryPromoCarousel> {
     final promo = ref.watch(appSettingsProvider.select((s) => s.promo));
     if (cards.isEmpty) return const SizedBox.shrink();
     final still = MediaQuery.of(context).disableAnimations;
-    if (_index >= cards.length) _index = 0;
+    // The page view stays on the last card left when the one shown is withdrawn.
+    if (_index >= cards.length) _index = cards.length - 1;
     _schedule(cards.length, promo.seconds, still);
     final scheme = Theme.of(context).colorScheme;
     return Column(

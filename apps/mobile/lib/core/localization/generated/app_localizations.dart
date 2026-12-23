@@ -848,6 +848,18 @@ abstract class AppLocalizations {
   /// **'Minimize animations and screen transitions'**
   String get settingsReduceMotionSubtitle;
 
+  /// Toggle title: seasonal look of the app.
+  ///
+  /// In en, this message translates to:
+  /// **'Seasonal decorations'**
+  String get settingsSeasonal;
+
+  /// Toggle description: seasonal look of the app.
+  ///
+  /// In en, this message translates to:
+  /// **'Colours and garlands of Ramadan, Eid and other seasons'**
+  String get settingsSeasonalSubtitle;
+
   /// Settings group: account.
   ///
   /// In en, this message translates to:
