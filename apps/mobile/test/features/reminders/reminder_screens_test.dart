@@ -138,6 +138,29 @@ void main() {
       isTrue,
     );
 
+    // The adhan follows the phone's ringer except at Fajr, until changed.
+    Future<void> flip(String key) async {
+      final toggle = find.byKey(ValueKey(key));
+      await tester.ensureVisible(toggle);
+      await tester.pumpAndSettle();
+      await tester.tap(toggle);
+      await tester.pumpAndSettle();
+    }
+
+    await tester.pump(const Duration(seconds: 2));
+    Set<bool> ringers() => {
+      for (final reminder in scheduler.plans.last)
+        if (reminder.kind == ReminderKind.adhan) reminder.ringer,
+    };
+    expect(ringers(), {true, false});
+    await flip('reminder-adhan-over-silent');
+    await tester.pump(const Duration(seconds: 2));
+    expect(ringers(), {false});
+    await flip('reminder-adhan-over-silent');
+    await flip('reminder-fajr-over-silent');
+    await tester.pump(const Duration(seconds: 2));
+    expect(ringers(), {true});
+
     final every = find.text(l10n.remindersDuaHours('5'));
     await tester.ensureVisible(every);
     await tester.pumpAndSettle();

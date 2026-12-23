@@ -1,4 +1,3 @@
-import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -12,6 +11,7 @@ import '../data/mushaf_edition.dart';
 import '../data/mushaf_source.dart';
 import '../domain/quran_storage_contracts.dart';
 import 'mushaf_fixed_page.dart';
+import 'verse_recognizer.dart';
 
 class MushafPageView extends ConsumerStatefulWidget {
   const MushafPageView({
@@ -20,6 +20,7 @@ class MushafPageView extends ConsumerStatefulWidget {
     required this.index,
     required this.onVerse,
     required this.onChooseVerse,
+    this.onVerseTap,
     this.selected,
     this.source,
     this.fixed = false,
@@ -37,6 +38,9 @@ class MushafPageView extends ConsumerStatefulWidget {
   final int index;
   final AyahRef? selected;
   final ValueChanged<AyahRef> onVerse;
+
+  /// A single tap on a verse, and where on the screen it was.
+  final void Function(AyahRef verse, Offset position)? onVerseTap;
   final VoidCallback onChooseVerse;
 
   /// The edition whose pages [edition] is divided into; the chosen one when
@@ -62,7 +66,7 @@ class MushafPageView extends ConsumerStatefulWidget {
 
 class MushafPageViewState extends ConsumerState<MushafPageView> {
   final _paragraphs = <int, GlobalKey>{};
-  final _recognizers = <AyahRef, LongPressGestureRecognizer>{};
+  final _recognizers = <AyahRef, VerseRecognizer>{};
   final _ranges = <AyahRef, ({int surah, int start, int end})>{};
 
   @override
@@ -138,11 +142,12 @@ class MushafPageViewState extends ConsumerState<MushafPageView> {
       final glyph = qcf?.glyphs['${ref.surah}:${ref.ayah}'];
       final display = glyph == null ? '$text $marker' : '\u202E$glyph\u202C';
 
-      final recognizer = _recognizers.putIfAbsent(
-        ref,
-        LongPressGestureRecognizer.new,
-      );
-      recognizer.onLongPress = () => widget.onVerse(ref);
+      final recognizer = _recognizers.putIfAbsent(ref, VerseRecognizer.new);
+      recognizer
+        ..onLongPress = (() => widget.onVerse(ref))
+        ..onTap = widget.onVerseTap == null
+            ? null
+            : (position) => widget.onVerseTap?.call(ref, position);
       _ranges[ref] = (
         surah: ref.surah,
         start: index,
@@ -232,6 +237,7 @@ class MushafPageViewState extends ConsumerState<MushafPageView> {
         highlight: highlight,
         selected: widget.selected,
         onVerse: widget.onVerse,
+        onVerseTap: widget.onVerseTap,
         onChooseVerse: widget.onChooseVerse,
         onZoom: widget.onZoom,
         bare: widget.bare,

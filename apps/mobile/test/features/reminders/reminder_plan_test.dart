@@ -458,6 +458,48 @@ void main() {
     expect(ReminderKind.iftar.family, ReminderFamily.fasting);
   });
 
+  test(
+    'the adhan follows the ringtone, and Fajr is heard on a silent phone',
+    () {
+      Map<String, bool> ringer(ReminderSettings settings) => {
+        for (final reminder in plan(settings, days: 2))
+          if (reminder.kind == ReminderKind.adhan)
+            reminder.title: reminder.ringer,
+      };
+      expect(ringer(const ReminderSettings(adhan: true)), {
+        'adhan dhuhr': true,
+        'adhan asr': true,
+        'adhan maghrib': true,
+        'adhan isha': true,
+        'adhan fajr': false,
+      });
+      final swapped = ringer(
+        const ReminderSettings(
+          adhan: true,
+          adhanOverSilent: true,
+          fajrOverSilent: false,
+        ),
+      );
+      expect(swapped['adhan fajr'], isTrue);
+      expect(swapped['adhan dhuhr'], isFalse);
+      // Settings saved before the choice existed take the defaults.
+      final old = ReminderSettings.decode('{"adhan": true}');
+      expect((old.adhanOverSilent, old.fajrOverSilent), (false, true));
+      final saved = ReminderSettings.fromJson(
+        old.copyWith(adhanOverSilent: true, fajrOverSilent: false).toJson(),
+      );
+      expect((saved.adhanOverSilent, saved.fajrOverSilent), (true, false));
+      // The other reminders keep the alarm volume.
+      expect(
+        plan(
+          const ReminderSettings(beforePrayer: true, morning: true),
+          days: 1,
+        ).any((reminder) => reminder.ringer),
+        isFalse,
+      );
+    },
+  );
+
   test('the adhan offers the prayer times and the prayer log', () {
     final adhan = plan(const ReminderSettings(adhan: true), days: 1).first;
     expect(adhan.actions, [

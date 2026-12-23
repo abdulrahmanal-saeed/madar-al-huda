@@ -591,6 +591,11 @@ class AppLocalizationsAr extends AppLocalizations {
   String get readerGoToVerse => 'انتقل إلى آية';
 
   @override
+  String readerVerseLabel(String verse) {
+    return 'الآية $verse';
+  }
+
+  @override
   String get readerVerseNumber => 'رقم الآية';
 
   @override
@@ -1127,6 +1132,20 @@ class AppLocalizationsAr extends AppLocalizations {
   String get remindersAdhanSubtitle => 'الصلوات الخمس';
 
   @override
+  String get remindersAdhanOverSilent => 'الأذان والهاتف صامت';
+
+  @override
+  String get remindersFajrOverSilent => 'أذان الفجر والهاتف صامت';
+
+  @override
+  String get remindersOverSilentOn =>
+      'يُسمع بصوت المنبّه حتى لو كان الهاتف صامتًا.';
+
+  @override
+  String get remindersOverSilentOff =>
+      'يتبع رنّة الهاتف: بمستواها، ويسكت إذا كان الهاتف صامتًا أو على الاهتزاز.';
+
+  @override
   String get remindersBeforePrayer => 'قبل الصلاة';
 
   @override
@@ -1548,6 +1567,45 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get playerForward => 'تقديم ١٠ ثوانٍ';
+
+  @override
+  String get verseShareTitle => 'مشاركة الآيات';
+
+  @override
+  String get verseSharePicture => 'صورة';
+
+  @override
+  String get verseSharePage => 'الصفحة';
+
+  @override
+  String get verseShareText => 'نص';
+
+  @override
+  String get verseShareFrom => 'من آية';
+
+  @override
+  String get verseShareTo => 'إلى آية';
+
+  @override
+  String get verseShareLook => 'شكل الكارت';
+
+  @override
+  String get verseShareLight => 'ورقي';
+
+  @override
+  String get verseShareBrand => 'بنفسجي';
+
+  @override
+  String get verseShareNight => 'ليلي';
+
+  @override
+  String get verseShareStory => 'مقاس الحالة (ستوري)';
+
+  @override
+  String get verseShareTafsir => 'مع التفسير';
+
+  @override
+  String get verseShareScan => 'امسح الكود لفتح الآية';
 
   @override
   String get readerShareImage => 'مشاركة كصورة';
@@ -3929,6 +3987,9 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get tafsirPreviousVerse => 'الآية السابقة';
+
+  @override
+  String get tafsirShare => 'مشاركة التفسير';
 
   @override
   String get tafsirNextVerse => 'الآية التالية';
