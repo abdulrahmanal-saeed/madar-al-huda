@@ -216,17 +216,19 @@ function campaignProblems(PDO $db, array $campaigns, string $today): array
 {
     $out = [];
     $on = array_values(array_filter($campaigns, static fn (array $c): bool => $c['enabled'] ?? true));
-    $journeys = null;
     foreach ($on as $i => $c) {
         $why = [];
-        if (campaignNext($c['window'], $today) === null) $why[] = m2L('انتهى موعد الحملة. غيّر التاريخ أو أوقفها.', 'The campaign’s time is over. Change its dates or turn it off.');
+        // What it opens is asked about its own first day: a journey may open together with it.
+        $first = campaignNext($c['window'], $today)['from'] ?? null;
+        $journeys = null;
+        if ($first === null) $why[] = m2L('انتهى موعد الحملة. غيّر التاريخ أو أوقفها.', 'The campaign’s time is over. Change its dates or turn it off.');
         foreach (array_slice($on, $i + 1) as $other) if (($day = campaignClash($c, $other, $today)) !== null) {
             $why[] = m2L("تتداخل مع «{$other['name']['ar']}» يوم \u{2066}{$day}\u{2069} بنفس الأولوية. أعطِ واحدة رقمًا أعلى.", "It overlaps “{$other['name']['en']}” on {$day} with the same priority. Give one a higher number.");
         }
-        array_push($why, ...campaignPictureProblems(campaignPictures([$c])), ...screenProblems($db, $c['layout']));
+        array_push($why, ...campaignPictureProblems(campaignPictures([$c])), ...screenProblems($db, $c['layout'], $first));
         foreach ($c['banners'] as $b) {
             if (preg_match('#^/journeys/([^/]+)#', $b['route'], $m) !== 1) continue;
-            $journeys ??= function_exists('jrnPublicPayload') && $db->query("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'jrn_releases'")->fetchColumn() !== false ? array_column(jrnPublicPayload($db, 'journeys', [])['journeys'] ?? [], 'id') : [];
+            $journeys ??= screenJourneys($db, $first);
             if (!in_array($m[1], $journeys, true)) $why[] = m2L("البنر «{$b['title']['ar']}» يفتح رحلة متوقفة أو غير منشورة.", "The banner “{$b['title']['en']}” opens a journey that is stopped or not published.");
         }
         if ($why !== []) $out[$c['id']] = array_values(array_unique($why));

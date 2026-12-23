@@ -26,7 +26,9 @@ const M3_NEWER_KEYS = ['campaigns', 'layouts', 'navigation', 'style', 'words'];
 const M3_MAX_PAYLOAD_BYTES = 524288;
 const M3_MAX_MANIFEST_BYTES = 32768;
 const M3_MAX_KEYS = 16;
-const M3_MAX_RELEASES = 200;
+/** Releases are never deleted and each approval keeps two: room for years of them. A stop or a rollback is never held back by it. */
+const M3_MAX_RELEASES = 4000;
+const M3_MAX_RELEASES_LISTED = 200;
 const M3_MAX_HOME_SECTIONS = 20;
 const M3_MAX_SHORTCUTS = 24;
 const M3_MAX_CARDS = 16;
@@ -1610,7 +1612,7 @@ function m3ReleaseRow(PDO $db, int $generation): ?array
 function m3ReleaseList(PDO $db, int $limit = 50): array
 {
     m3Tables($db);
-    $limit = max(1, min($limit, M3_MAX_RELEASES));
+    $limit = max(1, min($limit, M3_MAX_RELEASES_LISTED));
     return $db->query('SELECT generation, channel, platform, renderer, schema_version, min_app_build, max_app_build, key_id, payload_sha256, manifest_sha256, status, created_at, created_by, activated_at, superseded_at, reason, based_on_generation, twin_of FROM m3_releases ORDER BY generation DESC LIMIT ' . $limit)->fetchAll(PDO::FETCH_ASSOC);
 }
 
@@ -1673,10 +1675,10 @@ function m3InsertSignedReleaseInTransaction(PDO $db, array $user, array $payload
  * Signs a payload and, when it holds schema 2 content, its twin for older builds. The older one is numbered first, so a phone that updates
  * the app always moves forward. The pair is activated, scheduled, rolled back and revoked as one; it is named by the older number.
  */
-function m3StageReleaseInTransaction(PDO $db, array $user, array $payload, string $channel, string $platform, int $minBuild, ?int $maxBuild, string $reason, ?int $basedOn): array
+function m3StageReleaseInTransaction(PDO $db, array $user, array $payload, string $channel, string $platform, int $minBuild, ?int $maxBuild, string $reason, ?int $basedOn, bool $takesBack = false): array
 {
     $twins = $payload['schemaVersion'] === M3_SCHEMA_LATEST;
-    if ((int) $db->query('SELECT COUNT(*) FROM m3_releases')->fetchColumn() + ($twins ? 2 : 1) > M3_MAX_RELEASES) throw new InvalidArgumentException('Release history is full.');
+    if (!$takesBack && (int) $db->query('SELECT COUNT(*) FROM m3_releases')->fetchColumn() + ($twins ? 2 : 1) > M3_MAX_RELEASES) throw new InvalidArgumentException(m2L('سجل الإصدارات ممتلئ، ولا يمكن اعتماد إصدار جديد. الإيقاف والرجوع يعملان.', 'The release history is full, so nothing new can be approved. Stopping and going back still work.'));
     $row = m3InsertSignedReleaseInTransaction($db, $user, m3PayloadForOlder($payload), $channel, $platform, $minBuild, $maxBuild, $reason, $basedOn);
     if ($twins) m3InsertSignedReleaseInTransaction($db, $user, $payload, $channel, $platform, $minBuild, $maxBuild, $reason, $basedOn === null ? null : (m3ReleaseTwin($db, $basedOn)['generation'] ?? $basedOn), (int) $row['generation']);
     return $row;
@@ -1795,7 +1797,7 @@ function m3RollbackTo(PDO $db, array $user, int $targetGeneration, string $reaso
         $payload['features']['flags'] = m3FeatureFlagsForJson($payload['features']['flags']);
         $row = m3StageReleaseInTransaction($db, $user, $payload, (string) $target['channel'], (string) $target['platform'],
             (int) $target['min_app_build'], $target['max_app_build'] !== null ? (int) $target['max_app_build'] : null,
-            'rollback to ' . $targetGeneration . ($reason !== '' ? ': ' . $reason : ''), $targetGeneration);
+            'rollback to ' . $targetGeneration . ($reason !== '' ? ': ' . $reason : ''), $targetGeneration, true);
         $active = m3ActivateReleaseInTransaction($db, $user, (string) $row['generation'], 'rollback to ' . $targetGeneration);
         return ['release' => $active, 'rollbackFromGeneration' => $targetGeneration, 'envelope' => m3ReleaseEnvelope($active)];
     });

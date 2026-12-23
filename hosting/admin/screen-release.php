@@ -44,6 +44,12 @@ function screenDraftWith(array $body, string $place, ?array $value): array
 /** The screen whose rules [$place] follows. */
 function screenOf(string $place): string { return str_starts_with($place, 'campaign:') ? 'home' : $place; }
 
+/** The first day the arrangement at [$place] shows: a campaign's own first day, or null for now. */
+function screenFirstDay(array $body, string $place): ?string
+{
+    return str_starts_with($place, 'campaign:') ? campaignNext(campaignFind($body, substr($place, 9))['window'], campaignToday())['from'] ?? null : null;
+}
+
 /** Changes one place of the draft; [$revision] is the draft the owner was looking at. [$work] gets the blocks (or tabs) and the whole draft. */
 function screenEdit(PDO $db, array $user, int $revision, string $place, callable $work): void
 {

@@ -7912,6 +7912,112 @@
    },
    "at": "2027-02-13 18:30",
    "open": false
+  },
+  {
+   "when": {
+    "season": null,
+    "weekdays": [
+     5
+    ],
+    "from": "22:00",
+    "to": "02:00"
+   },
+   "at": "2027-01-01 01:00",
+   "open": false
+  },
+  {
+   "when": {
+    "season": null,
+    "weekdays": [
+     5
+    ],
+    "from": "22:00",
+    "to": "02:00"
+   },
+   "at": "2027-01-01 21:59",
+   "open": false
+  },
+  {
+   "when": {
+    "season": null,
+    "weekdays": [
+     5
+    ],
+    "from": "22:00",
+    "to": "02:00"
+   },
+   "at": "2027-01-01 23:00",
+   "open": true
+  },
+  {
+   "when": {
+    "season": null,
+    "weekdays": [
+     5
+    ],
+    "from": "22:00",
+    "to": "02:00"
+   },
+   "at": "2027-01-02 01:00",
+   "open": true
+  },
+  {
+   "when": {
+    "season": null,
+    "weekdays": [
+     5
+    ],
+    "from": "22:00",
+    "to": "02:00"
+   },
+   "at": "2027-01-02 02:00",
+   "open": false
+  },
+  {
+   "when": {
+    "season": null,
+    "weekdays": [
+     5
+    ],
+    "from": "22:00",
+    "to": "02:00"
+   },
+   "at": "2027-01-02 23:00",
+   "open": false
+  },
+  {
+   "when": {
+    "season": null,
+    "weekdays": [
+     7
+    ],
+    "from": "22:00",
+    "to": "02:00"
+   },
+   "at": "2027-01-04 01:00",
+   "open": true
+  },
+  {
+   "when": {
+    "season": null,
+    "weekdays": [
+     1
+    ],
+    "from": "22:00",
+    "to": "02:00"
+   },
+   "at": "2027-01-04 01:00",
+   "open": false
+  },
+  {
+   "when": {
+    "season": "ramadan",
+    "weekdays": [],
+    "from": "22:00",
+    "to": "02:00"
+   },
+   "at": "2027-02-08 01:00",
+   "open": true
   }
  ]
 }

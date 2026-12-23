@@ -571,6 +571,11 @@ function publicationTick(PDO $db, ?int $now = null, string $worker = '', ?callab
     publicationTables($db);
     $out = ['done' => 0, 'failed' => 0];
     $due = "((status = 'scheduled' AND start_at <= :now) OR (status = 'live' AND end_at <= :now))";
+    // Off in this process says nothing about the release: cron may simply lack the switches. It waits, with its reason, for a run that has them.
+    if (!(function_exists('m3Enabled') && m3Enabled() && m3Protected())) {
+        $due = "(kind <> 'release' AND $due)";
+        $db->prepare("UPDATE publication_jobs SET result = ?, updated_at = ? WHERE kind = 'release' AND status = 'scheduled' AND start_at <= CAST(? AS INTEGER) AND result <> ?")->execute([$why = m2L('حان الموعد، وتصميم التطبيق عن بُعد مغلق في العامل. أضف مفاتيح M1 وM2 وM3 إلى سطر cron، ويُنشر وحده.', 'Its time has come, but remote design is off in the worker. Add the M1, M2 and M3 switches to the cron line and it goes out by itself.'), $now, $now, $why]);
+    }
     for ($i = 0; $i < PUBLICATION_MAX_OPEN; $i++) {
         $job = locked($db, static function () use ($db, $now, $worker, $due): array|false {
             $q = $db->prepare("SELECT kind, subject FROM publication_jobs WHERE $due AND next_run_at <= :now AND lease_until <= :now ORDER BY COALESCE(CASE WHEN status = 'live' THEN end_at END, start_at), id LIMIT 1");

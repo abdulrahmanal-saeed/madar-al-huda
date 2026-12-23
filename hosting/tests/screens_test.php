@@ -202,4 +202,62 @@ st($refs !== [], 'the media centre knows a picture of a screen');
 $many = array_map(static fn (int $i): array => $banner($picture(1600, 700, 100 + $i)), range(1, 13));
 $set('home', static fn (): array => $with(...$many));
 refused(fn () => $set('library', static fn (): array => [screenBlock('main', ['id' => 'main']), ...$many]), '24', 'more pictures than a phone keeps');
+// ---- A journey that readers really have: released and switched on by the journeys' own code, not a stand-in
+$session = static fn (string $id): array => ['id' => $id, 'title' => ['ar' => 'عنوان', 'en' => 'Title']];
+$package = jrnReadPackage(catalogJson(['schemaVersion' => 1, 'kind' => 'madar-journey-package', 'packageId' => 'synthetic-open-pkg', 'journeyId' => 'synthetic-open', 'publishAllowed' => false,
+    'definition' => ['id' => 'synthetic-open', 'version' => 1, 'title' => ['ar' => 'رحلة تجريبية', 'en' => 'Synthetic'], 'category' => 'learning', 'publication' => 'draft', 'plans' => [['id' => 'steady', 'strategy' => 'sequential']],
+        'phases' => [['id' => 'one', 'sessions' => [$session('S-01') + ['blocks' => [['id' => 'body', 'type' => 'overview']]]]]]],
+    'sessions' => [$session('S-01') + ['documents' => [['kind' => 'overview', 'language' => 'ar', 'plainText' => 'نص تجريبي'], ['kind' => 'overview', 'language' => 'en', 'plainText' => 'Placeholder']], 'source' => ['lessonId' => 'lesson-S-01', 'compositionRecord' => 'r-1']]]]));
+jrnCommitImport($db, $package, 5, 'test', jrnPreviewImport($db, $package, 5)['confirmation'], true);
+$step = static fn (): array => $with(screenBlock('journey', ['id' => 'j', 'target' => '/journeys/synthetic-open']));
+st(str_contains($say($step()), 'synthetic-open'), 'a journey that is only a draft');
+foreach (jrnSessionHeads($db, 'synthetic-open') as $sid => $head) jrnRecordDecision($db, 'synthetic-open', 'session', $sid, $head['revision'], $head['hash'], 'approved', '', 'owner');
+jrnRelease($db, 'synthetic-open', jrnDefinition($db, 'synthetic-open')['revision'], true, 'owner');
+jrnSaveSettings($db, 'synthetic-open', ['enabled' => true] + jrnSettings($db, 'synthetic-open'), 'owner');
+st(screenPublished($db)['journeys'] === ['synthetic-open'], 'the editor offers the published journey');
+st($say($step()) === '', 'a section may open it: ' . $say($step()));
+$set('home', $step);
+$go('screen:home');
+st($live()['layouts']['home'] === $now('home'), 'and it reaches readers');
+$ramadan = campaignTemplate('ramadan', campaignToday());
+$ramadan['banners'] = [['id' => 'b1', 'title' => ['ar' => 'رحلة رمضان', 'en' => 'Ramadan journey'], 'body' => ['ar' => '', 'en' => ''], 'asset' => null, 'crop' => 'center', 'route' => '/journeys/synthetic-open']];
+st(campaignProblems($db, [$ramadan], campaignToday()) === [], 'a campaign banner may open it too: ' . encode(campaignProblems($db, [$ramadan], campaignToday())));
+// It opens with the campaign: asked about the campaign's first day, not about the day of the approval.
+$from = campaignNext($ramadan['window'], campaignToday())['from'];
+$opens = static fn (string $day): mixed => jrnSaveSettings($db, 'synthetic-open', ['availableFrom' => $day] + jrnSettings($db, 'synthetic-open'), 'owner');
+$opens($from);
+$ramadan['layout'] = $step();
+st(screenPublished($db)['journeys'] === [] && screenJourneys($db, $from) === ['synthetic-open'], 'closed today, open on the first day of Ramadan');
+st(campaignProblems($db, [$ramadan], campaignToday()) === [], 'a campaign may be approved before its journey opens: ' . encode(campaignProblems($db, [$ramadan], campaignToday())));
+$season = static fn (?string $name): array => $with(screenBlock('row', ['id' => 'r', 'when' => $name === null ? null : ['season' => $name, 'weekdays' => [], 'from' => null, 'to' => null], 'items' => [screenBlock('journey', ['id' => 'j', 'target' => '/journeys/synthetic-open'])]]));
+st($say($season('ramadan')) === '', 'so may a section that shows in Ramadan only: ' . $say($season('ramadan')));
+st(str_contains($say($season(null)), 'synthetic-open'), 'but not one that shows now');
+$opens(defaultsAddDays($from, 1));
+st(campaignProblems($db, [$ramadan], campaignToday()) !== [] && str_contains($say($season('ramadan')), 'synthetic-open'), 'a journey that opens a day later is still refused');
+jrnWithdraw($db, 'synthetic-open', true, 'owner');
+st(str_contains($say($step()), 'synthetic-open') && campaignProblems($db, [$ramadan], campaignToday()) !== [], 'not after it was stopped');
+$go('screen:home', 'withdraw');
+
+// ---- Years of approvals: each keeps its releases for ever, and none of that may stop the next one
+$row = $db->query('SELECT * FROM m3_releases ORDER BY generation DESC LIMIT 1')->fetch(PDO::FETCH_ASSOC);
+$copy = $db->prepare('INSERT INTO m3_releases(' . implode(',', array_keys($row)) . ') VALUES(' . implode(',', array_fill(0, count($row), '?')) . ')');
+$fill = static function (int $to) use ($db, $row, $copy): void {
+    $db->beginTransaction();
+    for ($g = (int) $db->query('SELECT MIN(generation) FROM m3_releases')->fetchColumn(), $n = (int) $db->query('SELECT COUNT(*) FROM m3_releases')->fetchColumn(); $n < $to; $n++) $copy->execute(array_values(array_replace($row, ['sequence' => null, 'generation' => --$g, 'status' => 'superseded', 'twin_of' => null])));
+    $db->commit();
+};
+$set('home', static fn (): array => $with($link('late')));
+$fill(400);
+$go('screen:home');
+st($live()['layouts']['home'] === $now('home'), 'the 400th release goes out');
+$late = [$live()['layouts']['home'], (int) $db->query("SELECT MAX(generation) FROM m3_releases WHERE status = 'published'")->fetchColumn()];
+$fill(M3_MAX_RELEASES);
+$set('home', static fn (): array => $with($link('later')));
+$look('screen:home');
+refused(fn () => $go('screen:home'), 'سجل الإصدارات', 'a full history says so, in words');
+$go('screen:home', 'withdraw');
+st($live()['schemaVersion'] === 1, 'and taking something back is never refused');
+m3RollbackTo($db, $owner, $late[1], 'test');
+st($live()['layouts']['home'] === $late[0], 'nor is going back to an earlier release');
+st(count(m3ReleaseList($db, 100000)) <= 200, 'the page still lists the newest ones only');
 echo "screens_test: PASS\n";

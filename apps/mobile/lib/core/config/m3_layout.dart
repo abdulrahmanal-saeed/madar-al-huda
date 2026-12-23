@@ -79,11 +79,15 @@ class M3When {
   final int? from;
   final int? to;
 
+  /// Hours that pass midnight belong to the day they began on: Friday 22:00 to
+  /// 02:00 ends on Saturday morning.
   bool isOpen(DateTime now) {
     if (season != null && season != BrandSeason.on(now)) return false;
-    if (weekdays.isNotEmpty && !weekdays.contains(now.weekday)) return false;
-    if (from == null) return true;
     final at = now.hour * 60 + now.minute;
+    final afterMidnight = from != null && from! > to! && at < to!;
+    final day = afterMidnight ? (now.weekday + 5) % 7 + 1 : now.weekday;
+    if (weekdays.isNotEmpty && !weekdays.contains(day)) return false;
+    if (from == null) return true;
     return from! < to! ? at >= from! && at < to! : at >= from! || at < to!;
   }
 

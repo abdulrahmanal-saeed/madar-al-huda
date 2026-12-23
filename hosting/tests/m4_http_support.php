@@ -94,6 +94,8 @@ $db->prepare("INSERT OR REPLACE INTO library(id, draft, revision, published) VAL
         $page = $this->get('section=account');
         if (preg_match('#class="secret">([A-Z2-7 ]+)<#', $page, $m) !== 1) throw new RuntimeException('the account page offers no key');
         // The step before the current one turns it on, so the current one is still unused for signing in.
+        // A step that ends between here and the server would make that code too old, so its last seconds are waited out.
+        if (time() % 30 > 25) sleep(31 - time() % 30);
         $code = static fn (int $step): string => totpCode(str_replace(' ', '', $m[1]), intdiv(time(), 30) + $step);
         $this->send('section=account', [['action', 'totp_enable'], ['csrf', self::csrf($page)], ['code', $code(-1)]]);
         $this->signedIn();

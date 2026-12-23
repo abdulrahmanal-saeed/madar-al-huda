@@ -48,7 +48,7 @@ function screenAction(PDO $db, array $user, string $action): array
             if ($name === 'none') { $edit(static fn (): ?array => null); return ['notice' => m2L('رجعت المسودة للترتيب الأصلي.', 'The draft is the original arrangement again.'), 'to' => ['place' => $place]]; }
             if ($place === 'navigation') $edit(static fn (): array => screenNavigationStart());
             else {
-                $published = screenOf($place) === 'home' && $name !== 'ordinary' ? screenPublished($db) : ['journeys' => [], 'lessons' => []];
+                $published = screenOf($place) === 'home' && $name !== 'ordinary' ? screenPublished($db, screenFirstDay(m3Draft($db)['body'], $place)) : ['journeys' => [], 'lessons' => []];
                 $edit(static fn (?array $was, array $body): array => screenOf($place) === 'home' ? screenTemplate($name, $body, $published['journeys'], array_map('strval', array_keys($published['lessons']))) : screenStart(screenOf($place), $body));
             }
             return ['notice' => $saved, 'to' => ['place' => $place]];
@@ -73,7 +73,7 @@ function screenAction(PDO $db, array $user, string $action): array
             $routes = ['journey' => '/journeys/', 'lesson' => '/academy/lesson/'];
             $new = screenBlock($type);
             if (isset($routes[$type])) {
-                $first = $type === 'journey' ? (screenPublished($db)['journeys'][0] ?? null) : (array_key_first(screenPublished($db)['lessons']));
+                $first = $type === 'journey' ? (screenJourneys($db, screenFirstDay(m3Draft($db)['body'], $place))[0] ?? null) : (array_key_first(screenPublished($db)['lessons']));
                 $new['target'] = $routes[$type] . ($first ?? throw new InvalidArgumentException($type === 'journey' ? m2L('لا توجد رحلة منشورة بعد.', 'No journey is published yet.') : m2L('لا يوجد درس منشور بعد.', 'No lesson is published yet.')));
             } elseif (in_array($type, ['link', 'banner'], true)) $new = array_replace($new, ['title' => ['ar' => 'عنوان جديد', 'en' => 'New title'], 'target' => '/quran', 'icon' => $type === 'link' ? 'star' : null]);
             elseif (in_array($type, array_keys(SCREEN_HOME_PARTS), true) || $type === 'main') $new['id'] = $type . '-' . bin2hex(random_bytes(2));
@@ -199,7 +199,7 @@ function screenBlockForm(PDO $db, array $b, bool $fixed, string $place, int $rev
       foreach (['title' => [m2L('العنوان', 'Title'), 80], 'body' => [m2L('النص', 'Text'), 200]] as $k => [$label, $max]) if ($f[$k]) foreach (['ar' => ['rtl', m2L('بالعربية', 'in Arabic')], 'en' => ['ltr', m2L('بالإنجليزية', 'in English')]] as $lang => [$dir, $which]) {
           ?><label><?= e("$label $which") ?> <input type="text" <?= $own ?> name="<?= $k . '_' . $lang ?>" lang="<?= $lang ?>" dir="<?= $dir ?>" maxlength="<?= $max ?>" value="<?= e($b[$k][$lang]) ?>"></label><?php
       }
-      if ($b['type'] === 'journey') $select('target_route', m2L('الرحلة', 'Journey'), array_combine(array_map(static fn (string $id): string => '/journeys/' . $id, $ids = array_values(array_unique([...screenPublished($db)['journeys'], substr((string) $b['target'], 10)]))), $ids), $b['target']);
+      if ($b['type'] === 'journey') $select('target_route', m2L('الرحلة', 'Journey'), array_combine(array_map(static fn (string $id): string => '/journeys/' . $id, $ids = array_values(array_unique([...screenJourneys($db, isset($b['when']['season']) ? screenSeasonDay($b['when']['season'], screenFirstDay(m3Draft($db)['body'], $place) ?? campaignToday()) : screenFirstDay(m3Draft($db)['body'], $place)), substr((string) $b['target'], 10)]))), $ids), $b['target']);
       elseif ($b['type'] === 'lesson') {
           $lessons = [];
           foreach (screenPublished($db)['lessons'] as $id => $title) $lessons['/academy/lesson/' . $id] = $title;
@@ -216,7 +216,7 @@ function screenBlockForm(PDO $db, array $b, bool $fixed, string $place, int $rev
         <?php $select('season', m2L('الموسم', 'Season'), SCREEN_SEASON_NAMES, $b['when']['season'] ?? '', m2L('أي وقت في السنة', 'Any time of the year')); ?>
         <p class="scr-days"><?php foreach (SCREEN_DAY_NAMES as $day => $n): ?><label class="check"><input type="checkbox" <?= $own ?> name="days[]" value="<?= $day ?>" <?= in_array($day, $b['when']['weekdays'] ?? [], true) ? 'checked' : '' ?>> <?= e(m2L(...$n)) ?></label><?php endforeach; ?></p>
         <label><?= e(m2L('من الساعة', 'From')) ?> <input type="time" <?= $own ?> name="from" value="<?= e((string) ($b['when']['from'] ?? '')) ?>"></label> <label><?= e(m2L('إلى الساعة', 'To')) ?> <input type="time" <?= $own ?> name="to" value="<?= e((string) ($b['when']['to'] ?? '')) ?>"></label>
-        <p class="muted"><?= e(m2L('بساعة جهاز المستخدم وتقويمه، ويعمل بلا إنترنت.', 'By the reader’s own clock and calendar, without a connection.')) ?></p></fieldset><?php } ?>
+        <p class="muted"><?= e(m2L('بساعة جهاز المستخدم وتقويمه، ويعمل بلا إنترنت. الوقت الذي يعبر منتصف الليل يتبع اليوم الذي بدأ فيه: الجمعة من 22:00 إلى 02:00 تنتهي فجر السبت.', 'By the reader’s own clock and calendar, without a connection. Hours that pass midnight belong to the day they began on: Friday 22:00 to 02:00 ends early on Saturday.')) ?></p></fieldset><?php } ?>
       <form method="post" id="scr-save" action="<?= e(screenLink(['place' => $place])) ?>"><?php controls('scr_save'); ?><input type="hidden" name="draft" value="<?= $revision ?>"><input type="hidden" name="place" value="<?= e($place) ?>"><input type="hidden" name="block" value="<?= e($b['id']) ?>"><button class="primary"><?= e(m2L('احفظ القسم', 'Save the section')) ?></button></form>
     </div><?php
 }

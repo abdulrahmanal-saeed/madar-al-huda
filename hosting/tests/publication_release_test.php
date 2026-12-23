@@ -52,6 +52,14 @@ $at = $now + 3600;
 $job = $plan($second, $at);
 publicationTick($db, $now + 600);
 pr($status($second) === 'staged' && $status($first) === 'published', 'it waits');
+// Cron without the switches: nothing is wrong with the release, so it waits for a run that has them.
+foreach ([['MADAR_M1', 'MADAR_M2', 'MADAR_M3'], ['MADAR_M3'], ['MADAR_M1']] as $off) {
+    foreach ($off as $name) putenv($name);
+    $run = publicationTick($db, $at + 30);
+    foreach ($off as $name) putenv("$name=1");
+    $held = publicationJob($db, $job);
+    pr($run === ['done' => 0, 'failed' => 0] && $held['status'] === 'scheduled' && $status($second) === 'staged' && str_contains($held['result'], 'cron'), 'a worker without ' . implode(', ', $off) . ' leaves it waiting and says why');
+}
 pr(publicationTick($db, $at + 60)['done'] === 1 && $status($second) === 'published' && $status($first) === 'superseded' && publicationJob($db, $job)['status'] === 'done', 'and is activated at its time, still signed as it was');
 publicationTick($db, $at + 120);
 pr((int) $db->query("SELECT COUNT(*) FROM m3_releases WHERE status = 'published'")->fetchColumn() === 1, 'once');

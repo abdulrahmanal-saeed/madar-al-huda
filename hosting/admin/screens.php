@@ -74,12 +74,16 @@ function screenWhen(mixed $w): ?array
     return ['season' => $w['season'], 'weekdays' => $days, 'from' => $w['from'], 'to' => $w['to']];
 }
 
-/** Does a condition hold on [$day] at [$time] of the device's own clock? A season here is the calendar's, whatever the reader chose about decorations. */
+/**
+ * Does a condition hold on [$day] at [$time] of the device's own clock? A season here is the calendar's, whatever the reader chose about decorations.
+ * Hours that pass midnight belong to the day they began on: Friday 22:00 to 02:00 ends on Saturday morning.
+ */
 function screenOpen(?array $when, string $day, string $time): bool
 {
     if ($when === null) return true;
     if ($when['season'] !== null && $when['season'] !== (campaignOn(campaignBuiltInSeasons(), $day) ?? 'ordinary')) return false;
-    if ($when['weekdays'] !== [] && !in_array((int) (new DateTimeImmutable($day . ' 12:00 UTC'))->format('N'), $when['weekdays'], true)) return false;
+    $began = $when['from'] !== null && $when['from'] > $when['to'] && $time < $when['to'] ? defaultsAddDays($day, -1) : $day;
+    if ($when['weekdays'] !== [] && !in_array((int) (new DateTimeImmutable($began . ' 12:00 UTC'))->format('N'), $when['weekdays'], true)) return false;
     if ($when['from'] === null) return true;
     return $when['from'] < $when['to'] ? $when['from'] <= $time && $time < $when['to'] : $time >= $when['from'] || $time < $when['to'];
 }
@@ -295,11 +299,25 @@ function screenAgain(array $b): array { return array_replace($b, ['id' => $b['ty
 
 // ---- What stops an approval -----------------------------------------------------------------------------------------------------------------
 
-/** @return array{journeys: list<string>, lessons: array<string, array{ar: string, en: string}>} what readers have now */
-function screenPublished(PDO $db): array
+/** The released journeys that are open on [$day], or now. @return list<string> */
+function screenJourneys(PDO $db, ?string $day = null): array
+{
+    if (!function_exists('jrnPublicPayload') || $db->query("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'journey_releases'")->fetchColumn() === false) return [];
+    return array_column(jrnPublicPayload($db, 'journeys', [], $day === null ? null : (int) strtotime($day . ' 12:00 UTC'))['journeys'] ?? [], 'id');
+}
+
+/** The first day of [$season] from [$day] on. */
+function screenSeasonDay(string $season, string $day): string
+{
+    for ($i = 0; $i < 800; $i++) if ((campaignOn(campaignBuiltInSeasons(), $on = defaultsAddDays($day, $i)) ?? 'ordinary') === $season) return $on;
+    return $day;
+}
+
+/** @return array{journeys: list<string>, lessons: array<string, array{ar: string, en: string}>} what readers have now, or will have on [$day] */
+function screenPublished(PDO $db, ?string $day = null): array
 {
     $has = static fn (string $t): bool => $db->query("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = " . $db->quote($t))->fetchColumn() !== false;
-    $journeys = function_exists('jrnPublicPayload') && $has('jrn_releases') ? array_column(jrnPublicPayload($db, 'journeys', [])['journeys'] ?? [], 'id') : [];
+    $journeys = screenJourneys($db, $day);
     $lessons = [];
     if (function_exists('academyPublishedBody') && $has('academy_items')) foreach ($db->query("SELECT id FROM academy_items WHERE kind = 'lesson' AND published_revision IS NOT NULL ORDER BY id LIMIT 2000")->fetchAll(PDO::FETCH_COLUMN) as $id) {
         if (($body = academyPublishedBody($db, 'lesson', (string) $id)) === null) continue;
@@ -309,18 +327,32 @@ function screenPublished(PDO $db): array
     return ['journeys' => $journeys, 'lessons' => $lessons];
 }
 
-/** Why an arrangement may not go to readers yet. @return list<string> */
-function screenProblems(PDO $db, ?array $blocks): array
+/** Why an arrangement may not go to readers yet. [$day]: the first day it shows, or null for now. A section of a season is asked about that season's first day. @return list<string> */
+function screenProblems(PDO $db, ?array $blocks, ?string $day = null): array
 {
     $why = [];
-    $published = null;
-    foreach (screenEach($blocks) as $b) {
+    $lessons = null;
+    $journeys = [];
+    $list = [];
+    $walk = static function (array $blocks, array $seasons) use (&$walk, &$list): void {
+        foreach ($blocks as $b) {
+            $mine = isset($b['when']['season']) ? [...$seasons, $b['when']['season']] : $seasons;
+            $list[] = [$b, $mine];
+            $walk($b['items'], $mine);
+        }
+    };
+    $walk($blocks ?? [], []);
+    foreach ($list as [$b, $seasons]) {
         if (!$b['visible']) continue;
         $name = $b['title']['ar'] === '' ? '' : ' «' . m2L($b['title']['ar'], $b['title']['en']) . '»';
         if ((SCREEN_BLOCKS[$b['type']]['in'] ?? []) !== [] && array_filter($b['items'], static fn (array $i): bool => $i['visible']) === []) $why[] = m2L('قسم فارغ', 'An empty section') . $name . m2L('. أضف له عنصرًا أو أخفه.', '. Add an item or hide it.');
         if ($b['target'] !== null) {
-            if (preg_match('#^/journeys/([^/]+)#', $b['target'], $m) === 1 && !in_array($m[1], ($published ??= screenPublished($db))['journeys'], true)) $why[] = m2L('رحلة متوقفة أو غير منشورة: ', 'A journey that is stopped or not published: ') . $m[1];
-            if (preg_match('#^/academy/lesson/([^/]+)#', $b['target'], $m) === 1 && !isset(($published ??= screenPublished($db))['lessons'][$m[1]])) $why[] = m2L('درس غير منشور: ', 'A lesson that is not published: ') . $m[1];
+            if (preg_match('#^/journeys/([^/]+)#', $b['target'], $m) === 1) {
+                $on = $day;
+                foreach ($seasons as $season) $on = screenSeasonDay($season, $on ?? campaignToday());
+                if (!in_array($m[1], $journeys[$on ?? ''] ??= screenJourneys($db, $on), true)) $why[] = m2L('رحلة متوقفة أو غير منشورة: ', 'A journey that is stopped or not published: ') . $m[1];
+            }
+            if (preg_match('#^/academy/lesson/([^/]+)#', $b['target'], $m) === 1 && !isset(($lessons ??= screenPublished($db)['lessons'])[$m[1]])) $why[] = m2L('درس غير منشور: ', 'A lesson that is not published: ') . $m[1];
         }
     }
     return array_values(array_unique([...$why, ...campaignPictureProblems(screenPictures('', $blocks))]));

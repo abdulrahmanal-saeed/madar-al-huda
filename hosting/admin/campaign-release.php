@@ -174,7 +174,7 @@ function campaignConfirm(PDO $db, array $user, string $id, string $target, strin
         $reason = ($mode === 'withdraw' ? 'campaign stop ' : 'campaign ') . $id;
         $screen = $plan['domain'] === SCREEN_DOMAIN ? substr($id, 7) : null;
         if ($screen !== null) $reason = ($mode === 'withdraw' ? 'screen back to original ' : 'screen ') . $screen;
-        $staged = m3StageReleaseInTransaction($db, $user, $plan['payload'], $channel, $platform, (int) ($row['min_app_build'] ?? 0), isset($row['max_app_build']) ? (int) $row['max_app_build'] : null, $reason, $row === null ? null : (int) $row['generation']);
+        $staged = m3StageReleaseInTransaction($db, $user, $plan['payload'], $channel, $platform, (int) ($row['min_app_build'] ?? 0), isset($row['max_app_build']) ? (int) $row['max_app_build'] : null, $reason, $row === null ? null : (int) $row['generation'], $mode === 'withdraw');
         $live = m3ActivateReleaseInTransaction($db, $user, (string) $staged['generation'], $reason);
         if ($mode === 'withdraw') {
             // The draft keeps it, turned off, so that the next design release does not bring it back.
