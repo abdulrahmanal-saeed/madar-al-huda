@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 /*
- * The admin menu: ten areas on a fixed rail, each with a short menu of its
+ * The admin menu: eleven areas on a fixed rail, each with a short menu of its
  * own pages. Every page the dashboard has stays reachable from here, and each
  * library section (built-in or added from «ترتيب أقسام المكتبة») gets its own
  * direct link in «المكتبة», in the order the app shows them.
@@ -22,6 +22,7 @@ const ADMIN_AREAS = [
     'knowledge' => ['المعرفة', 'M8 7l8 1M7 8l2 8M12 17l5-7M6 3.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5zM18 5.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5zM10 15.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5z'],
     'import' => ['الاستيراد', 'M12 4v11M7 10l5 5 5-5M5 20h14'],
     'app' => ['التطبيق', 'M9 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM11 18h2'],
+    'website' => ['الموقع والتواصل', 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18'],
     'system' => ['النظام', 'M12 9a3 3 0 1 1 0 6 3 3 0 0 1 0-6zM12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1'],
 ];
 
@@ -120,6 +121,7 @@ function adminNavigation(array $sections, array $librarySections, callable $canS
         'knowledge' => ['المعرفة والعلاقات' => [$page('catalog'), $page('relationships'), $page('topics'), $page('graph')]],
         'import' => ['الاستيراد' => [$page('import_wizard'), $page('import_center'), $tab('import'), $tab('drive')]],
         'app' => ['التطبيق' => [$page('app_look'), $page('appearance'), $page('media_center'), $page('app_settings'), $page('defaults_catalog'), $page('releases')]],
+        'website' => ['الموقع والتواصل' => [$page('site')]],
         'system' => ['النظام' => [$page('reports'), $page('users'), $page('audit'), $page('cloud'), $page('account')]],
     ];
     if (function_exists('m2Enabled') && m2Enabled()) {
@@ -265,7 +267,7 @@ const ADMIN_SHELL_EN = [
     'استوديو التصميم' => 'Design Studio', 'مساحة التحرير' => 'Editing workspace', 'العمليات الجماعية' => 'Bulk operations',
     'الأرشيف وسلة المحذوفات' => 'Archive & recycle bin', 'سجل المحتوى الموحد' => 'Unified content registry',
     'المكتبة: السلاسل والمقالات والحديث' => 'Library: series, articles & Hadith provider',
-    'منشئ المناهج' => 'Curriculum builder', 'مركز الوسائط' => 'Media center', 'مواعيد النشر' => 'Scheduled publication', 'المواسم والحملات' => 'Seasons and campaigns', 'محرر الشاشات' => 'Screen editor', 'شكل التطبيق' => 'App look',
+    'منشئ المناهج' => 'Curriculum builder', 'مركز الوسائط' => 'Media center', 'مواعيد النشر' => 'Scheduled publication', 'المواسم والحملات' => 'Seasons and campaigns', 'محرر الشاشات' => 'Screen editor', 'شكل التطبيق' => 'App look', 'الموقع والتواصل' => 'Website & contact',
     'القرآن: المصاحف والقراء والترجمات والخدمة' => 'Quran: editions, reciters, translations & service',
     'الإعدادات الافتراضية والتقويم' => 'Defaults & calendar',
     'الأذكار والأدعية والحصن والأسماء والزكاة' => 'Adhkar, duas, Hisn, Names & zakat',

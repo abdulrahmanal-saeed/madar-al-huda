@@ -54,6 +54,25 @@ def m1_inventory(destination: Path) -> None:
     )
 
 
+def site_engine(destination: Path) -> None:
+    """M6: the dashboard previews pages with the website's own renderer. The dashboard is deployed as flat files, so the renderer comes as one."""
+    source = ROOT / "hosting/public-web"
+    names = re.search(r"public const FILES = \[(.*?)\];", (source / "src/Engine.php").read_text(encoding="utf8"), re.S)
+    files = re.findall(r"'([^']+)'", names[1])
+    digest = hashlib.sha256()
+    code = ["<?php\ndeclare(strict_types=1);\n"]
+    head = "<?php\ndeclare(strict_types=1);\n"
+    for name in files:
+        text = (source / name).read_text(encoding="utf8").replace("\r\n", "\n")
+        digest.update(f"{name}\n{text}\n".encode())
+        if name.endswith(".php"):
+            if not text.startswith(head):
+                raise ValueError(f"Unexpected opening in {name}")
+            code.append(text[len(head):])
+    code.append(f"\nnamespace Madar\\PublicWeb;\n\nconst ENGINE_VERSION = '{digest.hexdigest()[:16]}';\n")
+    (destination / "site-engine.php").write_text("".join(code), encoding="utf8", newline="\n")
+
+
 def main() -> None:
     parser = ArgumentParser(description=__doc__)
     parser.add_argument("destination", type=Path)
@@ -84,6 +103,7 @@ def main() -> None:
     from build_m2_assets import write_bundle
     write_bundle(ROOT, args.destination / "m2-brand-assets.php")
     m1_inventory(args.destination)
+    site_engine(args.destination)
     if args.update:
         return
 

@@ -28,14 +28,10 @@ def main() -> None:
         shutil.copyfile(HERE / name, package / name)
     shutil.copyfile(HERE / "package.htaccess", package / ".htaccess")
     if args.enable:
-        (package / ".enabled").touch()
+        (root / ".madar-site-on").touch()
 
-    flutter = (HOSTING / "web-app" / "root.htaccess").read_text(encoding="utf-8")
-    marker = "RewriteEngine On\n"
-    if flutter.count(marker) != 1:
-        raise SystemExit("Expected one rewrite insertion point in the Flutter rules")
-    rules = (HERE / "route-prefix.htaccess").read_text(encoding="utf-8")
-    (root / ".htaccess").write_text(flutter.replace(marker, marker + rules), encoding="utf-8")
+    # The rules of the live site, unchanged.
+    shutil.copyfile(HOSTING / "web-app" / "root.htaccess", root / ".htaccess")
 
 
 if __name__ == "__main__":

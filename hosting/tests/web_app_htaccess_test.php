@@ -22,6 +22,11 @@ whCheck(str_contains($block, "RewriteCond %{REQUEST_FILENAME} !-f\nRewriteRule ^
 whCheck(strpos($block, 'RewriteRule ^tafsir-journey-(data|media)') < strpos($block, 'RewriteRule ^ /web-app/index.html'),
     'released unit data and media stay outside the SPA fallback');
 
+// M6: the website takes only its own addresses, only while its switch file is there, and never «/» with a query (site_routes_apache.py asks a real Apache).
+whCheck(substr_count($block, 'RewriteCond %{DOCUMENT_ROOT}/.madar-site-on -f') === 2 && substr_count($block, '/madar-public/index.php [L]') === 2, 'both website rules wait for the switch');
+whCheck(str_contains($block, "RewriteCond %{QUERY_STRING} ^$\nRewriteRule ^(?:index\\.html)?$ /madar-public/index.php [L]"), 'the main address with a query stays the app\'s');
+whCheck(strpos($block, 'RewriteRule ^madar-public(?:/|$) - [L]') < strpos($block, '.madar-site-on'), 'the website\'s own folder is not rewritten again');
+
 foreach (['admin', 'app', 'Prophet\sStories', 'privacy', '\.well-known', 'madar-web', 'download'] as $kept) {
     whCheck(str_contains($block, $kept), "excludes $kept");
 }

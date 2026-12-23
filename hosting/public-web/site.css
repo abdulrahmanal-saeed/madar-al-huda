@@ -91,3 +91,37 @@ footer { border-block-start: 1px solid var(--line); padding-block: 1.25rem 2rem;
 .verse-jump { display: flex; flex-wrap: wrap; gap: .25rem .75rem; padding: .5rem 0; list-style: none; }
 .verses li { scroll-margin-block-start: 1rem; }
 .verses li:target { outline: 2px solid var(--link); outline-offset: .25rem; }
+
+/* M6: pages made in the dashboard. One section after another, each with its own ground. */
+.page { padding-block: 0; }
+.block { padding-block: clamp(2rem, 6vw, 4rem); }
+.block > .wrap > :first-child { margin-block-start: 0; }
+.block p { max-inline-size: 44rem; }
+.block img { display: block; max-inline-size: 100%; block-size: auto; border-radius: .9rem; }
+.block-hero > .wrap { display: grid; gap: 2rem; align-items: center; }
+.block-hero h1, .block-hero h2 { max-inline-size: 16ch; }
+.hero-copy > p:not(.eyebrow, .actions) { font-size: clamp(1.1rem, 2.5vw, 1.35rem); }
+.eyebrow { margin: 0 0 .5rem; color: var(--link); font-weight: 700; }
+.block-cards, .block-shared { background: var(--panel); border-block: 1px solid var(--line); }
+.block h2 { font-size: clamp(1.5rem, 4vw, 2.1rem); }
+.block h3 { margin: 0 0 .25rem; font-size: 1.15rem; line-height: 1.4; }
+.cards, .features { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); gap: 1.5rem 2rem; list-style: none; margin: 1.5rem 0 0; padding: 0; }
+.cards li, .features li { position: relative; min-inline-size: 0; overflow-wrap: anywhere; }
+.cards li p, .features li p { margin: 0; color: var(--muted); }
+.cards img, .features img { margin-block-end: .75rem; }
+.cards h3 a::after { content: ""; position: absolute; inset: 0; }
+.cards li:focus-within { outline: 2px solid currentColor; outline-offset: .5rem; border-radius: .3rem; }
+.cards h3 a:focus-visible { outline: 0; }
+.actions { display: flex; flex-wrap: wrap; gap: .75rem; margin-block: 1.5rem 0; }
+.button { display: inline-flex; align-items: center; min-block-size: 2.75rem; padding: .4rem 1.15rem; border: 1px solid var(--link); border-radius: .7rem; font-weight: 700; text-decoration: none; }
+.button-main { background: var(--link); color: var(--surface); }
+.faq details { border-block-end: 1px solid var(--line); }
+.faq summary { min-block-size: 2.75rem; padding-block: .8rem; font-weight: 700; cursor: pointer; }
+.faq summary:focus-visible { outline: 2px solid currentColor; outline-offset: .15rem; }
+figure { margin: 0; }
+figcaption { margin-block-start: .6rem; color: var(--muted); }
+.site-header nav a, footer nav a { display: inline-flex; align-items: center; min-block-size: 2.75rem; }
+[aria-current="page"] { font-weight: 700; text-decoration-thickness: .15em; }
+@media (min-width: 48rem) {
+  .block-hero > .wrap:has(img) { grid-template-columns: 1.1fr 1fr; }
+}

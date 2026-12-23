@@ -45,7 +45,7 @@ const MEDIA_SITE_FOLDERS = ['uploads', 'journey-media', 'tafsir-journey-media'];
 const MEDIA_SITE_HOST = 'quran.abdulrahmanalsaeed.com';
 /** Tables that name files without using them: this index, the stores' own rows (read by their store), logs, secrets and private user data. */
 const MEDIA_SWEEP_SKIP = '/^(?:sqlite_|media_|academy_media|academy_catalog_media|academy_drive_files|academy_import_|academy_rate_|academy_grant_log|academy_feed_cache|academy_catalog_attempts|academy_exam_attempts'
-    . '|audit$|m1_|m2_events|m3_signing|m3_preview|m4_|cloud_|admin$|admin_settings$|auth_|users$|reports$|report_images$|agent_|oauth_|quran_edition_uploads|pilot_audio|library$|publications$|m3_drafts$|m3_draft_revisions$|m3_releases$'
+    . '|audit$|m1_|m2_events|m3_signing|m3_preview|m4_|cloud_|admin$|admin_settings$|auth_|users$|reports$|report_images$|agent_|oauth_|quran_edition_uploads|pilot_audio|library$|publications$|site_|m3_drafts$|m3_draft_revisions$|m3_releases$'
     . '|journey_media$|journey_settings$|journey_setting_drafts$|journey_releases$|journey_events$|journey_imports$)/';
 
 class MediaStoreUnavailable extends RuntimeException {}
@@ -642,7 +642,7 @@ function mediaRefsSweep(PDO $db): array
 function mediaReferenceSources(): array
 {
     $sources = ['library' => mediaRefsLibrary(...), 'design' => mediaRefsDesign(...), 'journeys' => mediaRefsJourneys(...), 'sweep' => mediaRefsSweep(...)];
-    foreach (['publicationMediaRefs' => 'schedule', 'campaignMediaRefs' => 'campaigns'] as $function => $name) if (function_exists($function)) $sources[$name] = $function(...);
+    foreach (['publicationMediaRefs' => 'schedule', 'campaignMediaRefs' => 'campaigns', 'siteMediaRefs' => 'website'] as $function => $name) if (function_exists($function)) $sources[$name] = $function(...);
     return $sources;
 }
 

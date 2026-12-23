@@ -1,10 +1,13 @@
 <?php
 declare(strict_types=1);
 
+use Madar\PublicWeb\Engine;
 use Madar\PublicWeb\Hub;
 use Madar\PublicWeb\Registry;
 use Madar\PublicWeb\Renderer;
 use Madar\PublicWeb\Seo;
+use Madar\PublicWeb\Shared;
+use Madar\PublicWeb\Site;
 use Madar\PublicWeb\Sitemap;
 
 ini_set('display_errors', '0');
@@ -38,7 +41,25 @@ function respondError(int $status, bool $arabic): never
     respond($status, 'text/html', Renderer::error($status, $arabic));
 }
 
-if (!is_file(__DIR__ . '/.enabled') || is_link(__DIR__ . '/.enabled')) {
+// The switch lives beside the deployed folders, so a deployment never turns the site on or off.
+$root = dirname(__DIR__);
+/** The language a visitor asked for first: Arabic when it is Arabic or not said, English for every other one. */
+function siteLanguage(string $accept): string
+{
+    $best = null;
+    foreach (explode(',', $accept) as $part) {
+        if (preg_match('/^\s*([A-Za-z]{2,3})(?:-[A-Za-z0-9-]+)?\s*(?:;\s*q=([01](?:\.\d{1,3})?))?\s*$/D', $part, $m) !== 1) {
+            continue;
+        }
+        $q = isset($m[2]) ? (float) $m[2] : 1.0;
+        if ($q > 0 && ($best === null || $q > $best[1])) {
+            $best = [strtolower($m[1]), $q];
+        }
+    }
+    return $best === null || $best[0] === 'ar' ? 'ar' : 'en';
+}
+
+if (!is_file($root . '/.madar-site-on') || is_link($root . '/.madar-site-on')) {
     respondError(404, $arabic);
 }
 if (!in_array($method, ['GET', 'HEAD'], true)) {
@@ -46,9 +67,18 @@ if (!in_array($method, ['GET', 'HEAD'], true)) {
     respondError(405, $arabic);
 }
 
+// «/» only chooses a language. With anything in its query it is an address of the app, and never reaches this file.
+if ($path === '/' || $path === '/index.html') {
+    header('Vary: Accept-Language');
+    header('Location: /' . siteLanguage((string) ($_SERVER['HTTP_ACCEPT_LANGUAGE'] ?? '')) . '/', true, 302);
+    exit;
+}
+
 try {
     $registry = new Registry();
-    Hub::register($registry);
+    $private = dirname($root) . '/.madar-admin';
+    $site = Site::read($private . '/site', Shared::file($private . '/library.sqlite3'), Engine::version(__DIR__));
+    $site === null ? Hub::register($registry) : $site->register($registry);
     $seo = new Seo($registry);
     $sitemap = new Sitemap($registry, $seo);
 
@@ -80,7 +110,7 @@ try {
     if (!$resolved->indexable()) {
         header('X-Robots-Tag: noindex, follow');
     }
-    respond(200, 'text/html', (new Renderer($seo))->page($resolved));
+    respond(200, 'text/html', (new Renderer($seo, $site))->page($resolved));
 } catch (Throwable $exception) {
     error_log('Madar public web: ' . $exception::class);
     respondError(503, $arabic);

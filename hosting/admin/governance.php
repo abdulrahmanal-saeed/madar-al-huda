@@ -7,7 +7,7 @@ declare(strict_types=1);
  */
 
 /** Sections only the owner manages. */
-const OWNER_SECTIONS = ['appearance', 'app_settings', 'widget_content', 'library_sections', 'reciters', 'releases', 'users', 'audit', 'reports', 'chatgpt', 'cloud', 'tafsir_journey', 'journeys', 'design_studio', 'm3_release', 'pilot', 'library_catalog', 'media_center', 'publication', 'campaigns', 'screens', 'app_look', 'quran_catalog', 'defaults_catalog', 'worship_catalog'];
+const OWNER_SECTIONS = ['appearance', 'app_settings', 'widget_content', 'library_sections', 'reciters', 'releases', 'users', 'audit', 'reports', 'chatgpt', 'cloud', 'tafsir_journey', 'journeys', 'design_studio', 'm3_release', 'pilot', 'library_catalog', 'media_center', 'publication', 'campaigns', 'screens', 'app_look', 'site', 'quran_catalog', 'defaults_catalog', 'worship_catalog'];
 
 /** Actions and the roles allowed to take them. */
 const ACTION_ROLES = [
@@ -131,6 +131,7 @@ const ACTION_ROLES = [
     'cmp_create' => ['owner'], 'cmp_copy' => ['owner'], 'cmp_remove' => ['owner'], 'cmp_save' => ['owner'], 'cmp_look' => ['owner'], 'cmp_approve_preview' => ['owner'], 'cmp_approve' => ['owner'], 'cmp_stop_preview' => ['owner'], 'cmp_stop' => ['owner'],
     'dsg_copy' => ['owner'], 'dsg_use' => ['owner'], 'dsg_archive' => ['owner'], 'dsg_restore' => ['owner'], 'dsg_colours' => ['owner'], 'dsg_theme' => ['owner'], 'dsg_style' => ['owner'], 'dsg_words' => ['owner'], 'dsg_reset' => ['owner'], 'dsg_undo' => ['owner'], 'dsg_look' => ['owner'], 'dsg_approve_preview' => ['owner'], 'dsg_approve' => ['owner'], 'dsg_stop_preview' => ['owner'], 'dsg_stop' => ['owner'],
     'scr_start' => ['owner'], 'scr_edit' => ['owner'], 'scr_move' => ['owner'], 'scr_add' => ['owner'], 'scr_save' => ['owner'], 'scr_tabs' => ['owner'], 'scr_undo' => ['owner'], 'scr_look' => ['owner'], 'scr_approve_preview' => ['owner'], 'scr_approve' => ['owner'], 'scr_stop_preview' => ['owner'], 'scr_stop' => ['owner'],
+    'site_page_save' => ['owner'], 'site_block_add' => ['owner'], 'site_block_save' => ['owner'], 'site_block_do' => ['owner'], 'site_menu_save' => ['owner'], 'site_restore' => ['owner'], 'site_preview' => ['owner'], 'site_publish' => ['owner'], 'site_switch_preview' => ['owner'], 'site_switch' => ['owner'], 'site_rewrite' => ['owner'],
     'pub_preview' => ['owner'], 'pub_schedule' => ['owner'], 'pub_cancel' => ['owner'], 'pub_stop_preview' => ['owner'], 'pub_stop' => ['owner'], 'pub_reuse' => ['owner'],
     'media_upload_start' => ['owner'], 'media_upload_chunk' => ['owner'], 'media_upload_finish' => ['owner'], 'media_upload_cancel' => ['owner'], 'media_meta' => ['owner'], 'media_optimize' => ['owner'],
     'media_replace_preview' => ['owner'], 'media_replace_apply' => ['owner'], 'media_replace_undo' => ['owner'], 'media_hold_preview' => ['owner'], 'media_hold_apply' => ['owner'], 'media_restore' => ['owner'], 'media_links' => ['owner'],
@@ -395,6 +396,8 @@ const AUDIT_ACTIONS = [
     'scr_start' => 'بدء ترتيب شاشة من قالب في المسودة', 'scr_edit' => 'تعديل قسم في مسودة شاشة', 'scr_move' => 'نقل قسم في مسودة شاشة', 'scr_add' => 'إضافة قسم إلى مسودة شاشة', 'scr_save' => 'حفظ قسم في مسودة شاشة', 'scr_tabs' => 'حفظ مسودة التبويبات الرئيسية',
     'scr_undo' => 'تراجع خطوة في مسودة شاشة', 'scr_look' => 'تجهيز معاينة خاصة لشاشة', 'scr_approve_preview' => 'مراجعة اعتماد ترتيب شاشة (لم يُنفذ)', 'scr_approve' => 'اعتماد ترتيب شاشة ووصوله للمستخدمين',
     'scr_stop_preview' => 'مراجعة العودة للترتيب الأصلي (لم يُنفذ)', 'scr_stop' => 'العودة للترتيب الأصلي عند المستخدمين',
+    'site_page_save' => 'حفظ مسودة صفحة في الموقع', 'site_block_add' => 'إضافة قسم في مسودة الموقع', 'site_block_save' => 'حفظ قسم في مسودة الموقع', 'site_block_do' => 'ترتيب أو إخفاء قسم في مسودة الموقع', 'site_menu_save' => 'حفظ مسودة قوائم الموقع', 'site_restore' => 'إرجاع نسخة من الموقع إلى المسودة',
+    'site_preview' => 'معاينة نشر في الموقع (لم يُنفذ)', 'site_publish' => 'نشر أو سحب جزء من الموقع', 'site_switch_preview' => 'مراجعة تشغيل الموقع أو إيقافه (لم يُنفذ)', 'site_switch' => 'تشغيل الموقع أو إيقافه', 'site_rewrite' => 'إعادة كتابة ملف الموقع من المنشور',
     'pub_preview' => 'معاينة موعد نشر', 'pub_schedule' => 'تحديد موعد نشر', 'pub_cancel' => 'إلغاء موعد نشر', 'pub_stop_preview' => 'معاينة إيقاف عنصر معروض', 'pub_stop' => 'إيقاف عنصر معروض قبل نهايته', 'pub_reuse' => 'إعادة عنصر من موعد سابق إلى المسودة',
     'media_scan' => 'فحص الوسائط', 'media_verify' => 'فحص بصمات الوسائط', 'media_folder' => 'تغيير مجلد عرض لملف', 'media_file' => 'فتح ملف من مركز الوسائط',
     'media_upload_start' => 'بدء رفع ملف لمركز الوسائط', 'media_upload_chunk' => 'رفع جزء من ملف وسائط', 'media_upload_finish' => 'إنهاء رفع ملف لمركز الوسائط', 'media_upload_cancel' => 'إلغاء رفع ملف وسائط',

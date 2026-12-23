@@ -1,0 +1,167 @@
+<?php
+declare(strict_types=1);
+require __DIR__ . '/m4_http_support.php';
+
+/* M6-01 over real HTTP: the owner's forms on one side, a visitor's browser on the other, with the website's code as it is deployed between them. */
+function sh(bool $ok, string $message): void { if (!$ok) throw new RuntimeException('FAILED: ' . $message); }
+foreach (['MADAR_M1=1', 'MADAR_M2=1', 'MADAR_M3=1', 'MADAR_M6=1'] as $e) putenv($e);
+$site = new M4Site('website');
+$site->enrol();
+$db = $site->db();
+$web = "{$site->tmp}/site";
+$public = dirname(__DIR__) . '/public-web';
+mkdir("$web/madar-public/src", 0700, true);
+// Line ends as the repository keeps them and as the server gets them, whatever this checkout has.
+$deploy = static fn (string $from, string $to): int|false => file_put_contents($to, str_replace("\r\n", "\n", (string) file_get_contents($from)));
+foreach (['index.php', 'site.css', ...array_map(static fn (string $f): string => 'src/' . basename($f), glob("$public/src/*.php"))] as $f) $deploy("$public/$f", "$web/madar-public/$f");
+
+$socket = stream_socket_server('tcp://127.0.0.1:0');
+$port = (int) substr(strrchr(stream_socket_get_name($socket, false), ':'), 1);
+fclose($socket);
+$pipes = [];
+$server = proc_open([PHP_BINARY, '-S', "127.0.0.1:$port", '-t', $web, "$web/madar-public/index.php"], [['pipe', 'r'], ['file', "{$site->tmp}/visitor.log", 'w'], ['file', "{$site->tmp}/visitor.log", 'a']], $pipes);
+register_shutdown_function(static function () use ($server): void { proc_terminate($server); proc_close($server); });
+for ($i = 0; $i < 50 && !($c = @fsockopen('127.0.0.1', $port)); $i++) usleep(100000);
+if ($c) fclose($c);
+/** @return array{0: int, 1: string, 2: string} status, body, headers */
+$visit = static function (string $path, string $language = '') use ($port): array {
+    $body = (string) @file_get_contents("http://127.0.0.1:$port$path", false, stream_context_create(['http' => ['ignore_errors' => true, 'follow_location' => 0, 'timeout' => 20, 'header' => $language === '' ? '' : "Accept-Language: $language"]]));
+    preg_match('/ (\d{3})/', $http_response_header[0] ?? '', $m);
+    return [(int) ($m[1] ?? 0), $body, implode("\n", $http_response_header ?? [])];
+};
+$fill = static function (array $form, array $values): array {
+    foreach ($form[1] as &$f) if (array_key_exists($f[0], $values)) { $f[1] = $values[$f[0]]; unset($values[$f[0]]); }
+    unset($f);
+    foreach ($values as $k => $v) $form[1][] = [$k, $v];
+    return $form;
+};
+$form = static function (string $html, string ...$needles) use ($site): array { return M4Site::form($html, ...$needles) ?? throw new RuntimeException('FAILED: no form ' . implode(' ', $needles) . "\n" . $site->complaints()); };
+$live = static fn (): ?string => is_file("{$site->tmp}/.madar-admin/site/live.json") ? hash_file('sha256', "{$site->tmp}/.madar-admin/site/live.json") : null;
+
+// ---- The page, the menu that reaches it, and visitors who have nothing yet
+$page = $site->get('section=site');
+sh($site->status === 200 && str_contains($page, 'site.css') && str_contains($page, 'الموقع متوقف') && $site->complaints() === '', 'the page opens: ' . $site->complaints());
+sh(str_contains($site->get(''), 'href="./?section=site"'), 'the menu reaches it');
+sh($visit('/ar/')[0] === 404, 'off: the website answers nothing');
+
+// ---- Edit through the forms
+$edit = $form($page, 'value="site_page_save"');
+$site->send(...$fill($edit, ['title_ar' => 'مدار <الهدى>', 'title_en' => 'Madar "Home"']));
+sh($site->status === 303, 'the title is saved: ' . $site->status . $site->complaints());
+$site->send(...$fill($edit, ['title_ar' => 'من تبويب قديم', 'title_en' => 'From an old tab']));
+sh(str_contains($site->last, 'تغيّرت المسودة منذ فتحت') && str_contains($site->last, 'From an old tab') && !str_contains($site->get('section=site'), 'From an old tab'), 'an older tab is refused, and keeps what was typed');
+$open = $site->get('section=site&block=start');
+$block = $form($open, 'value="site_block_save"');
+$site->send(...$fill($block, ['title_ar' => 'اقرأ اليوم', 'title_en' => 'Read today', 'text_en' => "First.\n\nSecond <b>part</b>.", 'button[0][target]' => 'app:/quran', 'button[2][label_ar]' => 'الأذكار', 'button[2][label_en]' => 'Adhkar', 'button[2][target]' => 'app:/worship/adhkar']));
+sh($site->status === 303, 'a section is saved: ' . $site->complaints());
+$site->send(...$fill($form($site->get('section=site&block=start'), 'value="site_block_save"'), ['button[1][url]' => 'javascript:alert(1)', 'title_en' => 'Typed and kept']));
+sh($site->status === 200 && str_contains($site->last, 'الرابط لا يفتح شاشة') && str_contains($site->last, 'Typed and kept'), 'an unsafe link is refused, and the form keeps the text');
+// A picture of the media centre: chosen once, kept when the section is saved again, and held for as long as a page needs it.
+$png = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==');
+@mkdir("$web/uploads", 0700, true);
+file_put_contents("$web/uploads/photo.png", $png);
+$scan = $form($site->get('section=media_center'), 'value="media_scan"');
+for ($i = 0; $i < 60 && (json_decode($site->send($scan[0], $scan[1], ['Accept: application/json']), true)['status'] ?? '') === 'running'; $i++);
+$open = $site->get('section=site&block=start');
+sh(preg_match('/<option value="(media:[^"]+)"[^>]*>photo/', $open, $m) === 1, 'the picture is in the list');
+$site->send(...$fill($form($open, 'value="site_block_save"'), ['image' => $m[1], 'alt_ar' => 'صورة', 'alt_en' => 'A photo']));
+$picture = '/uploads/m3/m-' . substr(hash('sha256', $png), 0, 32) . '.png';
+sh($site->status === 303 && is_file($web . $picture), 'it gets its fixed public copy: ' . $site->complaints());
+$again = $site->get('section=site&block=start');
+sh(str_contains($again, 'class="cmp-thumb"') && str_contains($again, $picture), 'the editor shows it');
+$site->send(...$form($again, 'value="site_block_save"'));
+sh(json_decode((string) $db->query("SELECT draft FROM site_records WHERE id = 'home'")->fetchColumn(), true)['blocks'][0]['image']['path'] === $picture, 'saving the section again keeps it');
+$site->send(...$fill($form($site->get('section=site&block=start'), 'value="site_block_save"'), ['image' => 'media:nothing']));
+sh($site->status === 200 && str_contains($site->last, 'لم تعد في القائمة') , 'a picture outside the list is refused');
+$add = $form($site->get('section=site'), 'value="site_block_add"');
+$site->send(...$fill($add, ['type' => 'faq']));
+preg_match('/block=(s-[a-f0-9]{8})/', $site->target(), $m);
+$faq = $m[1] ?? '';
+sh($faq !== '', 'a section is added: ' . $site->target());
+$site->send(...$fill($form($site->get("section=site&block=$faq"), 'value="site_block_save"'), ['title_ar' => 'أسئلة', 'title_en' => 'Questions', 'item[0][title_ar]' => 'هل هو مجاني؟', 'item[0][title_en]' => 'Is it free?', 'item[0][text_ar]' => 'نعم.', 'item[0][text_en]' => 'Yes.']));
+sh($site->status === 303, 'and filled: ' . $site->complaints());
+$up = $form($site->get('section=site'), 'value="site_block_do"', 'name="block" value="' . $faq . '"');
+$site->send(...$fill($up, ['do' => 'up']));
+$site->send(...$fill($form($site->get('section=site'), 'value="site_block_do"', 'name="block" value="news"'), ['do' => 'hide']));
+$blocks = json_decode((string) $db->query("SELECT draft FROM site_records WHERE id = 'home'")->fetchColumn(), true)['blocks'];
+sh(array_column($blocks, 'id') === ['start', 'inside', $faq, 'news'] && $blocks[3]['hidden'] === true, 'order and hiding from the list');
+sh($live() === null, 'nothing of this reached visitors');
+
+// ---- Preview, then publish
+$preview = $form($site->get('section=site'), 'value="site_preview"');
+$shown = $site->send(...$preview);
+sh($site->status === 200 && preg_match_all('/site_view=([a-f0-9]{48})&amp;path=([^"]+)"/', $shown, $m) >= 3, 'the preview shows the page: ' . $site->complaints());
+[$view, $csp] = [$site->get("site_view={$m[1][0]}&path=%2Fen%2F"), implode("\n", $site->headers)];
+sh($site->status === 200 && str_contains($view, 'Read today') && str_contains($view, 'Second &lt;b&gt;part&lt;/b&gt;.') && str_contains($view, 'noindex,nofollow'), 'the private address draws the draft');
+sh(str_contains($csp, 'no-store') && str_contains($csp, 'X-Robots-Tag: noindex') && str_contains($csp, "frame-ancestors 'self'") && str_contains($csp, 'no-referrer') && !str_contains($csp, 'script-src'), 'and is not kept, indexed or framed elsewhere');
+sh($visit("/admin/?site_view={$m[1][0]}&path=/en/")[0] === 404 && !str_contains((string) @file_get_contents($site->url("site_view={$m[1][0]}&path=%2Fen%2F"), false, stream_context_create(['http' => ['ignore_errors' => true]])), 'Read today'), 'a person who is not signed in sees nothing of it');
+$confirm = $form($shown, 'value="site_publish"');
+$site->send($confirm[0], array_values(array_filter($confirm[1], static fn (array $f): bool => $f[0] !== 'm4_token')));
+sh(str_contains($site->last, 'المعاينة مفقودة') && $live() === null, 'publishing without the confirmation is refused by the server');
+$site->send(...$fill($form($site->get('section=site&block=start'), 'value="site_block_save"'), ['title_en' => 'Read every day']));
+$site->send(...$confirm);
+sh(str_contains($site->last, 'تغيّر شيء منذ المعاينة') && $live() === null, 'the draft moved after the preview: refused');
+sh(str_contains($site->last, 'Read every day') || $site->status === 200, 'the page answers');
+$site->get('section=site');
+sh($live() === null, 'leaving the preview does nothing');
+$confirm = $form($site->send(...$form($site->get('section=site'), 'value="site_preview"')), 'value="site_publish"');
+$site->send(...$confirm);
+sh($site->status === 303 && $live() !== null, 'published: ' . $site->complaints());
+$once = $live();
+$site->send(...$confirm);
+sh($live() === $once && $site->status === 200, 'the same confirmation again publishes nothing');
+
+$menus = $site->get('section=site&record=menus');
+$site->send(...$fill($form($menus, 'value="site_menu_save"'), ['header[0][label_ar]' => 'المصحف', 'header[0][label_en]' => 'Mushaf', 'header[0][order]' => '9', 'footer[3][url]' => 'https://example.org/about', 'footer[3][label_ar]' => 'عنّا', 'footer[3][label_en]' => 'About']));
+sh($site->status === 303, 'the menus are saved: ' . $site->complaints());
+$site->send(...$form($site->send(...$form($site->get('section=site&record=menus'), 'value="site_preview"')), 'value="site_publish"'));
+sh($site->status === 303, 'and published: ' . $site->complaints());
+
+// ---- Turning it on
+sh($visit('/en/')[0] === 404, 'published, and still off');
+$review = $site->send(...$form($site->get('section=site'), 'value="site_switch_preview"'));
+$on = $form($review, 'value="site_switch"');
+sh(!is_file("$web/.madar-site-on"), 'reviewing changes nothing');
+$site->send(...$on);
+sh($site->status === 303 && is_file("$web/.madar-site-on"), 'on: ' . $site->complaints());
+[$status, $en, $headers] = $visit('/en/');
+sh($status === 200 && str_contains($en, 'Read every day') && str_contains($en, '<title>Madar &quot;Home&quot; · Madar Al-Huda</title>') && str_contains($en, 'index,follow'), 'visitors have the published page');
+sh(preg_match('#Prayer times</a>.*Mushaf</a>#s', substr($en, 0, (int) strpos($en, '<main'))) === 1 && str_contains($en, 'href="https://example.org/about"'), 'with the menus, in their order');
+sh(str_contains($visit('/ar/')[1], 'مدار &lt;الهدى&gt;') && !str_contains($visit('/ar/')[1], 'site_view'), 'and in Arabic, with no trace of a preview');
+sh(str_contains($headers, 'no-store'), 'pages are asked for again on every visit');
+sh(str_contains($en, 'src="' . $picture . '"') && str_contains($en, 'alt="A photo"'), 'with the picture');
+foreach (['' => '/ar/', 'ar-EG,ar;q=0.9,en;q=0.8' => '/ar/', 'en-US,en;q=0.9' => '/en/', 'fr-FR,fr;q=0.9,ar;q=0.5' => '/en/', 'en;q=0.3, ar' => '/ar/', '*' => '/ar/', "x\0y" => '/ar/'] as $language => $to) {
+    [$status, , $h] = $visit('/', (string) $language);
+    sh($status === 302 && preg_match('#^Location: ' . $to . '$#mi', $h) === 1 && stripos($h, 'Vary: Accept-Language') !== false, "«/» for " . json_encode($language) . " goes to $to: $h");
+}
+$xml = $visit('/sitemap-site.pages.xml')[1];
+sh(substr_count($xml, '<loc>') === 2 && str_contains($xml, '/ar/</loc>') && str_contains($visit('/sitemap.xml')[1], 'sitemap-site.pages.xml'), 'the sitemap holds the two pages');
+
+// ---- The preview was the page
+$token = (static function () use ($site, $form, $fill): string { $site->send(...$fill($form($site->get('section=site'), 'value="site_page_save"'), ['description_en' => 'Another description.'])); $h = $site->send(...$form($site->get('section=site'), 'value="site_preview"')); preg_match('/site_view=([a-f0-9]{48})/', $h, $m); return $m[1]; })();
+$draft = $site->get("site_view=$token&path=%2Fen%2F");
+$site->send(...$form($site->send(...$form($site->get('section=site'), 'value="site_preview"')), 'value="site_publish"'));
+$plain = static fn (string $h): string => preg_replace(['/"dateModified":"[^"]+"/', '/"datePublished":"[^"]+"/'], '', (string) preg_replace('/(?:no)?index,(?:no)?follow/', 'R', (string) preg_replace_callback('#\./\?site_view=[a-f0-9]{48}&amp;path=([^"]+)#', static fn (array $m): string => rawurldecode($m[1]), $h)));
+sh($plain($draft) === $plain($visit('/en/')[1]), 'what was previewed is what visitors got, to the letter');
+
+// ---- Restore
+$site->send(...$form($site->get('section=site'), 'value="site_restore"', 'name="version" value="1"'));
+sh($site->status === 303 && str_contains($visit('/en/')[1], 'Another description.'), 'a restored version waits in the draft');
+$site->send(...$form($site->send(...$form($site->get('section=site'), 'value="site_preview"')), 'value="site_publish"'));
+sh(!str_contains($visit('/en/')[1], 'Another description.'), 'until it is published');
+
+// ---- The website prepared again: the owner's work stays
+$before = $visit('/en/')[1];
+$stage = "{$site->tmp}/again";
+exec('python3 ' . escapeshellarg("$public/stage.py") . ' ' . escapeshellarg($stage) . ' 2>&1', $out, $code);
+sh($code === 0 && !is_file("$stage/.madar-site-on"), 'preparing the site does not turn it on or off: ' . implode("\n", $out));
+foreach (['index.php', 'site.css', ...array_map(static fn (string $f): string => 'src/' . basename($f), glob("$stage/madar-public/src/*.php"))] as $f) $deploy("$stage/madar-public/$f", "$web/madar-public/$f");
+foreach (glob("$stage/madar-web/*") ?: [] as $f) { @mkdir("$web/madar-web"); copy($f, "$web/madar-web/" . basename($f)); }
+sh($visit('/en/')[1] === $before && is_file("$web/.madar-site-on"), 'prepared twice, the same page');
+
+// ---- Off again
+$site->send(...$form($site->send(...$form($site->get('section=site'), 'value="site_switch_preview"')), 'value="site_switch"'));
+sh($visit('/en/')[0] === 404 && $visit('/')[0] === 404 && $live() !== null, 'off, and nothing published was lost');
+sh((int) $db->query("SELECT COUNT(*) FROM audit WHERE action = 'site_publish'")->fetchColumn() >= 4, 'publications are in the log');
+sh($site->complaints() === '', 'no complaints from the server: ' . $site->complaints());
+echo "the website over HTTP: edit, preview, publish, visit, restore, prepare again and switch passed\n";

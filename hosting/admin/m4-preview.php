@@ -180,6 +180,7 @@ function m4PreviewRevokeSubject(PDO $db, string $domain, string $subject, ?int $
 function m4PreviewCoverage(): array
 {
     return [
+        ['batch' => 'M6', 'req' => 'REQ-061 · M4-PRE', 'action' => 'site_publish / site_switch (every part of the website, and the website itself)', 'effect' => 'What visitors of the website see', 'status' => 'bound', 'preview' => 'the website\'s own page drawn from the draft, before and after, on a phone and a computer'],
         ['batch' => '01', 'req' => 'REQ-044', 'action' => 'academy_curriculum_publish', 'effect' => 'Publishes a curriculum version with optional units', 'status' => 'bound', 'preview' => 'before/after structure, synthetic new and returning learner, legacy projection fingerprint'],
         ['batch' => '01', 'req' => 'REQ-044', 'action' => 'academy_curriculum_withdraw', 'effect' => 'Withdraws the published curriculum version', 'status' => 'bound', 'preview' => 'same simulation in reverse'],
         ['batch' => '10', 'req' => 'REQ-044/046/048/049 · M4-PRE', 'action' => 'academy_cat_publish / academy_cat_withdraw / academy_cat_rollback', 'effect' => 'Levels, subjects, units, lessons and exams made in the dashboard, and the names, order and rules of the core path (new readers only)', 'status' => 'bound', 'preview' => 'every node before/after, the legacy fingerprint, and a new, an advanced and a graduated learner'],

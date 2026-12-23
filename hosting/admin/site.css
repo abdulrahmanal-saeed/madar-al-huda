@@ -1,0 +1,35 @@
+/* M6: the website pages. Colours and dark mode come from dashboard.css; .pub-* from publication.css. */
+.site-tabs { display: flex; flex-wrap: wrap; gap: .5rem; margin-block-end: 1rem; }
+.site-tabs a { display: inline-flex; align-items: center; gap: .5rem; min-block-size: 2.75rem; padding: .4rem .9rem; border: 1px solid var(--line); border-radius: 10px; color: var(--ink); text-decoration: none; }
+.site-tabs a[aria-current] { border-color: var(--accent); background: var(--accent-soft); font-weight: 700; }
+.site-blocks { list-style: none; margin: 0 0 1rem; padding: 0; }
+.site-blocks li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .75rem; padding-block: .75rem; border-block-end: 1px solid var(--line); }
+.site-blocks li[aria-current] { background: var(--accent-soft); padding-inline: .75rem; border-radius: 10px; }
+.site-blocks li > div { flex: 1 1 14rem; min-inline-size: 0; overflow-wrap: anywhere; }
+.site-edit { display: grid; gap: 1rem; }
+.site-edit > button { justify-self: start; }
+.site-edit fieldset { min-inline-size: 0; border: 1px solid var(--line); border-radius: 12px; padding: .75rem 1rem; }
+.site-edit textarea, .pub-form textarea { inline-size: 100%; resize: vertical; }
+/* Arabic and English of one text stay side by side; a field alone takes the line. */
+.pub-form { align-items: start; grid-template-columns: 1fr; }
+@media (min-width: 46rem) { .pub-form { grid-template-columns: repeat(2, minmax(0, 1fr)); } .pub-form > .alone { grid-column: 1 / -1; } }
+.pub-form > button { justify-self: start; }
+.site-publish { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .75rem; padding-block: .75rem; }
+.site-publish p, .site-publish form { margin: 0; }
+.pub-form label.check { display: flex; align-items: center; gap: .5rem; min-block-size: 2.75rem; }
+.pub-form label.check input { inline-size: 1.25rem; min-block-size: 0; block-size: 1.25rem; }
+/* The real page, drawn smaller. The frame keeps its true width, so the page lays itself out as it would there. */
+.site-frames { display: flex; flex-wrap: wrap; gap: 1rem; margin-block: 1rem; }
+.site-frame { margin: 0; }
+.site-frame figcaption { margin-block-end: .4rem; }
+.site-frame > div { overflow: hidden; border: 1px solid var(--line); border-radius: 12px; direction: ltr; background: #fff; }
+.site-phone > div { inline-size: 273px; block-size: 546px; }
+.site-phone iframe { transform: scale(.7); transform-origin: 0 0; }
+.site-wide { max-inline-size: 100%; }
+.site-wide > div { inline-size: min(640px, 100%); block-size: 546px; }
+.site-wide iframe { transform: scale(.5); transform-origin: 0 0; }
+.site-frame iframe { border: 0; display: block; }
+.site-edit .cmp-thumb { display: block; max-inline-size: 12rem; max-block-size: 7rem; margin-block-start: .5rem; border-radius: 8px; object-fit: contain; }
+.site-table { overflow-x: auto; }
+.site-table table { inline-size: 100%; border-collapse: collapse; }
+.site-table :is(th, td) { padding: .55rem .5rem; border-block-end: 1px solid var(--line); text-align: start; vertical-align: top; overflow-wrap: anywhere; }

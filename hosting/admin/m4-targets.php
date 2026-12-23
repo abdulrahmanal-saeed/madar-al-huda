@@ -59,6 +59,8 @@ function m4PreviewTargets(): array
             'proof' => ['data' => ['hosting/tests/media_workspace_test.php']]],
         'publication-schedule/1' => ['surface' => 'One approved item (article, announcement, library card, supplication or signed design) at a chosen time', 'claims' => ['data' => 'proven', 'wording' => $none, 'behaviour' => 'partial', 'layout' => $none],
             'proof' => ['data' => ['hosting/tests/publication_jobs_test.php'], 'behaviour' => $dart('test/core/config/campaign_schedule_test.dart')]],
+        'site-page/1' => ['kind' => 'public-page', 'surface' => 'A page of the website, drawn by the website\'s own renderer from the draft', 'claims' => ['data' => 'proven', 'wording' => 'proven', 'behaviour' => 'proven', 'layout' => 'proven'],
+            'proof' => ['data' => ['hosting/tests/site_test.php'], 'wording' => ['hosting/tests/site_test.php'], 'behaviour' => ['hosting/tests/site_http_test.php'], 'layout' => ['hosting/tests/site_http_test.php']]],
         'campaign-release/1' => ['surface' => 'A seasonal campaign inside the signed design release, shown by the app itself in its private preview', 'claims' => ['data' => 'proven', 'wording' => $none, 'behaviour' => 'partial', 'layout' => $none],
             'proof' => ['data' => ['hosting/tests/campaigns_test.php'], 'behaviour' => $dart('test/core/config/campaign_runtime_test.dart')]],
         'screen-layout/1' => ['surface' => 'The arrangement of a screen or of the main tabs inside the signed design release, shown by the app itself in its private preview', 'claims' => ['data' => 'proven', 'wording' => $none, 'behaviour' => 'partial', 'layout' => $none],
@@ -143,6 +145,9 @@ function m4PreviewPolicy(): array
         'publication.schedule|schedule' => $row('publication-schedule/1', $simulation, 'العنصر المعتمد وحده كما سيصل في موعده، وما يعود بعد نهايته، ومن يظهر عند التداخل', ['data'], 'declared', false,
             $layout . '؛ وغلاف مقال جديد لا يُجدول قبل إثبات التخطيط. وقد يتأخر التنفيذ حتى 5 دقائق'),
         'publication.schedule|withdraw' => $row('publication-schedule/1', $simulation, 'عودة ما كان قبل الموعد فور الإيقاف', ['data'], 'never', true, $layout),
+        // M6: the preview is the website's own page, byte for byte except its private links and robots line (site_http_test.php).
+        'site|publish' => $row('site-page/1', 'صفحة الموقع نفسها بنفس الكود من المسودة، على مقاس هاتف وكمبيوتر', 'ما سيراه الزائر بالعربية والإنجليزية، وما يتغير عن المنشور', ['data', 'layout'], 'declared', false, 'شكل الصفحة على متصفح لم يُجرَّب'),
+        'site|withdraw' => $row('site-page/1', 'صفحة الموقع نفسها بنفس الكود من غير الجزء المسحوب', 'اختفاء الصفحة وروابطها مع بقاء نسخها', ['data', 'layout'], 'never', true, 'نسخة محفوظة عند محرك بحث أو متصفح زائر'),
         // M5-05: the layout is seen in the app's own private preview of exactly this release (campaignSeen).
         'campaign|publish' => $row('campaign-release/1', $simulation, 'الحملة وحدها فوق المنشور الآن، كما يعرضها التطبيق في معاينته الخاصة', ['data'], 'declared', false,
             $layout . '؛ وتصل للهاتف عند أول مزامنة، ثم تبدأ وتنتهي عليه بلا إنترنت'),
@@ -226,6 +231,8 @@ function m4PreviewRendererId(mixed $renderer): ?string
 function m4PreviewRendererDescriptor(string $id): array
 {
     $target = m4PreviewTargets()[$id] ?? throw new InvalidArgumentException('مُصيِّر المعاينة غير مسجَّل: ' . $id);
+    // The website is the one surface this server draws itself: its preview is the page, not a picture of an app screen.
+    if (($target['kind'] ?? '') === 'public-page') return ['kind' => 'public-page', 'id' => $id, 'flutterParity' => 'not-applicable', 'claims' => $target['claims'], 'surface' => $target['surface']];
     return ['kind' => 'server-simulation', 'id' => $id, 'flutterParity' => $target['claims']['layout'] === 'proven' && $target['claims']['behaviour'] === 'proven' ? 'proven' : 'not-claimed',
         'claims' => $target['claims'], 'surface' => $target['surface']];
 }

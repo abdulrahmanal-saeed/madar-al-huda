@@ -99,7 +99,7 @@ def run(root, allowed_agents):
                         raise RuntimeError("PHP server exited during startup")
                     time.sleep(0.1)
             check(port, allowed_agents)
-            (root / "madar-public/.enabled").unlink()
+            (root / ".madar-site-on").unlink()
             assert request(port, "/ar/")[0] == 404
         finally:
             server.terminate()
@@ -110,9 +110,9 @@ def main():
         root = Path(temp) / "site"
         subprocess.run([sys.executable, str(HOSTING / "public-web/stage.py"), str(root), "--enable"], check=True)
         run(root, allowed_agents=set())
-        (root / "madar-public/.enabled").touch()
+        (root / ".madar-site-on").touch()
         run(root, allowed_agents={"Google-Extended"})
-        (root / "madar-public/.enabled").touch()
+        (root / ".madar-site-on").touch()
         run(root, allowed_agents={"GPTBot"})
     print("public web HTTP checks passed")
 
