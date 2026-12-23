@@ -69,8 +69,9 @@ foreach ($writers as $name => $allowed) {
     mc($extra === [], "$name gained a caller outside the reviewed list: " . implode(', ', $extra));
 }
 ksort($liveSql);
+// publication-jobs.php puts one approved, frozen item live at its time (publication_jobs_test.php).
 // hisn-ids.php is the one-off id migration: it adds missing ids to the live copy once and changes no wording or order.
 $reviewed = ['academy-certificates.php' => 1, 'academy-curriculum.php' => 2, 'academy-review.php' => 1, 'articles-m4.php' => 1, 'catalog-admin.php' => 1, 'content-news.php' => 1,
-    'fiqh-review.php' => 2, 'hisn-ids.php' => 1, 'storage.php' => 1, 'tafsir-model.php' => 2];
+    'fiqh-review.php' => 2, 'hisn-ids.php' => 1, 'publication-jobs.php' => 1, 'storage.php' => 1, 'tafsir-model.php' => 2];
 mc($liveSql === $reviewed, 'statements that publish differ from the reviewed list: ' . json_encode($liveSql));
 echo 'M4 action classification: ' . count($actions) . " actions, all classed\n";

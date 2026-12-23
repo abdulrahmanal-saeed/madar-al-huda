@@ -57,6 +57,8 @@ function m4PreviewTargets(): array
             'proof' => ['data' => ['hosting/tests/academy_catalog_test.php', 'hosting/tests/academy_catalog_http_test.php']]],
         'media-workspace/1' => ['surface' => 'Media centre: another file in the drafts that name one, and holding unused files', 'claims' => ['data' => 'proven', 'wording' => $none, 'behaviour' => $none, 'layout' => $none],
             'proof' => ['data' => ['hosting/tests/media_workspace_test.php']]],
+        'publication-schedule/1' => ['surface' => 'One approved item (article, announcement, library card, supplication or signed design) at a chosen time', 'claims' => ['data' => 'proven', 'wording' => $none, 'behaviour' => 'partial', 'layout' => $none],
+            'proof' => ['data' => ['hosting/tests/publication_jobs_test.php'], 'behaviour' => $dart('test/core/config/campaign_schedule_test.dart')]],
         'content-news/1' => ['surface' => 'Content notification text, destination and audience', 'claims' => ['data' => 'proven', 'wording' => $none, 'behaviour' => $none, 'layout' => $none],
             'proof' => ['data' => ['hosting/tests/m1_publish_gate_test.php']]],
     ];
@@ -133,6 +135,10 @@ function m4PreviewPolicy(): array
         // M5-02: a replacement writes drafts only; what readers see still goes through the preview of its own domain. Holding needs no layout: nothing uses the file.
         'media.workspace|publish' => $row('media-workspace/1', 'فحص مباشر لكل أماكن الاستخدام لحظة المعاينة ولحظة التنفيذ (لا شاشة Flutter)', 'المسودات التي ستتغير، وما يبقى على الملف القديم', ['data'], 'never', false, $layout . '؛ وما يراه المستخدم يتغيّر بعد معاينة ونشر القسم نفسه'),
         'media.workspace|withdraw' => $row('media-workspace/1', 'فحص مباشر لكل أماكن الاستخدام لحظة المعاينة ولحظة التنفيذ (لا شاشة Flutter)', 'أن الملف المحجوز لا يستخدمه شيء، وأن نسخته المحجوزة مطابقة له', ['data'], 'never', true, 'رابط مباشر للملف محفوظ خارج مشروعنا لا يمكن معرفته'),
+        // M5-04: the same item, frozen, at its time; the worker checks everything again before readers get it.
+        'publication.schedule|schedule' => $row('publication-schedule/1', $simulation, 'العنصر المعتمد وحده كما سيصل في موعده، وما يعود بعد نهايته، ومن يظهر عند التداخل', ['data'], 'declared', false,
+            $layout . '؛ وغلاف مقال جديد لا يُجدول قبل إثبات التخطيط. وقد يتأخر التنفيذ حتى 5 دقائق'),
+        'publication.schedule|withdraw' => $row('publication-schedule/1', $simulation, 'عودة ما كان قبل الموعد فور الإيقاف', ['data'], 'never', true, $layout),
         'content.news|publish' => $row('content-news/1', $simulation, 'نص الإشعار ووجهته وجمهوره كما سيُرسل', ['data'], 'never', false, 'شكل الإشعار على الجهاز؛ والإشعار المرسل لا يمكن سحبه'),
     ];
 }

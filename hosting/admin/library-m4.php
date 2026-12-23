@@ -290,6 +290,8 @@ function libraryM4Preview(PDO $db, array $user, ?int $now = null): array
     $draft = json_decode((string) $row['draft'], true, 64, JSON_THROW_ON_ERROR);
     $published = is_string($row['published']) ? json_decode($row['published'], true, 64, JSON_THROW_ON_ERROR) : null;
     $revision = (int) $row['revision'];
+    require_once __DIR__ . '/publication-jobs.php';
+    $draft = publicationHold($db, $draft, $published);   // M5-04: an item with a schedule waits for its own time
     $areas = libraryM4Areas($draft, $published, $db);
     $transcripts = libraryTranscriptIndex($db);
     $parts = libraryM4Parts($draft, $published, $revision, $db);

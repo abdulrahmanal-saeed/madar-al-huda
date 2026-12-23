@@ -112,7 +112,7 @@ function adminNavigation(array $sections, array $librarySections, callable $canS
 
     $areas = [
         'home' => ['اليوم' => [$page('home')]],
-        'review' => ['المراجعة والنشر' => [$page('review'), $page('chatgpt'), $page('journeys'), $page('pilot'), $page('history')]],
+        'review' => ['المراجعة والنشر' => [$page('review'), $page('chatgpt'), $page('journeys'), $page('publication'), $page('pilot'), $page('history')]],
         'adhkar' => ['الأذكار والأدعية' => [$page('daily'), $page('adhkar_groups'), $page('daily_duas'), $page('merits'), $page('hisn'), $page('duas'), $page('worship_catalog'), $page('widget_content')]],
         'library' => ['المكتبة' => $library],
         'journeys' => ['الرحلات الإيمانية' => [$journeysHub, $page('tafsir_journey')]],
@@ -265,7 +265,7 @@ const ADMIN_SHELL_EN = [
     'استوديو التصميم' => 'Design Studio', 'مساحة التحرير' => 'Editing workspace', 'العمليات الجماعية' => 'Bulk operations',
     'الأرشيف وسلة المحذوفات' => 'Archive & recycle bin', 'سجل المحتوى الموحد' => 'Unified content registry',
     'المكتبة: السلاسل والمقالات والحديث' => 'Library: series, articles & Hadith provider',
-    'منشئ المناهج' => 'Curriculum builder', 'مركز الوسائط' => 'Media center',
+    'منشئ المناهج' => 'Curriculum builder', 'مركز الوسائط' => 'Media center', 'مواعيد النشر' => 'Scheduled publication',
     'القرآن: المصاحف والقراء والترجمات والخدمة' => 'Quran: editions, reciters, translations & service',
     'الإعدادات الافتراضية والتقويم' => 'Defaults & calendar',
     'الأذكار والأدعية والحصن والأسماء والزكاة' => 'Adhkar, duas, Hisn, Names & zakat',

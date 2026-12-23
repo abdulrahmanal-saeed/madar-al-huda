@@ -40,6 +40,7 @@ require_once __DIR__ . '/tafsir-journey-admin.php';
 require_once __DIR__ . '/journeys-admin.php';
 require_once __DIR__ . '/library-m4-admin.php';
 require_once __DIR__ . '/media-admin.php';
+require_once __DIR__ . '/publication-admin.php';
 require_once __DIR__ . '/quran-m4-admin.php';
 require_once __DIR__ . '/defaults-m4-admin.php';
 require_once __DIR__ . '/worship-m4-admin.php';
@@ -228,6 +229,7 @@ if (qtjAdminEnabled()) $sections['tafsir_journey'] = 'ختمة التفسير';
 if (jrnAdminEnabled()) $sections['journeys'] = 'مراجعة الرحلات';
 $sections['library_catalog'] = 'المكتبة: السلاسل والمقالات والحديث';
 $sections['media_center'] = 'مركز الوسائط';
+$sections['publication'] = 'مواعيد النشر';
 $sections['quran_catalog'] = 'القرآن: المصاحف والقراء والترجمات والخدمة';
 $sections['defaults_catalog'] = 'الإعدادات الافتراضية والتقويم';
 $sections['worship_catalog'] = 'الأذكار والأدعية والحصن والأسماء والزكاة';
@@ -641,6 +643,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 header('Location: ' . mediaLink($mediaResult['to'] ?? []), true, 303);
                 exit;
             }
+        } elseif (publicationHandles($action)) {
+            // M5-04: one approved item at a chosen time. Previews are shown in place; everything else returns to the page.
+            if ($section !== 'publication') throw new InvalidArgumentException('افتح صفحة مواعيد النشر أولًا.');
+            $publicationResult = publicationAction($db, $user, $action);
+            audit($db, (string) $user['username'], $action, $section, field('id') !== '' ? field('id') : field('ref'));
+            if (isset($publicationResult['notice'])) {
+                $_SESSION['notice'] = $publicationResult['notice'];
+                header('Location: ' . publicationLink(), true, 303);
+                exit;
+            }
         } elseif (libM4Handles($action)) {
             // M4-04: library publication, article withdrawal and story hiding/showing run only from a previewed confirmation.
             if (!in_array($section, in_array($action, array_merge(LIB_M4_STORY_LEGACY, ['lib_story_preview', 'lib_story_apply', 'lib_cancel']), true) ? ['stories', 'library_catalog'] : ['library_catalog'], true)) throw new InvalidArgumentException('افتح صفحة المكتبة أولًا.');
@@ -995,11 +1007,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
             if ($m1PublishPreview !== null) unset($_SESSION['notice']);
         }
-        if (!isset($mediaResult['view']) && $confirming === null && $libraryPublishPreview === null && $action !== 'setup') {
+        if (!isset($mediaResult['view']) && !isset($publicationResult['request']) && !isset($publicationResult['stop']) && $confirming === null && $libraryPublishPreview === null && $action !== 'setup') {
             $who = $signedIn['username'] ?? $user['username'] ?? '?';
             audit($db, $who, $action, $section, m1Enabled() ? '' : auditDetail($action));
         }
-        if (!isset($mediaResult['view']) && $confirming === null && $libraryPublishPreview === null && $m1PublishPreview === null && wantsJson() && $m2ViewData === null && $fiqhImportPreview === null && $hadithReviewBatchPreview === null && $hadithWorkspacePreview === null && $hadithRelease === null && ($articleImportPreview===null||$articleImportPreview['saved'])) {
+        if (!isset($mediaResult['view']) && !isset($publicationResult['request']) && !isset($publicationResult['stop']) && $confirming === null && $libraryPublishPreview === null && $m1PublishPreview === null && wantsJson() && $m2ViewData === null && $fiqhImportPreview === null && $hadithReviewBatchPreview === null && $hadithWorkspacePreview === null && $hadithRelease === null && ($articleImportPreview===null||$articleImportPreview['saved'])) {
             header('Content-Type: application/json; charset=utf-8');
             $response = ['ok' => true, 'message' => $_SESSION['notice'] ?? ''];
             if ($action === 'save' && $section === 'library_sections') {
@@ -1009,7 +1021,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             unset($_SESSION['notice']);
             exit;
         }
-        if (!isset($mediaResult['view']) && $confirming === null && $libraryPublishPreview === null && $libResult === null && $m1PublishPreview === null && $m2ViewData === null && $qtjPreview === null && $jrnPreview === null && $fiqhImportPreview === null && $hadithImportPreview === null && $hadithEditorialPreview === null && $hadithReviewBatchPreview === null && $hadithWorkspacePreview === null && $hadithRelease === null && $academyPreview === null && $reviewQueuePreview === null && ($articleImportPreview===null||$articleImportPreview['saved'])) {
+        if (!isset($mediaResult['view']) && !isset($publicationResult['request']) && !isset($publicationResult['stop']) && $confirming === null && $libraryPublishPreview === null && $libResult === null && $m1PublishPreview === null && $m2ViewData === null && $qtjPreview === null && $jrnPreview === null && $fiqhImportPreview === null && $hadithImportPreview === null && $hadithEditorialPreview === null && $hadithReviewBatchPreview === null && $hadithWorkspacePreview === null && $hadithRelease === null && $academyPreview === null && $reviewQueuePreview === null && ($articleImportPreview===null||$articleImportPreview['saved'])) {
             $keepDua = $section === 'daily_duas' && $action !== 'delete' && ($_GET['edit'] ?? '') !== 'new';
             $keep = ($section === 'library_sections' || $keepDua) && is_string($_GET['edit'] ?? null)
                 ? $_GET['edit'] : '';
@@ -1089,7 +1101,7 @@ if ($active) {
     }
     $rows = in_array($section, BOOK_SECTIONS, true)
         ? ($draft['library'][$section] ?? [])
-        : (in_array($section, ['home', 'review', 'import_wizard', 'stories', 'history', 'reciters', 'releases', 'appearance', 'library_sections', 'account', 'app_settings', 'widget_content', 'library_promo', 'story_titles', 'episode_texts', 'adhkar_groups', 'users', 'audit', 'reports', 'chatgpt', 'cloud', 'fiqh_editor', 'hadith_editor', 'academy', 'catalog', 'relationships', 'topics', 'graph', 'import_center', 'tafsir', 'tafsir_journey', 'journeys', 'design_studio', 'workspace', 'bulk_center', 'recycle_bin', 'cms_registry', 'm3_release', 'pilot', 'media_center', 'library_catalog', 'quran_catalog', 'defaults_catalog', 'worship_catalog'], true)
+        : (in_array($section, ['home', 'review', 'import_wizard', 'stories', 'history', 'reciters', 'releases', 'appearance', 'library_sections', 'account', 'app_settings', 'widget_content', 'library_promo', 'story_titles', 'episode_texts', 'adhkar_groups', 'users', 'audit', 'reports', 'chatgpt', 'cloud', 'fiqh_editor', 'hadith_editor', 'academy', 'catalog', 'relationships', 'topics', 'graph', 'import_center', 'tafsir', 'tafsir_journey', 'journeys', 'design_studio', 'workspace', 'bulk_center', 'recycle_bin', 'cms_registry', 'm3_release', 'pilot', 'media_center', 'publication', 'library_catalog', 'quran_catalog', 'defaults_catalog', 'worship_catalog'], true)
             ? [] : contentRows($draft, $section, $topic));
     $current = null;
     foreach ($rows as $index => $row) {
@@ -1118,6 +1130,7 @@ $adminText = static fn (string $label): string => adminTranslateLabel($label, $a
   <link rel="icon" href="/madar-web/mark.png" type="image/png">
   <link rel="stylesheet" href="/madar-web/brand.css">
   <link rel="stylesheet" href="dashboard.css?v=<?= e((string) @filemtime(__DIR__ . '/dashboard.css')) ?>">
+<?php if ($section === 'publication'): ?><link rel="stylesheet" href="publication.css?v=<?= e((string) @filemtime(__DIR__ . '/publication.css')) ?>"><?php endif; ?>
 <?php if ($section === 'media_center'): ?><link rel="stylesheet" href="media.css?v=<?= e((string) @filemtime(__DIR__ . '/media.css')) ?>"><?php endif; ?>
 <?php if (m2Enabled()): ?><link rel="stylesheet" href="m2-r03.css?v=<?= e((string) @filemtime(__DIR__ . '/m2-r03.css')) ?>"><?php endif; ?>
 <?php if (m2Enabled() && $section === 'design_studio'): ?><link rel="stylesheet" href="m2-design.css?v=<?= e((string) @filemtime(__DIR__ . '/m2-design.css')) ?>"><?php endif; ?>
@@ -1246,14 +1259,14 @@ $adminText = static fn (string $label): string => adminTranslateLabel($label, $a
   <main id="admin-content" tabindex="-1">
     <header class="section-head">
       <div><h1><?= e($adminText($sections[$section])) ?></h1>
-        <?php if (!in_array($section, ['review', 'import_wizard', 'stories', 'releases', 'reports', 'chatgpt', 'cloud', 'fiqh_editor', 'hadith_editor', 'academy', 'catalog', 'relationships', 'topics', 'graph', 'import_center', 'tafsir_journey', 'journeys', 'design_studio', 'workspace', 'bulk_center', 'recycle_bin', 'cms_registry', 'm3_release', 'pilot', 'media_center', 'library_catalog', 'quran_catalog', 'defaults_catalog', 'worship_catalog'], true)): ?>
+        <?php if (!in_array($section, ['review', 'import_wizard', 'stories', 'releases', 'reports', 'chatgpt', 'cloud', 'fiqh_editor', 'hadith_editor', 'academy', 'catalog', 'relationships', 'topics', 'graph', 'import_center', 'tafsir_journey', 'journeys', 'design_studio', 'workspace', 'bulk_center', 'recycle_bin', 'cms_registry', 'm3_release', 'pilot', 'media_center', 'publication', 'library_catalog', 'quran_catalog', 'defaults_catalog', 'worship_catalog'], true)): ?>
           <div class="section-meta">
             <span class="badge <?= $dirty ? 'warn' : 'published' ?>"><?= $dirty ? 'مسودة غير منشورة' : 'المكتبة محدثة' ?></span>
             <span>حجم المسودة <?= e(feedSizeLabel(strlen($state['draft']))) ?></span>
           </div>
         <?php endif; ?>
       </div>
-      <?php if ($dirty && !in_array($section, ['home', 'review', 'import_wizard', 'stories', 'releases', 'reports', 'chatgpt', 'cloud', 'fiqh_editor', 'hadith_editor', 'academy', 'catalog', 'relationships', 'topics', 'graph', 'import_center', 'tafsir_journey', 'journeys', 'design_studio', 'workspace', 'bulk_center', 'recycle_bin', 'cms_registry', 'm3_release', 'pilot', 'media_center', 'library_catalog', 'quran_catalog', 'defaults_catalog', 'worship_catalog'], true)): ?>
+      <?php if ($dirty && !in_array($section, ['home', 'review', 'import_wizard', 'stories', 'releases', 'reports', 'chatgpt', 'cloud', 'fiqh_editor', 'hadith_editor', 'academy', 'catalog', 'relationships', 'topics', 'graph', 'import_center', 'tafsir_journey', 'journeys', 'design_studio', 'workspace', 'bulk_center', 'recycle_bin', 'cms_registry', 'm3_release', 'pilot', 'media_center', 'publication', 'library_catalog', 'quran_catalog', 'defaults_catalog', 'worship_catalog'], true)): ?>
         <?php if (allowedAction($user, 'publish', $section)): ?>
         <form method="post" action="<?= e(route($section, $topic, $edit)) ?>#confirm-action">
           <?php if (m1Enabled()): ?>
@@ -1466,6 +1479,8 @@ $adminText = static fn (string $label): string => adminTranslateLabel($label, $a
       <?php jrnAdminView($db, $jrnPreview); ?>
     <?php elseif ($section === 'media_center'): ?>
       <?php mediaAdminView($db, $user, $mediaResult ?? null); ?>
+    <?php elseif ($section === 'publication'): ?>
+      <?php publicationAdminView($db, $user, $publicationResult ?? null); ?>
     <?php elseif ($section === 'library_catalog'): ?>
       <?php libM4View($db, $user, $libResult ?? null); ?>
     <?php elseif ($section === 'quran_catalog'): ?>

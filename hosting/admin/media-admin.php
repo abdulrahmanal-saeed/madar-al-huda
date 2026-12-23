@@ -255,7 +255,7 @@ function mediaAdminView(PDO $db, array $user, ?array $result = null): void
         <form method="get" class="row" role="search"><input type="hidden" name="section" value="media_center"><?php foreach (['tab', 'folder'] as $keep): if ($filter[$keep] !== '' && $filter[$keep] !== 'all'): ?><input type="hidden" name="<?= $keep ?>" value="<?= e($filter[$keep]) ?>"><?php endif; endforeach; ?>
           <label><?= e(m2L('ابحث بالاسم أو بمكان الاستخدام', 'Search by name or by place of use')) ?> <input type="search" name="q" value="<?= e($filter['q']) ?>"></label>
           <label><?= e(m2L('الترتيب', 'Order')) ?> <select name="sort"><option value=""><?= e(m2L('الاسم', 'Name')) ?></option><option value="size" <?= $filter['sort'] === 'size' ? 'selected' : '' ?>><?= e(m2L('الأكبر حجمًا', 'Largest')) ?></option></select></label>
-          <button><?= e(m2L('ابحث', 'Search')) ?></button></form>
+          <button class="quiet"><?= e(m2L('ابحث', 'Search')) ?></button></form>
         <?php if ($list['rows'] === []): ?><p class="muted"><?= e($filter['tab'] === 'unused' && (mediaLatestScan($db)['status'] ?? '') !== 'complete' ? m2L('لا يُعرف غير المستخدم قبل فحص كامل.', 'Unused files are only known after a complete scan.') : m2L('لا توجد ملفات هنا.', 'No files here.')) ?></p>
         <?php else: ?>
         <?php mediaWorkspaceBulkOpen($filter); ?>
