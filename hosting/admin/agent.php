@@ -511,7 +511,7 @@ function agentTools(string $mode = 'chat'): array
  */
 const M1_AGENT_WRITES = [
     // Library, episodes, articles, widget lines
-    'save_item', 'attach_dua_audio', 'update_episode_text', 'bulk_update_episode_texts', 'update_episode',
+    'save_item', 'order_adhkar_group', 'attach_dua_audio', 'update_episode_text', 'bulk_update_episode_texts', 'update_episode',
     'bulk_update_episode_titles', 'article_commit_import', 'request_publish', 'widget_content_add',
     // Fiqh: a changed source gives the issues that cite it a new draft revision; the published one keeps its own copy
     'fiqh_commit_import', 'fiqh_create_source', 'fiqh_update_source', 'fiqh_bulk_upsert_sources',

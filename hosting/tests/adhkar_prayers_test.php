@@ -43,9 +43,23 @@ $dart = (string) file_get_contents(__DIR__ . '/../../apps/mobile/lib/features/ad
 preg_match("/static const prayers = \[(.*?)\]/", $dart, $m);
 ap(preg_replace('/[\s\']/', '', $m[1] ?? '') === implode(',', array_keys(DHIKR_PRAYERS)), 'the app and the dashboard name the five prayers alike');
 
-// The connector's order tool: listed, a draft write, and closed in restricted mode until reviewed.
+// The order of a group: whole, of adhkar that exist, each once.
+$pair = $content;
+$pair['adhkar']['daily']['entries'][] = ['id' => 'two'] + $entry($content);
+$order = static function (array $entries, string $group = 'after-prayer') use ($pair): array {
+    $_POST = ['group' => $group, 'title_ar' => 'بعد', 'title_en' => 'After', 'entries' => implode("\n", $entries)];
+    try { return changeAdhkarGroups($pair)['adhkar']['daily']; } finally { $_POST = []; }
+};
+ap($order(['two', 'one'])['groups'][0]['entries'] === ['two', 'one'], 'the order is the one given');
+ap(count($order(['two'])['entries']) === 2, 'a dhikr left out of the group stays in the section');
+apRejects(fn () => $order(['one', 'missing']), 'a dhikr that does not exist');
+apRejects(fn () => $order(['one', 'one']), 'a dhikr twice');
+apRejects(fn () => $order([]), 'an empty group');
+apRejects(fn () => $order(['one'], 'missing'), 'an unknown group');
+
+// The connector's order tool: listed, a draft write, and offered in restricted mode since its review (m1_connector_tools_test).
 $tool = array_column(agentTools('dashboard'), null, 'name')['order_adhkar_group'] ?? null;
-ap($tool !== null && $tool['annotations']['readOnlyHint'] === false && !m1AgentTool($tool), 'the order tool writes the draft and stays closed in restricted mode');
+ap($tool !== null && $tool['annotations']['readOnlyHint'] === false && m1AgentTool($tool), 'the order tool writes the draft and is offered in restricted mode');
 ap(isset(AGENT_FIELDS['daily']['prayers']), 'the connector is told about the field');
 
 echo "adhkar prayers: all checks passed\n";
