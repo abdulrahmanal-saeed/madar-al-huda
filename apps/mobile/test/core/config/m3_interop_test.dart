@@ -208,8 +208,8 @@ void main() {
       expect(campaign.layout![3].when!.season, BrandSeason.ramadan);
       expect(campaign.window.isOpen(DateTime(2027, 2, 7)), isFalse);
       expect(campaign.window.isOpen(DateTime(2027, 2, 8)), isTrue);
-      expect(campaign.window.isOpen(DateTime(2027, 3, 9)), isTrue);
-      expect(campaign.window.isOpen(DateTime(2027, 3, 10)), isFalse);
+      expect(campaign.window.isOpen(DateTime(2027, 3, 8)), isTrue);
+      expect(campaign.window.isOpen(DateTime(2027, 3, 9)), isFalse);
       await phone.read(m3ConfigControllerProvider.notifier).refresh();
       expect(answers, hasLength(3), reason: 'the difference was enough');
       expect(

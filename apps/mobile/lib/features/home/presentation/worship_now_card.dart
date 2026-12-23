@@ -11,7 +11,6 @@ import '../../../core/widgets/fit_longest_word.dart';
 import '../../../core/widgets/madar_surfaces.dart';
 import '../../adhkar/data/adhkar_catalog.dart';
 import '../../adhkar/data/adhkar_progress.dart';
-import '../../library/presentation/library_promo_carousel.dart';
 import '../../prayer/domain/prayer_schedule.dart';
 import '../../reminders/application/reminder_settings_controller.dart';
 import '../../worship/domain/worship_moment.dart';
@@ -41,10 +40,7 @@ class WorshipNowCard extends ConsumerWidget {
       now,
       bedtimeMinutes: settings.bedtimeMinutes,
     );
-    // Between remembrance times the library fills the card.
-    if (moment == null) {
-      return inHero ? const SizedBox.shrink() : const LibraryPromoCarousel();
-    }
+    if (moment == null) return const SizedBox.shrink();
     final catalog = ref.watch(adhkarCatalogProvider).asData?.value;
     final group = catalog?.groups
         .where((group) => group.id == moment.groupId)

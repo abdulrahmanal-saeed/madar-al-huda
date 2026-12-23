@@ -28,13 +28,17 @@ typedef RamadanNow = ({
 /// The Gregorian dates of the civil-calendar Ramadan that contains [now],
 /// or of the next one when [upcoming] is true. Local moon sighting can move
 /// the start or end by a day; the screen says so.
-List<DateTime>? ramadanDates(DateTime now, {bool upcoming = false}) {
+List<DateTime>? ramadanDates(
+  DateTime now, {
+  bool upcoming = false,
+  int hijriAdjust = 0,
+}) {
   final today = DateTime.utc(now.year, now.month, now.day);
   DateTime? first;
   // Ramadan is at most ~355 days away.
   for (var offset = upcoming ? 0 : -30; offset <= 360; offset++) {
     final date = today.add(Duration(days: offset));
-    final hijri = civilHijri(date);
+    final hijri = civilHijri(date, adjust: hijriAdjust);
     if (hijri?.month == 9 && hijri?.day == 1) {
       if (!upcoming && date.isAfter(today)) return null;
       first = date;
@@ -43,7 +47,7 @@ List<DateTime>? ramadanDates(DateTime now, {bool upcoming = false}) {
   }
   if (first == null) return null;
   final days = <DateTime>[];
-  for (var date = first; civilHijri(date)?.month == 9;) {
+  for (var date = first; civilHijri(date, adjust: hijriAdjust)?.month == 9;) {
     days.add(date);
     date = date.add(const Duration(days: 1));
   }

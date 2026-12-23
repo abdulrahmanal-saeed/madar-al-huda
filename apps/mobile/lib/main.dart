@@ -24,9 +24,13 @@ import 'core/theme/remote_theme.dart';
 import 'features/academy/data/academy_exam_drafts.dart';
 import 'features/academy/data/academy_reading.dart';
 import 'features/academy/presentation/academy_warm_up.dart';
+import 'features/account/application/account_name.dart';
+import 'features/account/application/account_sync.dart';
+import 'features/account/presentation/account_invite.dart';
 import 'features/adhkar/data/adhkar_layout.dart';
 import 'features/adhkar/data/adhkar_progress.dart';
 import 'features/articles/data/article_reading.dart';
+import 'features/fajr_alarm/application/fajr_alarm_controller.dart';
 import 'features/fiqh/data/fiqh_reading.dart';
 import 'features/hadith/data/hadith_app_data.dart';
 import 'features/hadith/data/hadith_favorites.dart';
@@ -44,12 +48,14 @@ import 'features/quran/data/recitation_resume.dart';
 import 'features/quran/presentation/mushaf_auto_download.dart';
 import 'features/reminders/application/reminder_settings_controller.dart';
 import 'features/reminders/data/reminder_scheduler.dart';
+import 'features/reminders/presentation/exact_alarm_prompt.dart';
 import 'features/settings/data/settings_repository.dart';
 import 'features/settings/presentation/app_update_widgets.dart';
 import 'features/tafsir/application/tafsir_providers.dart';
 import 'features/tafsir/presentation/tafsir_auto_download.dart';
 import 'features/tafsir_journey/domain/journey_progress.dart';
 import 'features/tasbih/application/tasbih_controller.dart';
+import 'features/travel/application/travel_mode.dart';
 import 'features/worship/application/worship_location.dart';
 import 'features/worship/data/daily_reading_plan.dart';
 import 'features/worship/data/khatma.dart';
@@ -105,6 +111,8 @@ Future<void> runMadar({List<Override> overrides = const []}) async {
         if (defaultTargetPlatform == TargetPlatform.android)
           reminderSchedulerProvider.overrideWithValue(LocalReminderScheduler()),
         if (defaultTargetPlatform == TargetPlatform.android)
+          fajrAlarmDeviceProvider.overrideWithValue(const PhoneFajrAlarm()),
+        if (defaultTargetPlatform == TargetPlatform.android)
           prayerWidgetProvider.overrideWithValue(HomePrayerWidget()),
         if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android)
           downloadNoticesProvider.overrideWithValue(
@@ -138,6 +146,8 @@ final Set<String> storageAllowList = {
   ...SettingsRepository.keys,
   WorshipLocationController.cityKey,
   WorshipLocationController.placeKey,
+  TravelModeController.key,
+  FajrAlarmController.key,
   PrayerMethodChoice.key,
   WorshipLocationController.deviceLocationKey,
   WorshipLocationController.lastDevicePointKey,
@@ -146,6 +156,9 @@ final Set<String> storageAllowList = {
   WidgetStyleSetting.key,
   IqamaOverrides.key,
   HadithFavorites.key,
+  AccountSyncController.key,
+  AccountName.key,
+  AccountInviteDismissed.key,
   AcademyTextScale.key,
   AcademyExamDrafts.key,
   HadithTextScale.key,
@@ -173,6 +186,7 @@ final Set<String> storageAllowList = {
   KhatmaGoalController.key,
   'quran.reciter.v1',
   firstRunDoneKey,
+  exactAlarmAskedKey,
   lastRecitationKey,
   ContentNewsPreference.key,
   TafsirPreference.key,

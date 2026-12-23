@@ -15,9 +15,11 @@ import '../features/academy/presentation/academy_made_screen.dart';
 import '../features/academy/presentation/academy_quiz_screen.dart';
 import '../features/academy/presentation/academy_screen.dart';
 import '../features/academy/presentation/academy_track_screen.dart';
+import '../features/account/presentation/account_backup_screen.dart';
 import '../features/adhkar/presentation/adhkar_screen.dart';
 import '../features/articles/presentation/articles_screen.dart';
 import '../features/downloads/presentation/download_center_screen.dart';
+import '../features/fajr_alarm/presentation/fajr_alarm_screen.dart';
 import '../features/feedback/feedback_screen.dart';
 import '../features/fiqh/presentation/fiqh_screen.dart';
 import '../features/hadith/presentation/hadith_screen.dart';
@@ -32,6 +34,7 @@ import '../features/learning/presentation/prophet_stories_screen.dart';
 import '../features/library/presentation/library_hub_screen.dart';
 import '../features/library/presentation/links_section_screen.dart';
 import '../features/names/names_screen.dart';
+import '../features/prayer/presentation/prayer_month_screen.dart';
 import '../features/prayer/presentation/prayer_times_screen.dart';
 import '../features/qibla/presentation/qibla_screen.dart';
 import '../features/quran/data/mushaf_edition.dart';
@@ -47,8 +50,11 @@ import '../features/tafsir_journey/data/journey_repository.dart';
 import '../features/tafsir_journey/domain/journey_progress.dart';
 import '../features/tafsir_journey/presentation/tafsir_journey_screen.dart';
 import '../features/tasbih/presentation/tasbih_screen.dart';
+import '../features/tools/presentation/tools_screen.dart';
+import '../features/travel/presentation/travel_screen.dart';
 import '../features/worship/presentation/daily_reading_card.dart';
 import '../features/worship/presentation/worship_hub_screen.dart';
+import '../features/worship_log/presentation/progress_screen.dart';
 import '../features/zakat/presentation/zakat_screen.dart';
 import 'app_shell.dart';
 import 'look_gallery.dart';
@@ -192,6 +198,13 @@ GoRouter buildAppRouter({
                       showLocationOnOpen:
                           state.uri.queryParameters['location'] == '1',
                     ),
+                    routes: [
+                      _child(
+                        AppRoutes.prayerMonth,
+                        AppRoutes.prayerTimes,
+                        const PrayerMonthScreen(),
+                      ),
+                    ],
                   ),
                   _child(
                     AppRoutes.qibla,
@@ -402,6 +415,35 @@ GoRouter buildAppRouter({
         parentNavigatorKey: rootNavigatorKey,
         builder: (_, _) =>
             const AppNavigationFrame(index: 4, child: StatsScreen()),
+      ),
+      GoRoute(
+        path: AppRoutes.progress,
+        parentNavigatorKey: rootNavigatorKey,
+        builder: (_, _) =>
+            const AppNavigationFrame(index: 0, child: ProgressScreen()),
+      ),
+      GoRoute(
+        path: AppRoutes.travel,
+        parentNavigatorKey: rootNavigatorKey,
+        builder: (_, _) =>
+            const AppNavigationFrame(index: 0, child: TravelScreen()),
+      ),
+      GoRoute(
+        path: AppRoutes.accountBackup,
+        parentNavigatorKey: rootNavigatorKey,
+        builder: (_, _) => const AccountBackupScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.fajrAlarm,
+        parentNavigatorKey: rootNavigatorKey,
+        builder: (_, _) =>
+            const AppNavigationFrame(index: 0, child: FajrAlarmScreen()),
+      ),
+      GoRoute(
+        path: AppRoutes.tools,
+        parentNavigatorKey: rootNavigatorKey,
+        builder: (_, _) =>
+            const AppNavigationFrame(index: 0, child: ToolsScreen()),
       ),
       GoRoute(
         path: AppRoutes.memorize,

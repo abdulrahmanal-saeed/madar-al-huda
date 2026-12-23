@@ -59,13 +59,24 @@ $approve = static function (string $id) use ($db, $owner, $look, $T): array {
 
 // ---- Templates and dates
 $today = '2026-12-22';
-$expect = ['ramadan' => ['2027-02-08', '2027-03-09'], 'fitr' => ['2027-03-10', '2027-03-12'], 'hajj' => ['2027-05-08', '2027-05-20'], 'adha' => ['2027-05-17', '2027-05-20']];
+$expect = ['ramadan' => ['2027-02-08', '2027-03-08'], 'fitr' => ['2027-03-09', '2027-03-11'], 'hajj' => ['2027-05-07', '2027-05-19'], 'adha' => ['2027-05-16', '2027-05-19']];
 foreach ($expect as $t => [$from, $to]) { $c = campaignTemplate($t, $today); ct(campaignNext($c['window'], $today) === ['from' => $from, 'to' => $to], "$t: " . json_encode(campaignNext($c['window'], $today))); ct($c['window']['year'] === 1448, "$t is this season only"); }
-ct(campaignNext(campaignTemplate('ramadan', $today)['window'], '2027-03-10') === null, 'a season of one year does not come back');
+ct(campaignNext(campaignTemplate('ramadan', $today)['window'], '2027-03-09') === null, 'a season of one year does not come back');
 $hajj = campaignTemplate('hajj', $today); $adha = campaignTemplate('adha', $today);
-foreach (['2027-05-16' => $hajj['id'], '2027-05-17' => $adha['id'], '2027-05-20' => $adha['id'], '2027-05-21' => null] as $day => $id) ct(campaignShown([$hajj, $adha], $day)['id'] === $id, "the higher priority shows on $day");
+foreach (['2027-05-15' => $hajj['id'], '2027-05-16' => $adha['id'], '2027-05-19' => $adha['id'], '2027-05-20' => null] as $day => $id) ct(campaignShown([$hajj, $adha], $day)['id'] === $id, "the higher priority shows on $day");
 ct(campaignShown([], '2027-02-10') === ['kind' => 'season', 'id' => 'ramadan'], 'no campaign: the built-in season stays');
 ct(campaignShown([], '2027-02-10', false) === ['kind' => 'ordinary', 'id' => null], 'decorations off: ordinary');
+
+// Build 7 counts with the older calendar: the owner is told its days, and only when they differ.
+error_reporting(E_ALL & ~E_WARNING);   // storage.php names ROOT again; the temporary one above stays
+require_once __DIR__ . '/../admin/campaign-admin.php';
+error_reporting(E_ALL);
+ct(ROOT === $root, 'the temporary folder');
+$older = static fn (array $w, string $day = '2026-12-22'): string => (string) campaignOlderNote($w, $day);
+ct(str_contains($older(campaignTemplate('ramadan', $today)['window']), '2027-03-09') && str_contains($older(campaignTemplate('fitr', $today)['window']), '2027-03-12'), 'Ramadan and the Eid end a day later on build 7');
+ct($older(['type' => 'dates', 'from' => '2027-02-08', 'to' => '2027-03-08']) === '', 'days by date are the same everywhere');
+ct($older(['type' => 'hijri', 'from' => '12-01', 'to' => '12-13', 'year' => 1449], '2028-01-01') === '', 'no word when both calendars agree');
+ct(campaignOlderCalendar($db, 'play/android') && !campaignOlderCalendar($db, 'web/web'), 'only phones from Google Play may hold build 7');
 
 // ---- The draft
 $old = m3Draft($db);
@@ -120,6 +131,22 @@ $edit($r, ['banners' => [$banner(['asset' => $wide])]]);
 $edit($r, ['enabled' => false]);
 ct(str_contains($problems($r), 'موقوفة'), 'a campaign that is off');
 $edit($r, ['enabled' => true]);
+
+// ---- A screen that only newer builds know
+$edit($r, ['banners' => [$banner(['route' => '/worship/fajr-alarm'])]]);
+ct(str_contains($problems($r), '/worship/fajr-alarm') && str_contains($problems($r), 'من نسخة 8'), 'a banner to a screen that build 7 does not have');
+ct(implode(' ', campaignPlan($db, $r, 'web/web', 'publish')['problems']) === '', 'the web app is always the newest');
+$look($r);
+ct(campaignPreview($db, $owner, $r, $T, 'publish')['confirmation'] === null, 'so it cannot be approved');
+refused(fn () => m3CreateRelease($db, $owner, 'play', 'android', 7, null, 'design'), '/worship/fajr-alarm', 'nor signed with the whole design');
+ct((int) $db->query('SELECT COUNT(*) FROM m3_releases')->fetchColumn() === 0, 'and nothing is left behind');
+$staged = m3CreateRelease($db, $owner, 'play', 'android', 8, null, 'design');
+ct((int) $staged['release']['min_app_build'] === 8, 'a release for build 8 and later may open it');
+m3RevokeRelease($db, $owner, (int) $staged['release']['generation'], 'test');
+$edit($r, ['banners' => [$banner(['asset' => $wide])]]);
+$shortcut = ['home' => ['shortcuts' => [['id' => 'x', 'route' => '/tools']]]];
+ct(count(m3RouteBuildProblems($shortcut, 'play', 0)) === 1 && m3RouteBuildProblems($shortcut, 'play', 8) === [] && m3RouteBuildProblems($shortcut, 'dev', 0) === [], 'any link of the design is looked at');
+ct(m3RouteBuildProblems(['a' => '/worship', 'b' => '/tools/x', 'c' => 7], 'play', 0) === [], 'and only the new ones');
 
 // ---- Approval: seen first, exact, once
 $p = campaignPreview($db, $owner, $r, $T, 'publish');

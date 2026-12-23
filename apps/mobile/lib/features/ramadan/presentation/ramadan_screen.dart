@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart' show DateFormat;
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/content/library_defaults.dart';
 import '../../../core/localization/l10n_extension.dart';
 import '../../../core/localization/numbers.dart';
 import '../../../core/routing/app_routes.dart';
@@ -23,7 +24,10 @@ import '../domain/ramadan.dart';
 /// without a location.
 final ramadanDaysProvider = Provider.autoDispose
     .family<List<RamadanDay>?, DateTime>((ref, now) {
-      final dates = ramadanDates(now);
+      final dates = ramadanDates(
+        now,
+        hijriAdjust: ref.watch(hijriAdjustProvider),
+      );
       if (dates == null) return null;
       final place = ref.watch(prayerPlaceProvider);
       if (place == null) return null;
@@ -172,7 +176,13 @@ class _RamadanScreenState extends ConsumerState<RamadanScreen> {
     final location = ref.watch(worshipLocationProvider);
     final edition = ref.watch(mushafEditionProvider).asData?.value;
     final state = days == null ? null : ramadanNow(days, now);
-    final upcoming = days == null ? ramadanDates(now, upcoming: true) : null;
+    final upcoming = days == null
+        ? ramadanDates(
+            now,
+            upcoming: true,
+            hijriAdjust: ref.watch(hijriAdjustProvider),
+          )
+        : null;
     final highlight = MadarCategory.now.colors(theme.brightness).background;
 
     return Scaffold(

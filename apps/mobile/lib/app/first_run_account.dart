@@ -183,9 +183,11 @@ class _FirstRunAccountState extends ConsumerState<FirstRunAccount> {
   }
 }
 
-const _privacyAr = 'لا نعرض اسمك لأحد. أذكارك وقراءتك تبقى على جهازك.';
+const _privacyAr =
+    'لا نعرض اسمك لأحد. يبقى تقدمك على جهازك ما لم توافق على حفظه في حسابك.';
 const _privacyEn =
-    'We never show your name. Your adhkar and reading stay on your device.';
+    'We never show your name. Your progress stays on your device unless you '
+    'agree to keep it in your account.';
 
 /// The design's privacy promise under the welcome text.
 class _PrivacyNote extends StatelessWidget {

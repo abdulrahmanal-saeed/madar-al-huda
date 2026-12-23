@@ -25,6 +25,7 @@ M1 كان يخفي 38 أداة. رجع 34، وبقي 4 مقفولة. يظهر ل
 | الأدوات | لماذا لا تمس المنشور |
 |---|---|
 | `attach_dua_audio` | يكتب في مسودة المكتبة |
+| `order_adhkar_group` | أُضيفت بعد M5 بقرار المالك «افتحها» (23 ديسمبر 2026). ترتّب مجموعة أذكار في مسودة المكتبة، وترجّع الترتيب السابق، ولا تحذف ذكرًا |
 | `fiqh_create_source`، `fiqh_update_source`، `fiqh_bulk_upsert_sources` | المسألة المتأثرة تأخذ مسودة جديدة. المنشور يقرأ نسخته ومعها نسخة المصدر وقت النشر |
 | `hadith_commit_import`، `hadith_commit_relationships`، `hadith_commit_reviews` | مسودات. الاعتماد والحقوق والنشر لإنسان من اللوحة |
 | `academy_drive_scan`، `academy_drive_job_step`، `academy_drive_job_control`، `academy_drive_reclassify` | تقرأ Drive وتحدّث قوائم العمل الداخلية |

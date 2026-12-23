@@ -371,7 +371,9 @@ void main() {
     });
 
     for (final scale in [1.0, 1.5, 2.0]) {
-      testWidgets('text × $scale stays above the action', (tester) async {
+      testWidgets('text × $scale keeps beside the action, inside the strip', (
+        tester,
+      ) async {
         tester.view.devicePixelRatio = 1;
         tester.view.physicalSize = const Size(360, 800);
         tester.platformDispatcher.textScaleFactorTestValue = scale;
@@ -400,9 +402,15 @@ void main() {
         );
         await tester.pump();
         expect(tester.takeException(), isNull);
-        final count = tester.getRect(find.text('6 episodes'));
+        final strip = tester.getRect(find.byKey(const Key('library-promo')));
+        final title = tester.getRect(find.text('Adam, peace be upon him'));
         final action = tester.getRect(find.text('Listen or read'));
-        expect(count.bottom, lessThanOrEqualTo(action.top));
+        expect(title.right, lessThanOrEqualTo(action.left));
+        for (final part in [title, action]) {
+          expect(part.top, greaterThanOrEqualTo(strip.top));
+          expect(part.bottom, lessThanOrEqualTo(strip.bottom));
+        }
+        if (scale == 1.0) expect(strip.height, 88);
       });
     }
 

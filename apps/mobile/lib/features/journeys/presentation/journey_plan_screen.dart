@@ -296,7 +296,7 @@ class _SlotTile extends StatelessWidget {
           '${decimalFormat(language).format(minutes)} دقيقة',
           '${decimalFormat(language).format(minutes)} min',
         ),
-      if (slot.state == JourneySlotState.skipped)
+      if (slot.state == JourneySlotState.skipped && !slot.mayNotApply)
         journeyCopy(context, 'لا تنطبق هذا العام', 'Not this year')
       else if (slot.mayNotApply)
         journeyCopy(

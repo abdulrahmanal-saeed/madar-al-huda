@@ -13,6 +13,14 @@ final googleAccountUserProvider = StreamProvider.autoDispose<User?>((ref) {
       : auth.onAuthStateChange.map((state) => state.session?.user);
 });
 
+/// Who is signed in now, or null for a guest.
+final signedInUserProvider = Provider.autoDispose<User?>((ref) {
+  final session = ref.watch(googleAccountUserProvider);
+  return session.hasValue
+      ? session.value
+      : ref.watch(googleAuthProvider)?.currentUser;
+});
+
 Future<GoTrueClient?> initializeGoogleAccount() async {
   if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return null;
 

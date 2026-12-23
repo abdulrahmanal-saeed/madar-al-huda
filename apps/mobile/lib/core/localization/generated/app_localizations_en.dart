@@ -1037,7 +1037,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get increaseReadingPace => 'More pages per session';
 
   @override
-  String get homeApproximateHijriDate => 'Approximate civil Hijri date';
+  String get homeApproximateHijriDate => 'Hijri date, Umm al-Qura calendar';
 
   @override
   String get radioPlay => 'Play live radio';
@@ -1107,7 +1107,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get homeNowAfterPrayer => 'Right after the prayer';
 
   @override
-  String get homeNowEvening => 'After Isha · time for the evening remembrance';
+  String get homeNowEvening =>
+      'After Maghrib · time for the evening remembrance';
 
   @override
   String get homeNowBedtime => 'Before you sleep';
@@ -1159,7 +1160,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get remindersEvening => 'Evening remembrance';
 
   @override
-  String get remindersEveningSubtitle => '15 minutes after Isha';
+  String get remindersEveningSubtitle => '15 minutes after Maghrib';
 
   @override
   String get remindersAfterPrayer => 'Remembrance after prayer';
@@ -1223,6 +1224,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get remindersExactAlarmAllow => 'Allow';
+
+  @override
+  String get exactAlarmPromptTitle => 'Get reminders on time';
+
+  @override
+  String get exactAlarmPromptBody =>
+      'Android asks for a separate permission called “Alarms & reminders”. Without it, the adhan, reminders and the Fajr alarm may be late.\n\nIts page opens in your phone’s settings: turn it on, then come back to the app.';
 
   @override
   String get remindersNeedsLocation =>
@@ -1377,7 +1385,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get ramadanImsakNote =>
-      'Imsak is 10 minutes before Fajr. Days follow the civil Hijri calendar and may differ by a day from local moon sighting.';
+      'Imsak is 10 minutes before Fajr. Days follow the Umm al-Qura calendar and may differ by a day from local moon sighting.';
 
   @override
   String get ramadanColumnDay => 'Day';
@@ -1728,7 +1736,57 @@ class AppLocalizationsEn extends AppLocalizations {
   String get homeRadio => 'Radio';
 
   @override
-  String get prayerSettingsTitle => 'Calculation';
+  String get nightTimesTitle => 'Night and disapproved times';
+
+  @override
+  String get nightMiddle => 'Middle of the night';
+
+  @override
+  String get nightLastThird => 'Last third';
+
+  @override
+  String get disapprovedTitle => 'When voluntary prayer is not offered';
+
+  @override
+  String get disapprovedAfterSunrise => 'As the sun rises';
+
+  @override
+  String get disapprovedMidday => 'Just before Dhuhr';
+
+  @override
+  String get disapprovedBeforeSunset => 'As the sun sets';
+
+  @override
+  String get disapprovedNow => 'Now';
+
+  @override
+  String get disapprovedNote =>
+      'Sahih Muslim 831. The minutes are estimates. It also covers the time after the Fajr prayer until the sun has risen, and after the Asr prayer until sunset (Al-Bukhari 586). A missed obligatory prayer is made up at any time.';
+
+  @override
+  String get prayerSettingsRow => 'Times and iqama settings';
+
+  @override
+  String get prayerMonthTitle => 'Monthly prayer times';
+
+  @override
+  String get prayerMonthSubtitle =>
+      'A Gregorian or Hijri table to read and share';
+
+  @override
+  String get prayerMonthShare => 'Share the table';
+
+  @override
+  String get prayerMonthPrevious => 'Previous month';
+
+  @override
+  String get prayerMonthNext => 'Next month';
+
+  @override
+  String get calendarGregorian => 'Gregorian';
+
+  @override
+  String get calendarHijri => 'Hijri';
 
   @override
   String get prayerPreviousDay => 'Previous day';
@@ -1927,8 +1985,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get statsTitle => 'My statistics';
 
   @override
-  String get statsPrivate =>
-      'Worked out from what this phone keeps; nothing is sent anywhere.';
+  String get statsPrivate => 'Worked out on your phone from your own progress.';
 
   @override
   String get statsReading => 'Quran reading';
@@ -2103,7 +2160,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get firstRunAccountBody =>
-      'Sign in to keep your Academy and khatma progress and take it to any device. You can start as a guest and sign in later.';
+      'Sign in to keep your prayer, Academy and khatma progress and take it to any device. You can start as a guest and sign in later.';
 
   @override
   String get firstRunContinueAsGuest => 'Continue as a guest';
@@ -3013,7 +3070,7 @@ class AppLocalizationsEn extends AppLocalizations {
       other: '$count questions',
       one: '1 question',
     );
-    return '$_temp0. Pass mark $mark. Taking the exam needs an internet connection; your result is kept on this device only.';
+    return '$_temp0. Pass mark $mark. Taking the exam needs an internet connection; your result is kept with your progress.';
   }
 
   @override
@@ -3280,7 +3337,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get academyActivitySavedOnDevice =>
-      'What you write is saved on this device only, so you can come back to it.';
+      'What you write is saved on this device, and in your account if you keep your progress there.';
 
   @override
   String get academyActivityHideKey => 'Hide the model answer';
@@ -3533,7 +3590,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get academyAccountPromptBody =>
-      'You can sign in with Google. Academy progress and certificates stay on this device.';
+      'Sign in with Google to keep your lessons, results and certificates and find them on any device. Nothing is uploaded until you agree.';
 
   @override
   String get academyAccountPromptLater => 'Not now';
@@ -3800,7 +3857,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get remindersSeasonsSubtitle =>
-      'Dhul-Hijjah, Arafah, the two Eids and the last ten of Ramadan, by the calculated Hijri calendar';
+      'Dhul-Hijjah, Arafah, the two Eids and the last ten of Ramadan, by the Umm al-Qura calendar';
 
   @override
   String get widgetStyleTitle => 'Home-screen widget style';
@@ -4134,4 +4191,596 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get zakatReferenceOpen => 'Open the source';
+
+  @override
+  String get logProgressTitle => 'My progress';
+
+  @override
+  String get logTodayTitle => 'Today\'s prayers';
+
+  @override
+  String get logPrivate =>
+      'What you note here is yours alone and is kept on your phone.';
+
+  @override
+  String get logUnavailable => 'The tracker is not available on this device.';
+
+  @override
+  String get logToday => 'Today';
+
+  @override
+  String get logDayBefore => 'Previous day';
+
+  @override
+  String get logDayAfter => 'Next day';
+
+  @override
+  String get logMonthBefore => 'Previous month';
+
+  @override
+  String get logMonthAfter => 'Next month';
+
+  @override
+  String get logMonthTitle => 'Month';
+
+  @override
+  String get logOnTime => 'On time';
+
+  @override
+  String get logCongregation => 'In congregation';
+
+  @override
+  String get logLate => 'Late';
+
+  @override
+  String get logMissed => 'Missed';
+
+  @override
+  String get logNotNoted => 'Not noted';
+
+  @override
+  String get logNotYet => 'Not yet due';
+
+  @override
+  String get logClear => 'Remove the note';
+
+  @override
+  String get logMissedSaved => 'Noted. Add it to the ones to make up?';
+
+  @override
+  String get logAddToQada => 'Add to make up';
+
+  @override
+  String get logMakeUpSaved => 'Noted. Take a day off the ones to make up?';
+
+  @override
+  String get logTakeFromQada => 'Take a day off';
+
+  @override
+  String get logSunnahHeading => 'Voluntary prayers (optional)';
+
+  @override
+  String get logFastHeading => 'Fasting';
+
+  @override
+  String get logFastRecommended => 'Fasting is recommended on this day.';
+
+  @override
+  String logFastDays(String count) {
+    return 'Days fasted: $count';
+  }
+
+  @override
+  String logDayPrayers(String count) {
+    return 'Prayers noted: $count';
+  }
+
+  @override
+  String get logExcused => 'Excused day';
+
+  @override
+  String get logExcusedHint =>
+      'Its prayers are not counted as missed. Stays on this device.';
+
+  @override
+  String get logExcusedToday => 'Today is an excused day.';
+
+  @override
+  String logAcademyLessons(int count, String number) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$number lessons completed',
+      one: '1 lesson completed',
+      zero: 'No lessons completed yet',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get qadaTitle => 'To make up';
+
+  @override
+  String get qadaFast => 'Fasting';
+
+  @override
+  String get qadaPrayers => 'Prayers';
+
+  @override
+  String get qadaMadeUp => 'Made one up';
+
+  @override
+  String get qadaAddOne => 'Add one';
+
+  @override
+  String get qadaCalculator => 'Estimate calculator';
+
+  @override
+  String get qadaYears => 'Years';
+
+  @override
+  String get qadaMonths => 'Months';
+
+  @override
+  String get qadaExcusedDays => 'Excused days a month';
+
+  @override
+  String qadaLess(String label) {
+    return 'Less: $label';
+  }
+
+  @override
+  String qadaMore(String label) {
+    return 'More: $label';
+  }
+
+  @override
+  String get qadaPrayerAmount => 'Number for each of the five prayers';
+
+  @override
+  String get qadaFastAmount => 'Number of days';
+
+  @override
+  String get qadaEstimateNote =>
+      'This only estimates the number, and you can change it before adding. For the ruling in your case, ask a scholar.';
+
+  @override
+  String get fastRamadan => 'Ramadan';
+
+  @override
+  String get fastVoluntary => 'Voluntary';
+
+  @override
+  String get fastMakeUp => 'Make-up';
+
+  @override
+  String get fastMissed => 'Did not fast';
+
+  @override
+  String get sunnahNowTitle => 'Sunnahs of this time';
+
+  @override
+  String get sunnahDone => 'Done';
+
+  @override
+  String sunnahFastDay(String day) {
+    return 'Fasting on $day';
+  }
+
+  @override
+  String get sunnahFajrRawatib => 'Sunnah of Fajr';
+
+  @override
+  String get sunnahDuha => 'Duha prayer';
+
+  @override
+  String get sunnahDhuhrRawatib => 'Sunnah of Dhuhr';
+
+  @override
+  String get sunnahMaghribRawatib => 'Sunnah of Maghrib';
+
+  @override
+  String get sunnahIshaRawatib => 'Sunnah of Isha';
+
+  @override
+  String get sunnahWitr => 'Witr';
+
+  @override
+  String get sunnahNightPrayer => 'Night prayer';
+
+  @override
+  String get sunnahKahf => 'Surah Al-Kahf';
+
+  @override
+  String get reminderActionLogPrayer => 'Note the prayer';
+
+  @override
+  String get toolsTitle => 'All tools';
+
+  @override
+  String get toolsAll => 'All tools';
+
+  @override
+  String get toolsSearch => 'Search for a tool or page';
+
+  @override
+  String get toolsNothing => 'Nothing found. Try another word.';
+
+  @override
+  String get toolsPrayer => 'Prayer and fasting';
+
+  @override
+  String get toolsLearning => 'Learning';
+
+  @override
+  String get toolsMore => 'More';
+
+  @override
+  String get travelTitle => 'Travel mode';
+
+  @override
+  String get travelOn => 'I am travelling';
+
+  @override
+  String get travelHint =>
+      'You switch it on and off. The app does not follow your location or decide that you are a traveller.';
+
+  @override
+  String get travelHere => 'Where you are';
+
+  @override
+  String get travelHome => 'Home';
+
+  @override
+  String get travelSetHome => 'Set this place as home';
+
+  @override
+  String get travelDuas => 'Travel supplications';
+
+  @override
+  String get travelLogHint =>
+      'When you note a prayer in My progress you can say that you shortened or joined it.';
+
+  @override
+  String get travelShortened => 'Shortened';
+
+  @override
+  String get travelJoined => 'Joined';
+
+  @override
+  String get fajrAlarmTitle => 'Fajr alarm';
+
+  @override
+  String get fajrAlarmOn => 'Turn the alarm on';
+
+  @override
+  String get fajrAlarmHint =>
+      'It rings at alarm volume until you stop it, and is separate from the adhan reminder.';
+
+  @override
+  String fajrAlarmNext(String when) {
+    return 'Next alarm: $when';
+  }
+
+  @override
+  String get fajrAlarmNoDays => 'Choose at least one day.';
+
+  @override
+  String get fajrAlarmWhen => 'Alarm time';
+
+  @override
+  String get fajrAlarmAtFajr => 'At Fajr';
+
+  @override
+  String get fajrAlarmBeforeFajr => 'Before Fajr';
+
+  @override
+  String get fajrAlarmBeforeSunrise => 'Before sunrise';
+
+  @override
+  String fajrAlarmMinutes(String count) {
+    return '$count minutes earlier';
+  }
+
+  @override
+  String get fajrAlarmDays => 'Days';
+
+  @override
+  String get fajrAlarmSound => 'Sound';
+
+  @override
+  String get fajrAlarmLoud => 'Loud alarm';
+
+  @override
+  String get fajrAlarmFullVolume => 'Ring at full volume';
+
+  @override
+  String get fajrAlarmFullVolumeHint =>
+      'Rings at the loudest level even when the phone is on silent, then puts your volume back. Do Not Disturb may block it if it doesn’t allow alarms.';
+
+  @override
+  String get fajrAlarmTone => 'A short repeating tone';
+
+  @override
+  String get fajrAlarmAdhanFajr => 'Fajr adhan, Malmö Mosque';
+
+  @override
+  String get fajrAlarmPreview => 'Listen';
+
+  @override
+  String get fajrAlarmStopPreview => 'Stop listening';
+
+  @override
+  String get fajrAlarmGradual => 'Grow louder gradually';
+
+  @override
+  String get fajrAlarmGradualHint => 'Over half a minute';
+
+  @override
+  String get fajrAlarmTask => 'How to stop it';
+
+  @override
+  String get fajrAlarmTaskNone => 'A stop button';
+
+  @override
+  String get fajrAlarmTaskMaths => 'A sum';
+
+  @override
+  String get fajrAlarmTaskShake => 'Shake the phone';
+
+  @override
+  String get fajrAlarmTaskPhrase => 'Type a short dhikr';
+
+  @override
+  String get fajrAlarmTaskNote =>
+      'After a minute of ringing a plain stop button always appears.';
+
+  @override
+  String get fajrAlarmSnoozes => 'Snoozes allowed';
+
+  @override
+  String get fajrAlarmSnoozeNone => 'None';
+
+  @override
+  String fajrAlarmSnoozeHint(String count) {
+    return 'Each snooze lasts $count minutes';
+  }
+
+  @override
+  String get fajrAlarmAwakeCheck => 'Ask me after I stop it';
+
+  @override
+  String get fajrAlarmAwakeCheckHint =>
+      'Asks after 5 minutes whether you are up, and rings once more if you do not answer within 3 minutes.';
+
+  @override
+  String get fajrAlarmTry => 'Try the alarm now';
+
+  @override
+  String get fajrAlarmTryHint =>
+      'It rings on this phone for one minute at most.';
+
+  @override
+  String get fajrAlarmNeedsCity =>
+      'Choose your city so the time of Fajr is known.';
+
+  @override
+  String get fajrAlarmNeedsNotices =>
+      'Notifications are off for the app, so the alarm\'s screen will not appear.';
+
+  @override
+  String get fajrAlarmNeedsExact =>
+      'The alarm needs “Alarms & reminders” access: without it, it may be very late or not ring while the phone is locked.';
+
+  @override
+  String get fajrAlarmNeedsScreen =>
+      'Without full-screen access the alarm shows as a notice with sound and does not open over the lock.';
+
+  @override
+  String get fajrAlarmNoVolume =>
+      'The phone\'s alarm volume is zero, so you will not hear it. Raise it in the sound settings.';
+
+  @override
+  String get fajrAlarmAllow => 'Allow';
+
+  @override
+  String get fajrAlarmRingingBody => 'Prayer is better than sleep';
+
+  @override
+  String get fajrAlarmStop => 'Stop the alarm';
+
+  @override
+  String get fajrAlarmOpenTask => 'Open the alarm';
+
+  @override
+  String fajrAlarmSnoozeFor(String count) {
+    return 'Snooze for $count minutes';
+  }
+
+  @override
+  String get fajrAlarmStopAnyway => 'Stop without the task';
+
+  @override
+  String get fajrAlarmTryAgain => 'Try again';
+
+  @override
+  String get fajrAlarmDelete => 'Delete a digit';
+
+  @override
+  String get fajrAlarmConfirm => 'Confirm';
+
+  @override
+  String get fajrAlarmShakeHint =>
+      'Shake the phone until the number reaches zero';
+
+  @override
+  String get fajrAlarmWriteHint => 'Type';
+
+  @override
+  String get fajrAlarmPhrase => 'La ilaha illa Allah';
+
+  @override
+  String get fajrAlarmQuestion => 'Are you up?';
+
+  @override
+  String get fajrAlarmQuestionBody =>
+      'If you do not answer within 3 minutes the alarm rings again.';
+
+  @override
+  String get fajrAlarmAwake => 'Yes, I am up';
+
+  @override
+  String get accountBackupTitle => 'Keep your progress in your account';
+
+  @override
+  String get accountBackupBody =>
+      'Find your progress again on a new phone or a second device. Nothing is uploaded until you agree, and you can stop or delete it at any time.';
+
+  @override
+  String get accountBackupKept => 'Kept in your account';
+
+  @override
+  String get accountBackupWorship =>
+      'The prayers, fasts, sunnahs and make-ups you note';
+
+  @override
+  String get accountBackupAcademy =>
+      'Academy: lessons, your answers and what you wrote in them, exam results and certificates';
+
+  @override
+  String get accountBackupQuran =>
+      'Quran: bookmarks and their notes, last position, khatma and memorization';
+
+  @override
+  String get accountBackupAdhkar =>
+      'Your progress in adhkar, tasbih and journeys';
+
+  @override
+  String get accountBackupReading =>
+      'Hadith, fiqh and articles: favorites, what you read and what you memorize';
+
+  @override
+  String get accountBackupName => 'Your name as shown in the app';
+
+  @override
+  String get accountBackupNever => 'Never uploaded';
+
+  @override
+  String get accountBackupNeverBody =>
+      'Your location and city, reminders and alarm, downloads, and display settings.';
+
+  @override
+  String get accountBackupExcuse => 'Keep excused days too';
+
+  @override
+  String get accountBackupExcuseHint =>
+      'They stay on this phone unless you turn this on.';
+
+  @override
+  String get accountBackupProtection =>
+      'Each account sees only its own data, and it is encrypted on the way. It is not end-to-end encrypted: the app\'s operator could technically reach it.';
+
+  @override
+  String get accountBackupOther =>
+      'This phone\'s progress was kept in another account. If you agree, it is added to this one.';
+
+  @override
+  String get accountBackupAgree => 'Keep my progress';
+
+  @override
+  String get accountBackupLater => 'Not now';
+
+  @override
+  String get accountPrivacyPolicy => 'Privacy policy';
+
+  @override
+  String get accountSyncOn => 'Your progress is kept in your account';
+
+  @override
+  String get accountSyncOff => 'Your progress is on this phone only';
+
+  @override
+  String get accountSyncOffHint => 'Tap to keep it in your account.';
+
+  @override
+  String get accountSyncRunning => 'Saving…';
+
+  @override
+  String get accountSyncNever => 'Not saved yet.';
+
+  @override
+  String accountSyncLast(String when) {
+    return 'Last saved: $when';
+  }
+
+  @override
+  String get accountSyncFailed =>
+      'Couldn’t save now. Your progress is on your phone and we will try again.';
+
+  @override
+  String get accountSyncNow => 'Save now';
+
+  @override
+  String get accountSyncStop => 'Stop keeping it in the account';
+
+  @override
+  String get accountSyncStopHint =>
+      'What was saved before stays in your account.';
+
+  @override
+  String get accountExcuseFailed =>
+      'Couldn’t reach your account, so nothing changed. Try again.';
+
+  @override
+  String get accountNameTitle => 'Your name';
+
+  @override
+  String get accountNameHint =>
+      'Shown in the greeting and suggested on your certificates.';
+
+  @override
+  String get accountNameSave => 'Save';
+
+  @override
+  String get accountDelete => 'Delete account and data';
+
+  @override
+  String get accountDeleteTitle => 'Delete your account for good?';
+
+  @override
+  String get accountDeleteBody =>
+      'Your account and everything kept in it are deleted. This cannot be undone. Your progress stays on this phone.';
+
+  @override
+  String get accountDeleteConfirm => 'Delete for good';
+
+  @override
+  String get accountDeleteDone => 'Your account and what it held are deleted.';
+
+  @override
+  String get accountDeleteFailed =>
+      'Couldn’t delete the account. Check your connection and try again.';
+
+  @override
+  String get accountCancel => 'Cancel';
+
+  @override
+  String get accountInviteTitle => 'Don’t lose your progress with your phone';
+
+  @override
+  String get accountInviteBody =>
+      'Keep it in your Google account. It is optional, and everything works without it.';
+
+  @override
+  String homeGreetingName(String name) {
+    return 'Peace be upon you, $name';
+  }
+
+  @override
+  String get logPrivateAccount =>
+      'What you note here is yours alone. It is kept on your phone and in your account.';
+
+  @override
+  String get logExcusedHintAccount =>
+      'Its prayers are not counted as missed. Kept in your account, as you chose.';
 }

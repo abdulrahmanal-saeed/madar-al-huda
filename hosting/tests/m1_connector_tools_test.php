@@ -141,12 +141,27 @@ $pick = $call('academy_media_select_active', $own + ['mediaId' => 'FND-AQD-02.AR
 ct($pick['active'] === true && $pick['published'] === false && $media() === 1, 'a lesson in preparation takes it');
 $call('academy_storage_health');
 
+// 5b. The order of a daily group: the draft only, with adhkar that exist, and the old order handed back. Saving needs the seed.php
+// a deployment is built with; without it the refusals before that are checked, and adhkar_prayers_test has the change itself.
+$built = is_file(__DIR__ . '/../admin/seed.php');
+$dhikr = static fn (string $id): array => ['id' => $id, 'title' => ['ar' => $id, 'en' => $id], 'wording' => ['ar' => 'نص تجريبي']];
+$db->prepare('UPDATE library SET draft = ?')->execute([json_encode(['adhkar' => ['daily' => ['entries' => [$dhikr('one'), $dhikr('two'), $dhikr('three')],
+    'groups' => [['id' => 'after-prayer', 'title' => ['ar' => 'بعد', 'en' => 'After'], 'entries' => ['one', 'two']]]], 'merits' => []]])]);
+$daily = static fn (): array => json_decode((string) $db->query('SELECT draft FROM library')->fetchColumn(), true)['adhkar']['daily'];
+if ($built) $order = $call('order_adhkar_group', ['group' => 'after-prayer', 'entries' => ['three', 'one']]);
+if ($built) ct($order['before'] === ['one', 'two'] && $daily()['groups'][0]['entries'] === ['three', 'one'], 'the order is set in the draft');
+ct(array_column($daily()['entries'], 'id') === ['one', 'two', 'three'], 'a dhikr left out of the group stays in the section');
+foreach ([...($built ? [['group' => 'after-prayer', 'entries' => ['one', 'missing']]] : []), ['group' => 'missing', 'entries' => ['one']], ['group' => 'after-prayer', 'entries' => ["one\ntwo"]], ['group' => 'after-prayer', 'entries' => 'one']] as $bad) {
+    ctNo(static fn () => $call('order_adhkar_group', $bad), '', 'an order the section cannot hold');
+}
+ct($daily()['groups'][0]['entries'] === ($built ? ['three', 'one'] : ['one', 'two']), 'a refused order changes nothing');
+
 // 6. Nothing published moved, and every write names the key in the audit log.
 ct($published() === $before, 'what readers have is byte for byte the same');
 $row = relationshipRow($db, $live['id']);
 ct($row['publicationStatus'] === 'published' && $row['revision'] === 1 && $row['description']['ar'] === 'وصف اختبار', 'the published relationship is as it was');
 $log = $db->query("SELECT event, COUNT(*) FROM m1_log WHERE event LIKE 'connector.%' AND reference = '{$key['id']}' GROUP BY event")->fetchAll(PDO::FETCH_KEY_PAIR);
-foreach (['relationships_commit_create', 'catalog_commit_metadata_updates', 'topics_commit_upsert', 'academy_media_select_active'] as $name) ct(($log['connector.' . $name] ?? 0) > 0, $name . ' is in the audit log');
+foreach ([...($built ? ['order_adhkar_group'] : []), 'relationships_commit_create', 'catalog_commit_metadata_updates', 'topics_commit_upsert', 'academy_media_select_active'] as $name) ct(($log['connector.' . $name] ?? 0) > 0, $name . ' is in the audit log');
 
 // 7. A reading key writes with none of them; with the switch off nothing changed: the tools and the statuses they accept are today's.
 $db->exec("UPDATE agent_keys SET scope = 'read_only'");

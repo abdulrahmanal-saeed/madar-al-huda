@@ -18,6 +18,7 @@ declare(strict_types=1);
  */
 
 require_once __DIR__ . '/journeys-model.php';
+require_once __DIR__ . '/hijri-calendar.php';
 
 const JRN_PACKAGE_KIND = 'madar-journey-package';
 const JRN_PACKAGE_MAX_BYTES = 20 * 1024 * 1024;
@@ -877,36 +878,16 @@ function jrnStageBundle(PDO $db, ?int $now = null): array
 
 /* ---------- Calendar editions ---------- */
 
-/** The tabular Hijri date of a civil day, as the app computes it. */
-function jrnCivilHijri(DateTimeImmutable $day): ?array
-{
-    $epoch = new DateTimeImmutable('0622-07-19', new DateTimeZone('UTC'));
-    $date = new DateTimeImmutable($day->format('Y-m-d'), new DateTimeZone('UTC'));
-    $elapsed = (int) floor(($date->getTimestamp() - $epoch->getTimestamp()) / 86400);
-    if ($elapsed < 0) return null;
-    $year = intdiv(30 * $elapsed + 10646, 10631);
-    $dayOfYear = $elapsed - (($year - 1) * 354 + intdiv(3 + 11 * $year, 30));
-    $month = min(11, intdiv(2 * $dayOfYear, 59));
-    return ['year' => $year, 'month' => $month + 1, 'day' => $dayOfYear - intdiv(59 * $month + 1, 2) + 1];
-}
-
-/** The civil first day of a Hijri month, searched near the mean estimate. */
+/** The civil first day of a Hijri month, in the calendar the app uses. */
 function jrnCivilMonthStart(int $year, int $month): ?DateTimeImmutable
 {
-    if ($year < 1 || $month < 1 || $month > 12) return null;
-    $elapsed = ($year - 1) * 354 + intdiv(3 + 11 * $year, 30) + intdiv(59 * ($month - 1) + 1, 2);
-    $estimate = (new DateTimeImmutable('0622-07-19', new DateTimeZone('UTC')))->modify("+$elapsed days");
-    foreach ([0, -1, 1, -2, 2] as $delta) {
-        $date = $estimate->modify(($delta >= 0 ? '+' : '') . $delta . ' days');
-        $hijri = jrnCivilHijri($date);
-        if ($hijri !== null && $hijri['year'] === $year && $hijri['month'] === $month && $hijri['day'] === 1) return $date;
-    }
-    return null;
+    $day = hijriToCivil($year, $month, 1);
+    return $day === null ? null : new DateTimeImmutable($day, new DateTimeZone('UTC'));
 }
 
 /**
  * One edition of a calendar journey: the civil day each session falls on in
- * $hijriYear, from the tabular calendar and optional corrections in the
+ * $hijriYear, from the Umm al-Qura calendar and optional corrections in the
  * app's format ({"1447-09": {"shift": 1, "length": 30}}). It reads the
  * definition only and saves nothing. Real dates follow the moon sighting.
  */

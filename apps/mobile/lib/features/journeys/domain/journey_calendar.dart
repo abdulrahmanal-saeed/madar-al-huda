@@ -108,7 +108,7 @@ class JourneyAnchor {
 
 /// How sure the app is of a month's dates.
 enum JourneyDateSource {
-  /// From the tabular civil calendar. Moon sighting can move it a day.
+  /// From the Umm al-Qura calendar. Moon sighting can move it a day.
   expected,
 
   /// The learner moved the start to match where they live.
@@ -287,26 +287,8 @@ class JourneyCalendar {
 
 final _monthKey = RegExp(r'^[0-9]{4}-(0[1-9]|1[0-2])$');
 
-/// The civil date of the first day of [month] in [hijriYear], searched near
-/// the date the mean month length gives.
-DateTime? _civilStart(int hijriYear, int month) {
-  if (hijriYear < 1 || month < 1 || month > 12) return null;
-  // Days from the civil epoch to the month's start, by the same 30-year
-  // cycle civilHijri uses, then checked against it.
-  final elapsed =
-      (hijriYear - 1) * 354 +
-      (3 + 11 * hijriYear) ~/ 30 +
-      (59 * (month - 1) + 1) ~/ 2;
-  final estimate = DateTime.utc(622, 7, 19).add(Duration(days: elapsed));
-  for (final delta in const [0, -1, 1, -2, 2]) {
-    final date = estimate.add(Duration(days: delta));
-    final hijri = civilHijri(date);
-    if (hijri != null &&
-        hijri.year == hijriYear &&
-        hijri.month == month &&
-        hijri.day == 1) {
-      return date;
-    }
-  }
-  return null;
-}
+/// The civil date of the first day of [month] in [hijriYear].
+DateTime? _civilStart(int hijriYear, int month) =>
+    hijriYear < 1 || month < 1 || month > 12
+    ? null
+    : civilHijriDay(hijriYear, month, 1);

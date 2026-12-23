@@ -86,6 +86,28 @@ void main() {
       });
     }
 
+    for (final now in WorshipMoment.values) {
+      testWidgets('the hub at ${now.name}, large text: $language', (
+        tester,
+      ) async {
+        tester.platformDispatcher.textScaleFactorTestValue = 1.5;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        await pumpMadarApp(
+          tester,
+          initialLocation: AppRoutes.adhkar,
+          deviceLocales: [Locale(language)],
+          size: const Size(360, 1800),
+          additionalOverrides: [
+            currentWorshipMomentProvider.overrideWithValue(now),
+          ],
+        );
+        expect(tester.takeException(), isNull);
+        expect(find.byKey(const Key('adhkar-now')), findsOneWidget);
+        final group = catalog.groups.firstWhere((g) => g.id == now.groupId);
+        _wordsWhole(tester, group.title.inLanguage(language));
+      });
+    }
+
     for (final inHero in [true, false]) {
       testWidgets('the home card at large text: $language, hero $inHero', (
         tester,

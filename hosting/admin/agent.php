@@ -50,6 +50,7 @@ const AGENT_FIELDS = [
         'source_en' => 'English source line (optional).',
         'hadith' => 'HadeethEnc hadith number to take the text from instead of wording (optional; leave empty when you write the text).',
         'groups' => 'Array of group ids the dhikr appears in, at least one: see list_items daily (groups).',
+        'prayers' => 'Optional array, for the after-prayer group only: the prayers it is said after (fajr, dhuhr, asr, maghrib, isha). [] or all five = every prayer. Left out = unchanged.',
         'repeat' => 'Optional JSON list of repetition steps, e.g. [{"unit":"tasbih","count":33}].',
         'quran' => 'Optional JSON list of verse ranges [[surah, first, last]].',
     ],
@@ -458,6 +459,15 @@ function agentTools(string $mode = 'chat'): array
             'annotations' => ['readOnlyHint' => false, 'destructiveHint' => false],
         ],
         [
+            'name' => 'order_adhkar_group',
+            'description' => 'Set which adhkar one daily group (morning, evening, after-prayer…) shows and in what order, in the DRAFT. entries is the whole list of daily ids; one left out leaves the group but stays in the section. Show the owner the order and get a yes before calling.',
+            'inputSchema' => ['type' => 'object', 'properties' => [
+                'group' => ['type' => 'string', 'description' => 'Group id, see list_items daily (groups).'],
+                'entries' => ['type' => 'array', 'items' => ['type' => 'string'], 'minItems' => 1, 'maxItems' => 200],
+            ], 'required' => ['group', 'entries']],
+            'annotations' => ['readOnlyHint' => false, 'destructiveHint' => false],
+        ],
+        [
             'name' => 'attach_dua_audio',
             'description' => 'Import or replace an MP3 for one existing daily_duas item from a downloadable Google Drive file link. Use list_items (section daily_duas) to find the id. The recording is saved to the draft for later publishing.',
             'inputSchema' => ['type' => 'object', 'properties' => [
@@ -501,7 +511,7 @@ function agentTools(string $mode = 'chat'): array
  */
 const M1_AGENT_WRITES = [
     // Library, episodes, articles, widget lines
-    'save_item', 'attach_dua_audio', 'update_episode_text', 'bulk_update_episode_texts', 'update_episode',
+    'save_item', 'order_adhkar_group', 'attach_dua_audio', 'update_episode_text', 'bulk_update_episode_texts', 'update_episode',
     'bulk_update_episode_titles', 'article_commit_import', 'request_publish', 'widget_content_add',
     // Fiqh: a changed source gives the issues that cite it a new draft revision; the published one keeps its own copy
     'fiqh_commit_import', 'fiqh_create_source', 'fiqh_update_source', 'fiqh_bulk_upsert_sources',
@@ -689,6 +699,16 @@ function agentCall(PDO $db, array $key, string $tool, array $args): array
             unset($fields['original'], $fields['revision'], $fields['action'], $fields['csrf']);
             agentChange($db, $key, 'save', $section, $topic, ['original' => $id] + $fields);
             return ['saved' => true, 'section' => $section, 'note' => 'Saved in the draft. Call request_publish when the owner wants it in the app.'];
+        case 'order_adhkar_group':
+            $entries = $args['entries'] ?? null;
+            if (!is_array($entries) || !array_is_list($entries) || array_filter($entries, static fn ($e) => !is_string($e) || preg_match('/\R/', $e)) !== []) {
+                throw new AgentError('entries must be a list of daily ids.');
+            }
+            $group = array_column($draft['adhkar']['daily']['groups'] ?? [], null, 'id')[(string) ($args['group'] ?? '')] ?? null;
+            if ($group === null) throw new AgentError('Unknown group. See list_items daily (groups).');
+            agentChange($db, $key, 'save', 'adhkar_groups', '', ['original' => $group['id'], 'group' => $group['id'],
+                'title_ar' => $group['title']['ar'], 'title_en' => $group['title']['en'], 'entries' => implode("\n", $entries)]);
+            return ['saved' => true, 'group' => $group['id'], 'before' => $group['entries'], 'after' => $entries];
         case 'attach_dua_audio':
             $id = $args['id'] ?? null;
             $link = $args['drive_url'] ?? null;

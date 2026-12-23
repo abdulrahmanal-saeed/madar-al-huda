@@ -21,8 +21,8 @@ $cases = ['sets' => $sets, 'days' => array_values(array_unique($days)), 'expecte
 foreach ($sets as $name => $set) foreach ($cases['days'] as $day) $cases['expected'][$name][] = campaignOn($set, $day);
 
 $on = static fn (string $set, string $day): ?string => campaignOn($sets[$set], $day);
-cs($on('seasons', '2027-02-07') === null && $on('seasons', '2027-02-08') === 'ramadan' && $on('seasons', '2027-03-09') === 'ramadan' && $on('seasons', '2027-03-10') === 'fitr' && $on('seasons', '2027-03-13') === null, 'Ramadan 1448 starts and ends by the calendar of the app, and the ordinary design is back after the feast');
-cs($on('seasons', '2027-05-08') === 'hajj' && $on('seasons', '2027-05-16') === 'arafah' && $on('seasons', '2027-05-17') === 'adha' && $on('seasons', '2027-05-21') === null, 'on the days that belong to two campaigns the higher number shows');
+cs($on('seasons', '2027-02-07') === null && $on('seasons', '2027-02-08') === 'ramadan' && $on('seasons', '2027-03-08') === 'ramadan' && $on('seasons', '2027-03-09') === 'fitr' && $on('seasons', '2027-03-12') === null, 'Ramadan 1448 starts and ends by the calendar of the app, and the ordinary design is back after the feast');
+cs($on('seasons', '2027-05-07') === 'hajj' && $on('seasons', '2027-05-15') === 'arafah' && $on('seasons', '2027-05-16') === 'adha' && $on('seasons', '2027-05-20') === null, 'on the days that belong to two campaigns the higher number shows');
 cs($on('one-year', '2027-02-08') === 'ramadan-1448' && $on('one-year', '2026-02-20') === null && $on('one-year', '2028-01-30') === null, 'a campaign of one Hijri year does not come back');
 $turn = defaultsGregorian(1448, 12, 25);
 cs($on('new-year', $turn) === 'turn' && $on('new-year', (string) defaultsGregorian(1449, 1, 5)) === 'turn' && $on('new-year', (string) defaultsGregorian(1448, 1, 3)) !== 'turn' && $on('new-year', (string) defaultsGregorian(1449, 12, 26)) === null, 'a window over the new year belongs to the year it starts in');

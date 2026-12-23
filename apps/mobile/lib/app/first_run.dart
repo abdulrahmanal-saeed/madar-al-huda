@@ -462,7 +462,9 @@ class _FirstRunFlowState extends ConsumerState<FirstRunFlow> {
         icon: Icons.wb_twilight_outlined,
         category: MadarCategory.adhkar,
         title: arabic ? 'أذكار الصباح والمساء' : 'Morning and evening adhkar',
-        subtitle: arabic ? 'بعد الفجر وبعد العصر' : 'After Fajr and after Asr',
+        subtitle: arabic
+            ? 'بعد الفجر وبعد المغرب'
+            : 'After Fajr and after Maghrib',
         value: _choice.morning && _choice.evening,
         apply: (bool on) => _choice.copyWith(morning: on, evening: on),
       ),
@@ -749,9 +751,10 @@ class _Page extends StatelessWidget {
 
 /// Shows [FirstRunFlow] above the app until it is finished once.
 class FirstRunGate extends ConsumerStatefulWidget {
-  const FirstRunGate({required this.child, super.key});
+  const FirstRunGate({required this.child, this.onDone, super.key});
 
   final Widget child;
+  final VoidCallback? onDone;
 
   @override
   ConsumerState<FirstRunGate> createState() => _FirstRunGateState();
@@ -773,8 +776,12 @@ class _FirstRunGateState extends ConsumerState<FirstRunGate> {
         Overlay(
           initialEntries: [
             OverlayEntry(
-              builder: (_) =>
-                  FirstRunFlow(onDone: () => setState(() => _show = false)),
+              builder: (_) => FirstRunFlow(
+                onDone: () {
+                  setState(() => _show = false);
+                  widget.onDone?.call();
+                },
+              ),
             ),
           ],
         ),

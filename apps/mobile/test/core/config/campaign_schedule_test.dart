@@ -47,8 +47,8 @@ void main() {
     final seasons = set('seasons');
     expect(campaignOn(seasons, DateTime(2027, 2, 7, 23, 59, 59)), isNull);
     expect(campaignOn(seasons, DateTime(2027, 2, 8))?.id, 'ramadan');
-    expect(campaignOn(seasons, DateTime(2027, 3, 9, 23, 59))?.id, 'ramadan');
-    expect(campaignOn(seasons, DateTime(2027, 3, 13)), isNull);
+    expect(campaignOn(seasons, DateTime(2027, 3, 8, 23, 59))?.id, 'ramadan');
+    expect(campaignOn(seasons, DateTime(2027, 3, 12)), isNull);
   });
 
   test('a window this build does not know never shows', () {

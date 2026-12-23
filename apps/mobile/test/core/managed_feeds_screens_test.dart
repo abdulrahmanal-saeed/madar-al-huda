@@ -300,11 +300,20 @@ void main() {
       of: find.byKey(const Key('prayer-method')),
       matching: find.textContaining(en.prayerMethodName(method.name)),
     );
-    Future<void> reach() => tester.scrollUntilVisible(
-      find.byKey(const Key('prayer-method')),
-      200,
-      scrollable: find.byType(Scrollable).first,
-    );
+    // The method sits in the sheet behind the settings row.
+    Future<void> reach() async {
+      final row = find.byKey(const Key('prayer-settings'));
+      await tester.scrollUntilVisible(
+        row,
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.ensureVisible(row);
+      await tester.pumpAndSettle();
+      await tester.tap(row);
+      await tester.pumpAndSettle();
+    }
+
     await show('changed');
     await reach();
     expect(named(PrayerMethod.muslimWorldLeague), findsWidgets);

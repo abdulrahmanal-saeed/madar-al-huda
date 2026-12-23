@@ -4,6 +4,7 @@ import '../../../core/localization/civil_hijri_date.dart';
 import '../../../core/routing/app_routes.dart';
 import '../../hadith/domain/hadith_day.dart';
 import '../../prayer/domain/iqama.dart';
+import '../../prayer/domain/night_times.dart';
 import '../../prayer/domain/prayer_schedule.dart';
 import '../../ramadan/domain/ramadan.dart' show imsakMinutes;
 import '../../worship/domain/worship_moment.dart';
@@ -49,8 +50,11 @@ enum SeasonDay {
 /// The season reminder [day] gives, and when on that day (minutes after
 /// midnight, or a prayer), from the civil Hijri calendar. Null on other
 /// days. The evening of the 20th, 22nd… of Ramadan begins an odd night.
-({SeasonDay season, PrayerSlot? slot, int minutes})? seasonOn(DateTime day) {
-  final hijri = civilHijri(DateTime.utc(day.year, day.month, day.day));
+({SeasonDay season, PrayerSlot? slot, int minutes})? seasonOn(
+  DateTime day, {
+  int hijriAdjust = 0,
+}) {
+  final hijri = civilHijri(day, adjust: hijriAdjust);
   if (hijri == null) return null;
   final (:month, day: date, year: _) = hijri;
   return switch ((month, date)) {
@@ -232,6 +236,7 @@ abstract interface class ReminderTexts {
 
   /// Button labels.
   String get prayerTimesAction;
+  String get logPrayerAction;
   String get openMushafAction;
   String get laterAction;
   String get continueReadingAction;
@@ -273,8 +278,12 @@ enum FastingDay { arafah, tasua, ashura, whiteDay, monday, thursday }
 /// The voluntary fast that [day] offers, or null. Days on which fasting is
 /// not allowed (the two Eids and the days of tashreeq) and Ramadan never
 /// qualify. Uses the civil Hijri calendar.
-FastingDay? fastingDayOn(DateTime day, ReminderSettings settings) {
-  final hijri = civilHijri(DateTime.utc(day.year, day.month, day.day));
+FastingDay? fastingDayOn(
+  DateTime day,
+  ReminderSettings settings, {
+  int hijriAdjust = 0,
+}) {
+  final hijri = civilHijri(day, adjust: hijriAdjust);
   if (hijri == null || hijri.month == 9) return null;
   final month = hijri.month;
   final date = hijri.day;
@@ -311,6 +320,7 @@ const _obligatory = [
 ///
 /// [scheduleOn] returns the prayer schedule for the local day containing the
 /// given instant. Only reminders after [now] are returned, sorted by time.
+/// [hijriAdjust] is the owner's shift of the Hijri calendar, in days.
 List<PlannedReminder> planReminders({
   required ReminderSettings settings,
   required PrayerSchedule Function(DateTime day)? scheduleOn,
@@ -327,6 +337,7 @@ List<PlannedReminder> planReminders({
   List<ReminderVerse> dailyVerses = const [],
   IqamaOffsets? iqama,
   JourneyReminder? journey,
+  int hijriAdjust = 0,
   int days = 7,
 }) {
   final planned = <PlannedReminder>[];
@@ -392,6 +403,7 @@ List<PlannedReminder> planReminders({
     final prayerTimes = [
       (label: texts.prayerTimesAction, route: AppRoutes.prayerTimes),
     ];
+    final logPrayer = (label: texts.logPrayerAction, route: AppRoutes.progress);
 
     // A verse about prayer under the title, different for each reminder;
     // without the Mushaf, a line that opens the prayer times.
@@ -417,7 +429,7 @@ List<PlannedReminder> planReminders({
             sound: slot == PrayerSlot.fajr
                 ? 'adhan_fajr'
                 : settings.adhanVoice.sound,
-            actions: prayerTimes,
+            actions: [...prayerTimes, logPrayer],
           );
         }
         if (settings.beforePrayer) {
@@ -454,6 +466,7 @@ List<PlannedReminder> planReminders({
             texts.afterPrayerTitle(name),
             texts.afterPrayerBody,
             AppRoutes.adhkarGroup(WorshipMoment.afterPrayer.groupId),
+            actions: [logPrayer],
           );
         }
       }
@@ -470,7 +483,7 @@ List<PlannedReminder> planReminders({
       if (settings.evening) {
         add(
           31,
-          eveningReminderFor(schedule, settings.bedtimeMinutes),
+          eveningReminderFor(schedule),
           ReminderKind.evening,
           texts.eveningTitle,
           texts.adhkarBody,
@@ -504,7 +517,7 @@ List<PlannedReminder> planReminders({
     }
     if (schedule != null &&
         (settings.suhoor || settings.iftar) &&
-        civilHijri(DateTime.utc(date.year, date.month, date.day))?.month == 9) {
+        civilHijri(date, adjust: hijriAdjust)?.month == 9) {
       if (settings.suhoor) {
         add(
           35,
@@ -531,7 +544,7 @@ List<PlannedReminder> planReminders({
         settings.fastWhiteDays ||
         settings.fastOccasions) {
       final tomorrow = DateTime.utc(date.year, date.month, date.day + 1);
-      final fast = fastingDayOn(tomorrow, settings);
+      final fast = fastingDayOn(tomorrow, settings, hijriAdjust: hijriAdjust);
       if (fast != null) {
         add(
           37,
@@ -703,15 +716,9 @@ List<PlannedReminder> planReminders({
           ? scheduleOn?.call(date.add(const Duration(days: 1)))
           : null;
       if (nextDay != null) {
-        final maghrib = at(PrayerSlot.maghrib);
-        final fajr = nextDay.today
-            .firstWhere((event) => event.slot == PrayerSlot.fajr)
-            .time;
-        // The night runs from Maghrib to Fajr; its last third begins two
-        // thirds of the way through.
         add(
           66,
-          maghrib.add(fajr.difference(maghrib) * 2 ~/ 3),
+          NightTimes.between(schedule, nextDay).lastThird,
           ReminderKind.qiyam,
           texts.qiyamTitle,
           texts.qiyamBody,
@@ -719,7 +726,11 @@ List<PlannedReminder> planReminders({
         );
       }
       if (settings.seasons) {
-        if (seasonOn(date) case (:final season, :final slot, :final minutes)) {
+        if (seasonOn(date, hijriAdjust: hijriAdjust) case (
+          :final season,
+          :final slot,
+          :final minutes,
+        )) {
           add(
             68,
             slot == null

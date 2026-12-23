@@ -11,9 +11,16 @@ import 'adhkar_widgets.dart';
 import 'dhikr_content.dart';
 
 class DhikrReader extends ConsumerStatefulWidget {
-  const DhikrReader({required this.group, super.key});
+  const DhikrReader({required this.group, this.day, this.header, super.key});
 
   final DhikrGroup group;
+
+  /// The local day the count belongs to; today when null. The remembrance
+  /// after Isha keeps its evening's day past midnight.
+  final DateTime? day;
+
+  /// Shown above the remembrance, such as the choice of prayer.
+  final Widget? header;
 
   @override
   ConsumerState<DhikrReader> createState() => _DhikrReaderState();
@@ -25,12 +32,14 @@ class _DhikrReaderState extends ConsumerState<DhikrReader> {
   bool _saving = false;
   bool _groupFinished = false;
 
+  String get _day => adhkarDayKey(widget.day ?? DateTime.now());
+
   @override
   void initState() {
     super.initState();
     final progress = ref.read(adhkarProgressProvider);
     final group = widget.group;
-    final day = adhkarDayKey(DateTime.now());
+    final day = _day;
     final first = group.entries.indexWhere(
       (entry) => !progress.complete(day, group, entry),
     );
@@ -109,8 +118,10 @@ class _DhikrReaderState extends ConsumerState<DhikrReader> {
     return ListView.builder(
       key: const Key('adhkar-list'),
       padding: const EdgeInsets.fromLTRB(12, 8, 12, 20),
-      itemCount: group.entries.length,
-      itemBuilder: (context, index) {
+      itemCount: group.entries.length + 1,
+      itemBuilder: (context, row) {
+        if (row == 0) return widget.header ?? const SizedBox.shrink();
+        final index = row - 1;
         final entry = group.entries[index];
         final variant =
             entry.variants[progress.variantIndex(day, group, entry)];
@@ -163,11 +174,11 @@ class _DhikrReaderState extends ConsumerState<DhikrReader> {
       return AdhkarPage(
         title: group.title.inLanguage(context.adhkarLanguage),
         actions: const [AdhkarLayoutButton(scope: AdhkarLayoutScope.adhkar)],
-        body: _list(adhkarDayKey(DateTime.now())),
+        body: _list(_day),
       );
     }
     final entry = group.entries[_index];
-    final day = adhkarDayKey(DateTime.now());
+    final day = _day;
     final language = context.adhkarLanguage;
     final progress = ref.watch(adhkarProgressProvider);
     final controller = ref.read(adhkarProgressProvider.notifier);
@@ -204,6 +215,7 @@ class _DhikrReaderState extends ConsumerState<DhikrReader> {
           controller: _scroll,
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
           children: [
+            ?widget.header,
             Text(
               '${group.title.inLanguage(language)}${context.labelSeparator}${l10n.adhkarPosition(number(_index + 1), number(group.entries.length))}',
               style: Theme.of(context).textTheme.bodyMedium,

@@ -63,6 +63,8 @@ final class TestReminderTexts implements ReminderTexts {
   @override
   String get prayerTimesAction => 'times';
   @override
+  String get logPrayerAction => 'log';
+  @override
   String get openMushafAction => 'mushaf';
   @override
   String get laterAction => 'later';
@@ -456,9 +458,12 @@ void main() {
     expect(ReminderKind.iftar.family, ReminderFamily.fasting);
   });
 
-  test('the adhan offers the prayer times and nothing more', () {
+  test('the adhan offers the prayer times and the prayer log', () {
     final adhan = plan(const ReminderSettings(adhan: true), days: 1).first;
-    expect(adhan.actions, [(label: 'times', route: AppRoutes.prayerTimes)]);
+    expect(adhan.actions, [
+      (label: 'times', route: AppRoutes.prayerTimes),
+      (label: 'log', route: AppRoutes.progress),
+    ]);
     expect(adhan.later, isNull);
     final before = plan(const ReminderSettings(beforePrayer: true)).first;
     expect(before.actions, isEmpty);

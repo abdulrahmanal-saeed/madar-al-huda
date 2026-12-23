@@ -40,6 +40,10 @@ m3rp(($phpRoutes['/worship/adhkar/morning'] ?? null) === 'adhkar'
     && ($phpRoutes['/worship/adhkar/quran-duas'] ?? null) === 'adhkar',
     'canonical Adhkar sub-routes are /worship/adhkar/...');
 m3rp(($phpRoutes['/adhkar/morning'] ?? null) === 'adhkar', 'legacy Adhkar routes remain recognized for redirect/guard');
+// Build 7 on Google Play knows exactly these. A screen added later must say its first build in M3_ROUTES_SINCE, or phones with an older build refuse the design.
+$known = array_keys(array_diff_key($phpRoutes, M3_ROUTES_SINCE));
+m3rp(array_diff_key(M3_ROUTES_SINCE, $phpRoutes) === [], 'every numbered screen exists');
+m3rp(count($known) === 41 && hash('sha256', implode("\n", $known)) === 'faa5e0c7a549f4a46f526c59a055e2a7e024dbd5aca9212c2626fe8d04ba369f', 'a new screen names its first build in M3_ROUTES_SINCE');
 foreach ([
     '/academy/level/1', '/academy/track/1/hifz', '/academy/lesson/lesson-1',
     '/academy/quiz/lesson-1', '/academy/exam/exam-1',

@@ -122,8 +122,8 @@ $badRam = $base;
 $badRam['app']['ramadan'] = ['start' => '2027-03-20'];
 $setDraft($badRam);
 $preview = libraryM4Preview($db, $owner, $T + 7);
-mp($preview['confirmation'] === null && str_contains(implode(' ', $preview['blockers']), 'الحساب الجدولي'), 'a start far from the calendar blocks the preview');
-mprefused(fn () => $publish(''), 'الحساب الجدولي');
+mp($preview['confirmation'] === null && str_contains(implode(' ', $preview['blockers']), 'حساب أم القرى'), 'a start far from the calendar blocks the preview');
+mprefused(fn () => $publish(''), 'حساب أم القرى');
 $setDraft($base);
 
 // 5. Blockers: a stored default that fails the lists stops the preview, and is named.

@@ -11,7 +11,7 @@ enum WorshipMoment {
   /// Shortly after each obligatory prayer's time begins.
   afterPrayer('after-prayer'),
 
-  /// From Isha until bedtime: the evening remembrance.
+  /// From Maghrib until bedtime: the evening remembrance.
   evening('evening'),
 
   /// From bedtime until Fajr.
@@ -26,18 +26,26 @@ enum WorshipMoment {
 /// How long after a prayer's start the after-prayer remembrance is offered.
 const afterPrayerWindow = Duration(minutes: 15);
 
-/// How long after Isha the evening remembrance reminder fires.
-const eveningAfterIsha = Duration(minutes: 15);
+/// When to remind of the evening remembrance: as the after-prayer
+/// remembrance of Maghrib ends.
+tz.TZDateTime eveningReminderFor(PrayerSchedule schedule) =>
+    _time(schedule, PrayerSlot.maghrib).add(afterPrayerWindow);
 
-/// When to remind of the evening remembrance: [eveningAfterIsha] after
-/// Isha, but never later than 15 minutes before [bedtimeFor].
-tz.TZDateTime eveningReminderFor(PrayerSchedule schedule, int bedtimeMinutes) {
-  final afterIsha = _time(schedule, PrayerSlot.isha).add(eveningAfterIsha);
-  final latest = bedtimeFor(
-    schedule,
-    bedtimeMinutes,
-  ).subtract(const Duration(minutes: 15));
-  return afterIsha.isAfter(latest) ? latest : afterIsha;
+/// The prayer whose time began last at [now], and the local day it belongs
+/// to: before Fajr that is Isha of the day before.
+({PrayerSlot slot, DateTime day}) lastPrayerAt(
+  PrayerSchedule schedule,
+  DateTime now,
+) {
+  final fajr = _time(schedule, PrayerSlot.fajr);
+  var slot = PrayerSlot.isha;
+  var day = DateTime(fajr.year, fajr.month, fajr.day - 1);
+  for (final event in schedule.today) {
+    if (event.slot == PrayerSlot.sunrise || now.isBefore(event.time)) continue;
+    slot = event.slot;
+    day = DateTime(fajr.year, fajr.month, fajr.day);
+  }
+  return (slot: slot, day: day);
 }
 
 /// Default bedtime, as minutes after midnight (22:30).
@@ -63,8 +71,8 @@ tz.TZDateTime bedtimeFor(PrayerSchedule schedule, int bedtimeMinutes) {
 /// Picks the remembrance for [now] from today's [schedule].
 ///
 /// Precedence: the after-prayer window, then bedtime (from [bedtimeFor]
-/// until Fajr), then morning (Fajr to Dhuhr) and evening (Isha to bedtime).
-/// Between Dhuhr's window and Isha nothing is suggested.
+/// until Fajr), then morning (Fajr to Dhuhr) and evening (Maghrib to bedtime).
+/// Between Dhuhr's window and Maghrib nothing is suggested.
 WorshipMoment? worshipMomentAt(
   PrayerSchedule schedule,
   DateTime now, {
@@ -85,7 +93,7 @@ WorshipMoment? worshipMomentAt(
   if (now.isBefore(_time(schedule, PrayerSlot.dhuhr))) {
     return WorshipMoment.morning;
   }
-  if (!now.isBefore(_time(schedule, PrayerSlot.isha))) {
+  if (!now.isBefore(_time(schedule, PrayerSlot.maghrib))) {
     return WorshipMoment.evening;
   }
   return null;

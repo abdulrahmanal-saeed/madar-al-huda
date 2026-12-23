@@ -31,8 +31,8 @@ import 'm3_test_fixture.dart';
 /// day, offline, and never past what the reader chose.
 final before = DateTime(2027, 2, 7);
 final during = DateTime(2027, 2, 8);
-final last = DateTime(2027, 3, 9);
-final after = DateTime(2027, 3, 13);
+final last = DateTime(2027, 3, 8);
+final after = DateTime(2027, 3, 12);
 
 String sha(List<int> bytes) => sha256.convert(bytes).toString();
 
@@ -290,12 +290,12 @@ void main() {
         [hajj, adha],
         [adha, hajj],
       ]) {
-        expect(view(list, DateTime(2027, 5, 16)).campaign!.id, 'hajj-1448');
-        expect(view(list, DateTime(2027, 5, 17)).campaign!.id, 'adha-1448');
+        expect(view(list, DateTime(2027, 5, 15)).campaign!.id, 'hajj-1448');
+        expect(view(list, DateTime(2027, 5, 16)).campaign!.id, 'adha-1448');
       }
       final raised = at('hajj-1448', 40, '12-01');
       expect(
-        view([raised, adha], DateTime(2027, 5, 17)).campaign!.id,
+        view([raised, adha], DateTime(2027, 5, 16)).campaign!.id,
         'hajj-1448',
       );
     });

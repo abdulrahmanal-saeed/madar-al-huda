@@ -10,6 +10,8 @@ import 'dart:io';
 
 import 'package:sqflite/sqflite.dart';
 
+import '../../../../core/storage/sync_rows.dart' as sync_rows;
+import '../../../../core/storage/sync_rows.dart' show SyncRow;
 import '../../domain/hadith_review.dart';
 
 /// User schema steps. Index `i` upgrades from version `i` to `i + 1`.
@@ -214,6 +216,12 @@ class HadithUserStore implements HadithProgressStore {
       );
 
   Future<void> close() => _db.close();
+
+  /// A table as it is, for the user's account.
+  Future<List<Map<String, Object?>>> syncRows(String table) => _db.query(table);
+
+  Future<void> applySyncRows(String table, List<SyncRow> changes) =>
+      sync_rows.applySyncRows(_db, table, changes);
 
   /// Makes the HadeethEnc favorites here match [legacyIds], the ids kept
   /// under `hadith.favorites.v1`. That key stays the source of truth for

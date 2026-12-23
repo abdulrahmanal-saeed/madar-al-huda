@@ -202,12 +202,12 @@ void main() {
     );
 
     // The last day, on another tab: the season ends around the reader.
-    await on(DateTime(2027, 3, 9));
+    await on(DateTime(2027, 3, 8));
     expect(find.text('Ramadan khatma'), findsOneWidget);
     await tester.tap(find.byTooltip('My books').last);
     await tester.pumpAndSettle();
     final library = tester.state(find.byType(LibraryHubScreen));
-    await on(DateTime(2027, 3, 13));
+    await on(DateTime(2027, 3, 12));
     expect(tester.state(find.byType(LibraryHubScreen)), same(library));
     expect(container.read(appRouterProvider).state.uri.path, AppRoutes.library);
     await tester.tap(find.byTooltip('Today').last);

@@ -1083,9 +1083,9 @@
   "@increaseReadingPace": {
     "description": "More pages per session"
   },
-  "homeApproximateHijriDate": "Approximate civil Hijri date",
+  "homeApproximateHijriDate": "Hijri date, Umm al-Qura calendar",
   "@homeApproximateHijriDate": {
-    "description": "Tooltip for the approximate civil Hijri date."
+    "description": "Tooltip for the Hijri date."
   },
   "radioPlay": "Play live radio",
   "@radioPlay": {
@@ -1167,7 +1167,7 @@
   "@homeNowMorning": {"description":"Home now card, morning."},
   "homeNowAfterPrayer": "Right after the prayer",
   "@homeNowAfterPrayer": {"description":"Home now card, after a prayer."},
-  "homeNowEvening": "After Isha · time for the evening remembrance",
+  "homeNowEvening": "After Maghrib · time for the evening remembrance",
   "@homeNowEvening": {"description":"Home now card, evening."},
   "homeNowBedtime": "Before you sleep",
   "@homeNowBedtime": {"description":"Home now card, bedtime."},
@@ -1199,7 +1199,7 @@
   "@remindersMorningSubtitle": {"description":"Reminder toggle subtitle."},
   "remindersEvening": "Evening remembrance",
   "@remindersEvening": {"description":"Reminder toggle and notification title."},
-  "remindersEveningSubtitle": "15 minutes after Isha",
+  "remindersEveningSubtitle": "15 minutes after Maghrib",
   "@remindersEveningSubtitle": {"description":"Reminder toggle subtitle."},
   "remindersAfterPrayer": "Remembrance after prayer",
   "@remindersAfterPrayer": {"description":"Reminder toggle."},
@@ -1235,6 +1235,10 @@
   "@remindersExactAlarm": {"description":"Exact alarm permission note."},
   "remindersExactAlarmAllow": "Allow",
   "@remindersExactAlarmAllow": {"description":"Button that requests exact alarms."},
+  "exactAlarmPromptTitle": "Get reminders on time",
+  "@exactAlarmPromptTitle": {"description":"Title of the dialog that explains exact alarm access."},
+  "exactAlarmPromptBody": "Android asks for a separate permission called “Alarms & reminders”. Without it, the adhan, reminders and the Fajr alarm may be late.\n\nIts page opens in your phone’s settings: turn it on, then come back to the app.",
+  "@exactAlarmPromptBody": {"description":"Why exact alarm access is needed and what happens after Allow."},
   "remindersNeedsLocation": "Choose your location first so prayer times can be calculated.",
   "@remindersNeedsLocation": {"description":"Shown when no location is set."},
   "reminderAdhanTitle": "It's time for {prayer}",
@@ -1319,7 +1323,7 @@
   "@ramadanImsak": {"description":"Time of imsak.","placeholders":{"time":{"type":"String"}}},
   "ramadanImsakiya": "Imsakiya",
   "@ramadanImsakiya": {"description":"Ramadan timetable title."},
-  "ramadanImsakNote": "Imsak is 10 minutes before Fajr. Days follow the civil Hijri calendar and may differ by a day from local moon sighting.",
+  "ramadanImsakNote": "Imsak is 10 minutes before Fajr. Days follow the Umm al-Qura calendar and may differ by a day from local moon sighting.",
   "@ramadanImsakNote": {"description":"Imsakiya note."},
   "ramadanColumnDay": "Day",
   "@ramadanColumnDay": {"description":"Table column."},
@@ -1515,8 +1519,74 @@
   "@homeQuickAccess": {"description":"Home shortcuts header."},
   "homeRadio": "Radio",
   "@homeRadio": {"description":"Short radio shortcut label."},
-  "prayerSettingsTitle": "Calculation",
-  "@prayerSettingsTitle": {"description":"Prayer settings header."},
+  "nightTimesTitle": "Night and disapproved times",
+  "@nightTimesTitle": {
+    "description": "Heading over the night times card on the prayer page"
+  },
+  "nightMiddle": "Middle of the night",
+  "@nightMiddle": {
+    "description": "Label: the middle of the night"
+  },
+  "nightLastThird": "Last third",
+  "@nightLastThird": {
+    "description": "Label: start of the last third of the night"
+  },
+  "disapprovedTitle": "When voluntary prayer is not offered",
+  "@disapprovedTitle": {
+    "description": "Heading over the times voluntary prayer is not offered"
+  },
+  "disapprovedAfterSunrise": "As the sun rises",
+  "@disapprovedAfterSunrise": {
+    "description": "Row: from sunrise until the sun is up"
+  },
+  "disapprovedMidday": "Just before Dhuhr",
+  "@disapprovedMidday": {
+    "description": "Row: while the sun stands at midday"
+  },
+  "disapprovedBeforeSunset": "As the sun sets",
+  "@disapprovedBeforeSunset": {
+    "description": "Row: while the sun sets"
+  },
+  "disapprovedNow": "Now",
+  "@disapprovedNow": {
+    "description": "Badge on the span running now"
+  },
+  "disapprovedNote": "Sahih Muslim 831. The minutes are estimates. It also covers the time after the Fajr prayer until the sun has risen, and after the Asr prayer until sunset (Al-Bukhari 586). A missed obligatory prayer is made up at any time.",
+  "@disapprovedNote": {
+    "description": "Source and limits of the disapproved times"
+  },
+  "prayerSettingsRow": "Times and iqama settings",
+  "@prayerSettingsRow": {
+    "description": "Row and sheet title for method, Asr and iqama settings"
+  },
+  "prayerMonthTitle": "Monthly prayer times",
+  "@prayerMonthTitle": {
+    "description": "Title of the monthly timetable page"
+  },
+  "prayerMonthSubtitle": "A Gregorian or Hijri table to read and share",
+  "@prayerMonthSubtitle": {
+    "description": "Subtitle of the row that opens the monthly timetable"
+  },
+  "prayerMonthShare": "Share the table",
+  "@prayerMonthShare": {
+    "description": "Tooltip: share the month as a picture"
+  },
+  "prayerMonthPrevious": "Previous month",
+  "@prayerMonthPrevious": {
+    "description": "Tooltip: previous month"
+  },
+  "prayerMonthNext": "Next month",
+  "@prayerMonthNext": {
+    "description": "Tooltip: next month"
+  },
+  "calendarGregorian": "Gregorian",
+  "@calendarGregorian": {
+    "description": "Choice: Gregorian months"
+  },
+  "calendarHijri": "Hijri",
+  "@calendarHijri": {
+    "description": "Choice: Hijri months"
+  },
   "prayerPreviousDay": "Previous day",
   "@prayerPreviousDay": {"description":"Timetable navigation."},
   "prayerNextDay": "Next day",
@@ -1619,7 +1689,7 @@
   "@memorizeRepeated": {"description":"Progress.","placeholders":{"count":{"type":"String"},"target":{"type":"String"}}},
   "statsTitle": "My statistics",
   "@statsTitle": {"description":"Statistics screen."},
-  "statsPrivate": "Worked out from what this phone keeps; nothing is sent anywhere.",
+  "statsPrivate": "Worked out on your phone from your own progress.",
   "@statsPrivate": {"description":"Privacy note."},
   "statsReading": "Quran reading",
   "@statsReading": {"description":"Section."},
@@ -1725,7 +1795,7 @@
   "@downloadsLibraryTab": {"description":"Downloads tab."},
   "firstRunAccountTitle": "Welcome to Madar Al-Huda",
   "@firstRunAccountTitle": {"description":"Welcome heading on the first-run account screen."},
-  "firstRunAccountBody": "Sign in to keep your Academy and khatma progress and take it to any device. You can start as a guest and sign in later.",
+  "firstRunAccountBody": "Sign in to keep your prayer, Academy and khatma progress and take it to any device. You can start as a guest and sign in later.",
   "@firstRunAccountBody": {"description":"Short app introduction on the first-run account screen."},
   "firstRunContinueAsGuest": "Continue as a guest",
   "@firstRunContinueAsGuest": {"description":"First run: proceed without signing in."},
@@ -2247,7 +2317,7 @@
   "@academyExamsHeading": {"description": "Heading of the exam list."},
   "academyStartExam": "Start exam",
   "@academyStartExam": {"description": "Button to start an online exam."},
-  "academyExamIntro": "{count, plural, =1{1 question} other{{count} questions}}. Pass mark {mark}. Taking the exam needs an internet connection; your result is kept on this device only.",
+  "academyExamIntro": "{count, plural, =1{1 question} other{{count} questions}}. Pass mark {mark}. Taking the exam needs an internet connection; your result is kept with your progress.",
   "@academyExamIntro": {"description": "Exam start explanation.", "placeholders": {"count": {"type": "int"}, "mark": {"type": "int"}}},
   "academyExamOffline": "The exam needs an internet connection. Your answers are kept on this device; connect and try again.",
   "@academyExamOffline": {"description": "Exam could not be reached."},
@@ -2399,7 +2469,7 @@
   "@academyActivityOpenNote": {"description": "Note above an open or research activity without a model answer."},
   "academyActivityOpenNoteModel": "Open activity: there is no automatic grading. Write your answer, then compare it with the model answer.",
   "@academyActivityOpenNoteModel": {"description": "Note above an open activity that has a model answer."},
-  "academyActivitySavedOnDevice": "What you write is saved on this device only, so you can come back to it.",
+  "academyActivitySavedOnDevice": "What you write is saved on this device, and in your account if you keep your progress there.",
   "@academyActivitySavedOnDevice": {"description": "Note under an open activity's answer boxes."},
   "academyActivityHideKey": "Hide the model answer",
   "@academyActivityHideKey": {"description": "Hides an activity's model answer."},
@@ -2529,7 +2599,7 @@
   "@searchFilterQuran": {"description": "Search filter chip showing surahs and verses only."},
   "academyAccountPromptTitle": "Sign in to your account",
   "@academyAccountPromptTitle": {"description": "Heading of the Academy guest account reminder."},
-  "academyAccountPromptBody": "You can sign in with Google. Academy progress and certificates stay on this device.",
+  "academyAccountPromptBody": "Sign in with Google to keep your lessons, results and certificates and find them on any device. Nothing is uploaded until you agree.",
   "@academyAccountPromptBody": {"description": "Body of the Academy guest account reminder."},
   "academyAccountPromptLater": "Not now",
   "@academyAccountPromptLater": {"description": "Dismisses the one-time Academy account note."},
@@ -2687,7 +2757,7 @@
   "@remindersDuhaSubtitle": {"description":"Subtitle of the Duha reminder."},
   "remindersSeasons": "Islamic seasons",
   "@remindersSeasons": {"description":"Reminder setting for Dhul-Hijjah, Eid and the last ten of Ramadan."},
-  "remindersSeasonsSubtitle": "Dhul-Hijjah, Arafah, the two Eids and the last ten of Ramadan, by the calculated Hijri calendar",
+  "remindersSeasonsSubtitle": "Dhul-Hijjah, Arafah, the two Eids and the last ten of Ramadan, by the Umm al-Qura calendar",
   "@remindersSeasonsSubtitle": {"description":"Subtitle of the seasons reminder."},
   "widgetStyleTitle": "Home-screen widget style",
   "@widgetStyleTitle": {"description":"Settings label for the home-screen widget colours."},
@@ -2850,5 +2920,762 @@
   "zakatReferenceUse": "Use this price",
   "@zakatReferenceUse": {"description": "Button that fills the price field."},
   "zakatReferenceOpen": "Open the source",
-  "@zakatReferenceOpen": {"description": "Button that opens the source of a price."}
+  "@zakatReferenceOpen": {"description": "Button that opens the source of a price."},
+  "logProgressTitle": "My progress",
+  "@logProgressTitle": {
+    "description": "Title of the page with the user's prayer and fasting log"
+  },
+  "logTodayTitle": "Today's prayers",
+  "@logTodayTitle": {
+    "description": "Heading of the five prayers to tick on Today"
+  },
+  "logPrivate": "What you note here is yours alone and is kept on your phone.",
+  "@logPrivate": {
+    "description": "Privacy line on the progress page"
+  },
+  "logUnavailable": "The tracker is not available on this device.",
+  "@logUnavailable": {
+    "description": "Shown when the log cannot be opened"
+  },
+  "logToday": "Today",
+  "@logToday": {
+    "description": "Name of the current day on the progress page"
+  },
+  "logDayBefore": "Previous day",
+  "@logDayBefore": {
+    "description": "Tooltip"
+  },
+  "logDayAfter": "Next day",
+  "@logDayAfter": {
+    "description": "Tooltip"
+  },
+  "logMonthBefore": "Previous month",
+  "@logMonthBefore": {
+    "description": "Tooltip"
+  },
+  "logMonthAfter": "Next month",
+  "@logMonthAfter": {
+    "description": "Tooltip"
+  },
+  "logMonthTitle": "Month",
+  "@logMonthTitle": {
+    "description": "Heading of the month grid"
+  },
+  "logOnTime": "On time",
+  "@logOnTime": {
+    "description": "How a prayer was prayed"
+  },
+  "logCongregation": "In congregation",
+  "@logCongregation": {
+    "description": "How a prayer was prayed"
+  },
+  "logLate": "Late",
+  "@logLate": {
+    "description": "How a prayer was prayed"
+  },
+  "logMissed": "Missed",
+  "@logMissed": {
+    "description": "How a prayer was prayed"
+  },
+  "logNotNoted": "Not noted",
+  "@logNotNoted": {
+    "description": "A prayer without a note"
+  },
+  "logNotYet": "Not yet due",
+  "@logNotYet": {
+    "description": "A prayer whose time has not come"
+  },
+  "logClear": "Remove the note",
+  "@logClear": {
+    "description": "Clears a prayer's note"
+  },
+  "logMissedSaved": "Noted. Add it to the ones to make up?",
+  "@logMissedSaved": {
+    "description": "Offer after noting a missed prayer or fast"
+  },
+  "logAddToQada": "Add to make up",
+  "@logAddToQada": {
+    "description": "Adds to the make-up counter"
+  },
+  "logMakeUpSaved": "Noted. Take a day off the ones to make up?",
+  "@logMakeUpSaved": {
+    "description": "Offer after noting a make-up fast"
+  },
+  "logTakeFromQada": "Take a day off",
+  "@logTakeFromQada": {
+    "description": "Takes one from the make-up counter"
+  },
+  "logSunnahHeading": "Voluntary prayers (optional)",
+  "@logSunnahHeading": {
+    "description": "Heading of the voluntary prayers of a day"
+  },
+  "logFastHeading": "Fasting",
+  "@logFastHeading": {
+    "description": "Heading of a day's fast"
+  },
+  "logFastRecommended": "Fasting is recommended on this day.",
+  "@logFastRecommended": {
+    "description": "Line under a recommended fasting day"
+  },
+  "logFastDays": "Days fasted: {count}",
+  "@logFastDays": {
+    "description": "Fasts in the month",
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "logDayPrayers": "Prayers noted: {count}",
+  "@logDayPrayers": {
+    "description": "Spoken label of a day in the month grid",
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "logExcused": "Excused day",
+  "@logExcused": {
+    "description": "A day without prayer or fasting for a valid excuse"
+  },
+  "logExcusedHint": "Its prayers are not counted as missed. Stays on this device.",
+  "@logExcusedHint": {
+    "description": "Hint under the excused day switch"
+  },
+  "logExcusedToday": "Today is an excused day.",
+  "@logExcusedToday": {
+    "description": "Shown in place of the five prayers"
+  },
+  "logAcademyLessons": "{count, plural, =0{No lessons completed yet} =1{1 lesson completed} other{{number} lessons completed}}",
+  "@logAcademyLessons": {
+    "description": "Completed Academy lessons",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "number": {
+        "type": "String"
+      }
+    }
+  },
+  "qadaTitle": "To make up",
+  "@qadaTitle": {
+    "description": "Heading of the make-up counters"
+  },
+  "qadaFast": "Fasting",
+  "@qadaFast": {
+    "description": "Fasting days to make up"
+  },
+  "qadaPrayers": "Prayers",
+  "@qadaPrayers": {
+    "description": "Choice in the calculator"
+  },
+  "qadaMadeUp": "Made one up",
+  "@qadaMadeUp": {
+    "description": "Takes one from a counter"
+  },
+  "qadaAddOne": "Add one",
+  "@qadaAddOne": {
+    "description": "Adds one to a counter"
+  },
+  "qadaCalculator": "Estimate calculator",
+  "@qadaCalculator": {
+    "description": "Opens the make-up calculator"
+  },
+  "qadaYears": "Years",
+  "@qadaYears": {
+    "description": "Calculator field"
+  },
+  "qadaMonths": "Months",
+  "@qadaMonths": {
+    "description": "Calculator field"
+  },
+  "qadaExcusedDays": "Excused days a month",
+  "@qadaExcusedDays": {
+    "description": "Calculator field"
+  },
+  "qadaLess": "Less: {label}",
+  "@qadaLess": {
+    "description": "Tooltip",
+    "placeholders": {
+      "label": {
+        "type": "String"
+      }
+    }
+  },
+  "qadaMore": "More: {label}",
+  "@qadaMore": {
+    "description": "Tooltip",
+    "placeholders": {
+      "label": {
+        "type": "String"
+      }
+    }
+  },
+  "qadaPrayerAmount": "Number for each of the five prayers",
+  "@qadaPrayerAmount": {
+    "description": "Editable estimate"
+  },
+  "qadaFastAmount": "Number of days",
+  "@qadaFastAmount": {
+    "description": "Editable estimate"
+  },
+  "qadaEstimateNote": "This only estimates the number, and you can change it before adding. For the ruling in your case, ask a scholar.",
+  "@qadaEstimateNote": {
+    "description": "Note under the estimate"
+  },
+  "fastRamadan": "Ramadan",
+  "@fastRamadan": {
+    "description": "Kind of fast"
+  },
+  "fastVoluntary": "Voluntary",
+  "@fastVoluntary": {
+    "description": "Kind of fast"
+  },
+  "fastMakeUp": "Make-up",
+  "@fastMakeUp": {
+    "description": "Kind of fast"
+  },
+  "fastMissed": "Did not fast",
+  "@fastMissed": {
+    "description": "Kind of fast"
+  },
+  "sunnahNowTitle": "Sunnahs of this time",
+  "@sunnahNowTitle": {
+    "description": "Heading of the voluntary acts on Today"
+  },
+  "sunnahDone": "Done",
+  "@sunnahDone": {
+    "description": "Notes a voluntary act"
+  },
+  "sunnahFastDay": "Fasting on {day}",
+  "@sunnahFastDay": {
+    "description": "A recommended fast; day is a weekday name",
+    "placeholders": {
+      "day": {
+        "type": "String"
+      }
+    }
+  },
+  "sunnahFajrRawatib": "Sunnah of Fajr",
+  "@sunnahFajrRawatib": {
+    "description": "Voluntary prayer"
+  },
+  "sunnahDuha": "Duha prayer",
+  "@sunnahDuha": {
+    "description": "Voluntary prayer"
+  },
+  "sunnahDhuhrRawatib": "Sunnah of Dhuhr",
+  "@sunnahDhuhrRawatib": {
+    "description": "Voluntary prayer"
+  },
+  "sunnahMaghribRawatib": "Sunnah of Maghrib",
+  "@sunnahMaghribRawatib": {
+    "description": "Voluntary prayer"
+  },
+  "sunnahIshaRawatib": "Sunnah of Isha",
+  "@sunnahIshaRawatib": {
+    "description": "Voluntary prayer"
+  },
+  "sunnahWitr": "Witr",
+  "@sunnahWitr": {
+    "description": "Voluntary prayer"
+  },
+  "sunnahNightPrayer": "Night prayer",
+  "@sunnahNightPrayer": {
+    "description": "Voluntary prayer"
+  },
+  "sunnahKahf": "Surah Al-Kahf",
+  "@sunnahKahf": {
+    "description": "Friday reading"
+  },
+  "reminderActionLogPrayer": "Note the prayer",
+  "@reminderActionLogPrayer": {
+    "description": "Notification button that opens the tracker"
+  },
+  "toolsTitle": "All tools",
+  "@toolsTitle": {
+    "description": "Title of the page with every tool"
+  },
+  "toolsAll": "All tools",
+  "@toolsAll": {
+    "description": "Button beside the Home shortcuts"
+  },
+  "toolsSearch": "Search for a tool or page",
+  "@toolsSearch": {
+    "description": "Search field hint"
+  },
+  "toolsNothing": "Nothing found. Try another word.",
+  "@toolsNothing": {
+    "description": "Empty search"
+  },
+  "toolsPrayer": "Prayer and fasting",
+  "@toolsPrayer": {
+    "description": "Group of tools"
+  },
+  "toolsLearning": "Learning",
+  "@toolsLearning": {
+    "description": "Group of tools"
+  },
+  "toolsMore": "More",
+  "@toolsMore": {
+    "description": "Group of tools"
+  },
+  "travelTitle": "Travel mode",
+  "@travelTitle": {
+    "description": "Title of the travel page"
+  },
+  "travelOn": "I am travelling",
+  "@travelOn": {
+    "description": "Switch"
+  },
+  "travelHint": "You switch it on and off. The app does not follow your location or decide that you are a traveller.",
+  "@travelHint": {
+    "description": "Hint under the switch"
+  },
+  "travelHere": "Where you are",
+  "@travelHere": {
+    "description": "Heading"
+  },
+  "travelHome": "Home",
+  "@travelHome": {
+    "description": "Heading"
+  },
+  "travelSetHome": "Set this place as home",
+  "@travelSetHome": {
+    "description": "Button"
+  },
+  "travelDuas": "Travel supplications",
+  "@travelDuas": {
+    "description": "Opens the travel topic of the Fortress of the Muslim"
+  },
+  "travelLogHint": "When you note a prayer in My progress you can say that you shortened or joined it.",
+  "@travelLogHint": {
+    "description": "Hint while travelling"
+  },
+  "travelShortened": "Shortened",
+  "@travelShortened": {
+    "description": "How a prayer was prayed on a journey"
+  },
+  "travelJoined": "Joined",
+  "@travelJoined": {
+    "description": "How a prayer was prayed on a journey"
+  },
+  "fajrAlarmTitle": "Fajr alarm",
+  "@fajrAlarmTitle": {
+    "description": "Title of the alarm's page"
+  },
+  "fajrAlarmOn": "Turn the alarm on",
+  "@fajrAlarmOn": {
+    "description": "Switch"
+  },
+  "fajrAlarmHint": "It rings at alarm volume until you stop it, and is separate from the adhan reminder.",
+  "@fajrAlarmHint": {
+    "description": "Under the switch"
+  },
+  "fajrAlarmNext": "Next alarm: {when}",
+  "@fajrAlarmNext": {
+    "description": "When it rings next",
+    "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "fajrAlarmNoDays": "Choose at least one day.",
+  "@fajrAlarmNoDays": {
+    "description": "No weekday is selected"
+  },
+  "fajrAlarmWhen": "Alarm time",
+  "@fajrAlarmWhen": {
+    "description": "Heading"
+  },
+  "fajrAlarmAtFajr": "At Fajr",
+  "@fajrAlarmAtFajr": {
+    "description": "Alarm time choice"
+  },
+  "fajrAlarmBeforeFajr": "Before Fajr",
+  "@fajrAlarmBeforeFajr": {
+    "description": "Alarm time choice"
+  },
+  "fajrAlarmBeforeSunrise": "Before sunrise",
+  "@fajrAlarmBeforeSunrise": {
+    "description": "Alarm time choice"
+  },
+  "fajrAlarmMinutes": "{count} minutes earlier",
+  "@fajrAlarmMinutes": {
+    "description": "Minutes before Fajr or sunrise",
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "fajrAlarmDays": "Days",
+  "@fajrAlarmDays": {
+    "description": "Heading of the weekday choices"
+  },
+  "fajrAlarmSound": "Sound",
+  "@fajrAlarmSound": {
+    "description": "Heading"
+  },
+  "fajrAlarmLoud": "Loud alarm",
+  "@fajrAlarmLoud": {"description":"Alarm sound choice: a strong, insistent tone."},
+  "fajrAlarmFullVolume": "Ring at full volume",
+  "@fajrAlarmFullVolume": {"description":"Switch that raises the alarm volume while it rings."},
+  "fajrAlarmFullVolumeHint": "Rings at the loudest level even when the phone is on silent, then puts your volume back. Do Not Disturb may block it if it doesn’t allow alarms.",
+  "@fajrAlarmFullVolumeHint": {"description":"What full volume does."},
+  "fajrAlarmTone": "A short repeating tone",
+  "@fajrAlarmTone": {
+    "description": "Alarm sound"
+  },
+  "fajrAlarmAdhanFajr": "Fajr adhan, Malmö Mosque",
+  "@fajrAlarmAdhanFajr": {
+    "description": "Alarm sound"
+  },
+  "fajrAlarmPreview": "Listen",
+  "@fajrAlarmPreview": {
+    "description": "Plays a sound"
+  },
+  "fajrAlarmStopPreview": "Stop listening",
+  "@fajrAlarmStopPreview": {
+    "description": "Stops the sample sound"
+  },
+  "fajrAlarmGradual": "Grow louder gradually",
+  "@fajrAlarmGradual": {
+    "description": "Switch"
+  },
+  "fajrAlarmGradualHint": "Over half a minute",
+  "@fajrAlarmGradualHint": {
+    "description": "Under the gradual switch"
+  },
+  "fajrAlarmTask": "How to stop it",
+  "@fajrAlarmTask": {
+    "description": "Heading"
+  },
+  "fajrAlarmTaskNone": "A stop button",
+  "@fajrAlarmTaskNone": {
+    "description": "Way to stop the alarm"
+  },
+  "fajrAlarmTaskMaths": "A sum",
+  "@fajrAlarmTaskMaths": {
+    "description": "Way to stop the alarm"
+  },
+  "fajrAlarmTaskShake": "Shake the phone",
+  "@fajrAlarmTaskShake": {
+    "description": "Way to stop the alarm"
+  },
+  "fajrAlarmTaskPhrase": "Type a short dhikr",
+  "@fajrAlarmTaskPhrase": {
+    "description": "Way to stop the alarm"
+  },
+  "fajrAlarmTaskNote": "After a minute of ringing a plain stop button always appears.",
+  "@fajrAlarmTaskNote": {
+    "description": "Under the ways to stop"
+  },
+  "fajrAlarmSnoozes": "Snoozes allowed",
+  "@fajrAlarmSnoozes": {
+    "description": "Heading"
+  },
+  "fajrAlarmSnoozeNone": "None",
+  "@fajrAlarmSnoozeNone": {
+    "description": "No snoozing"
+  },
+  "fajrAlarmSnoozeHint": "Each snooze lasts {count} minutes",
+  "@fajrAlarmSnoozeHint": {
+    "description": "Under the snooze choices",
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "fajrAlarmAwakeCheck": "Ask me after I stop it",
+  "@fajrAlarmAwakeCheck": {
+    "description": "Switch"
+  },
+  "fajrAlarmAwakeCheckHint": "Asks after 5 minutes whether you are up, and rings once more if you do not answer within 3 minutes.",
+  "@fajrAlarmAwakeCheckHint": {
+    "description": "Under the switch"
+  },
+  "fajrAlarmTry": "Try the alarm now",
+  "@fajrAlarmTry": {
+    "description": "Button"
+  },
+  "fajrAlarmTryHint": "It rings on this phone for one minute at most.",
+  "@fajrAlarmTryHint": {
+    "description": "Under the trial button"
+  },
+  "fajrAlarmNeedsCity": "Choose your city so the time of Fajr is known.",
+  "@fajrAlarmNeedsCity": {
+    "description": "No city yet"
+  },
+  "fajrAlarmNeedsNotices": "Notifications are off for the app, so the alarm's screen will not appear.",
+  "@fajrAlarmNeedsNotices": {
+    "description": "Permission notice"
+  },
+  "fajrAlarmNeedsExact": "The alarm needs “Alarms & reminders” access: without it, it may be very late or not ring while the phone is locked.",
+  "@fajrAlarmNeedsExact": {
+    "description": "Permission notice"
+  },
+  "fajrAlarmNeedsScreen": "Without full-screen access the alarm shows as a notice with sound and does not open over the lock.",
+  "@fajrAlarmNeedsScreen": {
+    "description": "Permission notice"
+  },
+  "fajrAlarmNoVolume": "The phone's alarm volume is zero, so you will not hear it. Raise it in the sound settings.",
+  "@fajrAlarmNoVolume": {
+    "description": "Volume notice"
+  },
+  "fajrAlarmAllow": "Allow",
+  "@fajrAlarmAllow": {
+    "description": "Button that asks for a permission"
+  },
+  "fajrAlarmRingingBody": "Prayer is better than sleep",
+  "@fajrAlarmRingingBody": {
+    "description": "Line on the ringing alarm"
+  },
+  "fajrAlarmStop": "Stop the alarm",
+  "@fajrAlarmStop": {
+    "description": "Button on the ringing alarm"
+  },
+  "fajrAlarmOpenTask": "Open the alarm",
+  "@fajrAlarmOpenTask": {
+    "description": "Notification button when a task is set"
+  },
+  "fajrAlarmSnoozeFor": "Snooze for {count} minutes",
+  "@fajrAlarmSnoozeFor": {
+    "description": "Button on the ringing alarm",
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "fajrAlarmStopAnyway": "Stop without the task",
+  "@fajrAlarmStopAnyway": {
+    "description": "Button shown after a minute"
+  },
+  "fajrAlarmTryAgain": "Try again",
+  "@fajrAlarmTryAgain": {
+    "description": "Wrong answer"
+  },
+  "fajrAlarmDelete": "Delete a digit",
+  "@fajrAlarmDelete": {
+    "description": "Spoken name of a key"
+  },
+  "fajrAlarmConfirm": "Confirm",
+  "@fajrAlarmConfirm": {
+    "description": "Spoken name of a key"
+  },
+  "fajrAlarmShakeHint": "Shake the phone until the number reaches zero",
+  "@fajrAlarmShakeHint": {
+    "description": "Task on the ringing alarm"
+  },
+  "fajrAlarmWriteHint": "Type",
+  "@fajrAlarmWriteHint": {
+    "description": "Task on the ringing alarm"
+  },
+  "fajrAlarmPhrase": "La ilaha illa Allah",
+  "@fajrAlarmPhrase": {
+    "description": "Short dhikr to type"
+  },
+  "fajrAlarmQuestion": "Are you up?",
+  "@fajrAlarmQuestion": {
+    "description": "Notification after the alarm"
+  },
+  "fajrAlarmQuestionBody": "If you do not answer within 3 minutes the alarm rings again.",
+  "@fajrAlarmQuestionBody": {
+    "description": "Notification after the alarm"
+  },
+  "fajrAlarmAwake": "Yes, I am up",
+  "@fajrAlarmAwake": {
+    "description": "Notification button"
+  },
+  "accountBackupTitle": "Keep your progress in your account",
+  "@accountBackupTitle": {
+    "description": "Title of the page that asks before anything is uploaded"
+  },
+  "accountBackupBody": "Find your progress again on a new phone or a second device. Nothing is uploaded until you agree, and you can stop or delete it at any time.",
+  "@accountBackupBody": {
+    "description": "Why the account copy is useful"
+  },
+  "accountBackupKept": "Kept in your account",
+  "@accountBackupKept": {
+    "description": "Heading of the list of what is uploaded"
+  },
+  "accountBackupWorship": "The prayers, fasts, sunnahs and make-ups you note",
+  "@accountBackupWorship": {
+    "description": "Item in the list of what is uploaded"
+  },
+  "accountBackupAcademy": "Academy: lessons, your answers and what you wrote in them, exam results and certificates",
+  "@accountBackupAcademy": {
+    "description": "Item in the list of what is uploaded"
+  },
+  "accountBackupQuran": "Quran: bookmarks and their notes, last position, khatma and memorization",
+  "@accountBackupQuran": {
+    "description": "Item in the list of what is uploaded"
+  },
+  "accountBackupAdhkar": "Your progress in adhkar, tasbih and journeys",
+  "@accountBackupAdhkar": {
+    "description": "Item in the list of what is uploaded"
+  },
+  "accountBackupReading": "Hadith, fiqh and articles: favorites, what you read and what you memorize",
+  "@accountBackupReading": {
+    "description": "Item in the list of what is uploaded"
+  },
+  "accountBackupName": "Your name as shown in the app",
+  "@accountBackupName": {
+    "description": "Item in the list of what is uploaded"
+  },
+  "accountBackupNever": "Never uploaded",
+  "@accountBackupNever": {
+    "description": "Heading of the list of what stays on the phone"
+  },
+  "accountBackupNeverBody": "Your location and city, reminders and alarm, downloads, and display settings.",
+  "@accountBackupNeverBody": {
+    "description": "What stays on the phone"
+  },
+  "accountBackupExcuse": "Keep excused days too",
+  "@accountBackupExcuse": {
+    "description": "Separate switch for days noted with a valid excuse"
+  },
+  "accountBackupExcuseHint": "They stay on this phone unless you turn this on.",
+  "@accountBackupExcuseHint": {
+    "description": "Hint under the excused days switch"
+  },
+  "accountBackupProtection": "Each account sees only its own data, and it is encrypted on the way. It is not end-to-end encrypted: the app's operator could technically reach it.",
+  "@accountBackupProtection": {
+    "description": "Plain statement of how the copy is protected"
+  },
+  "accountBackupOther": "This phone's progress was kept in another account. If you agree, it is added to this one.",
+  "@accountBackupOther": {
+    "description": "Warning before joining a second account's progress"
+  },
+  "accountBackupAgree": "Keep my progress",
+  "@accountBackupAgree": {
+    "description": "Agrees to upload"
+  },
+  "accountBackupLater": "Not now",
+  "@accountBackupLater": {
+    "description": "Declines to upload"
+  },
+  "accountPrivacyPolicy": "Privacy policy",
+  "@accountPrivacyPolicy": {
+    "description": "Opens the privacy page"
+  },
+  "accountSyncOn": "Your progress is kept in your account",
+  "@accountSyncOn": {
+    "description": "Settings row while the account copy is on"
+  },
+  "accountSyncOff": "Your progress is on this phone only",
+  "@accountSyncOff": {
+    "description": "Settings row while the account copy is off"
+  },
+  "accountSyncOffHint": "Tap to keep it in your account.",
+  "@accountSyncOffHint": {
+    "description": "Hint under the off row"
+  },
+  "accountSyncRunning": "Saving…",
+  "@accountSyncRunning": {
+    "description": "While the account copy is being brought up to date"
+  },
+  "accountSyncNever": "Not saved yet.",
+  "@accountSyncNever": {
+    "description": "Before the first successful sync"
+  },
+  "accountSyncLast": "Last saved: {when}",
+  "@accountSyncLast": {
+    "description": "When the account copy was last brought up to date",
+    "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "accountSyncFailed": "Couldn’t save now. Your progress is on your phone and we will try again.",
+  "@accountSyncFailed": {
+    "description": "After a sync that did not finish"
+  },
+  "accountSyncNow": "Save now",
+  "@accountSyncNow": {
+    "description": "Runs a sync at once"
+  },
+  "accountSyncStop": "Stop keeping it in the account",
+  "@accountSyncStop": {
+    "description": "Turns the account copy off"
+  },
+  "accountSyncStopHint": "What was saved before stays in your account.",
+  "@accountSyncStopHint": {
+    "description": "Hint under the stop row"
+  },
+  "accountExcuseFailed": "Couldn’t reach your account, so nothing changed. Try again.",
+  "@accountExcuseFailed": {
+    "description": "The excused days switch needs a connection"
+  },
+  "accountNameTitle": "Your name",
+  "@accountNameTitle": {
+    "description": "Settings row and dialog for the user's name"
+  },
+  "accountNameHint": "Shown in the greeting and suggested on your certificates.",
+  "@accountNameHint": {
+    "description": "Where the name is used"
+  },
+  "accountNameSave": "Save",
+  "@accountNameSave": {
+    "description": "Saves the name"
+  },
+  "accountDelete": "Delete account and data",
+  "@accountDelete": {
+    "description": "Settings row that deletes the account"
+  },
+  "accountDeleteTitle": "Delete your account for good?",
+  "@accountDeleteTitle": {
+    "description": "Title of the confirmation"
+  },
+  "accountDeleteBody": "Your account and everything kept in it are deleted. This cannot be undone. Your progress stays on this phone.",
+  "@accountDeleteBody": {
+    "description": "Body of the confirmation"
+  },
+  "accountDeleteConfirm": "Delete for good",
+  "@accountDeleteConfirm": {
+    "description": "Confirms the deletion"
+  },
+  "accountDeleteDone": "Your account and what it held are deleted.",
+  "@accountDeleteDone": {
+    "description": "After the deletion"
+  },
+  "accountDeleteFailed": "Couldn’t delete the account. Check your connection and try again.",
+  "@accountDeleteFailed": {
+    "description": "The deletion did not happen"
+  },
+  "accountCancel": "Cancel",
+  "@accountCancel": {
+    "description": "Closes a dialog"
+  },
+  "accountInviteTitle": "Don’t lose your progress with your phone",
+  "@accountInviteTitle": {
+    "description": "One-time invitation on the progress page"
+  },
+  "accountInviteBody": "Keep it in your Google account. It is optional, and everything works without it.",
+  "@accountInviteBody": {
+    "description": "Body of the invitation"
+  },
+  "homeGreetingName": "Peace be upon you, {name}",
+  "@homeGreetingName": {
+    "description": "Greeting on Today when the user's name is known",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "logPrivateAccount": "What you note here is yours alone. It is kept on your phone and in your account.",
+  "@logPrivateAccount": {
+    "description": "Privacy line on the progress page while the account copy is on"
+  },
+  "logExcusedHintAccount": "Its prayers are not counted as missed. Kept in your account, as you chose.",
+  "@logExcusedHintAccount": {
+    "description": "Hint under the excused day switch while those days are kept in the account"
+  }
 }

@@ -77,7 +77,7 @@ foreach ($fx['countries'] as $c => $name) md(defaultsShippedMethod($c) === $name
 md(array_keys($fx['countries']) === defaultsCountries(), 'the pinned country list is the dashboard list');
 md($fx['iqamaAE'] === defaultsShippedIqama('AE') && $fx['iqamaDefault'] === defaultsShippedIqama('EG'), 'the iqama gaps match the pinned ones');
 foreach ($fx['hijri'] as $date => $h) md(defaultsHijri($date) === ($h === null ? null : ['year' => $h['year'], 'month' => $h['month'], 'day' => $h['day']]), "the Hijri date of $date matches the app's (pinned)");
-foreach ([[1448, 9, 1, '2027-02-08'], [1448, 10, 1, '2027-03-10'], [1448, 12, 10, '2027-05-17'], [1449, 1, 1, '2027-06-06']] as [$y, $mo, $da, $g]) md(defaultsGregorian($y, $mo, $da) === $g, "Hijri $y-$mo-$da is $g");
+foreach ([[1448, 9, 1, '2027-02-08'], [1448, 10, 1, '2027-03-09'], [1448, 12, 10, '2027-05-16'], [1449, 1, 1, '2027-06-06']] as [$y, $mo, $da, $g]) md(defaultsGregorian($y, $mo, $da) === $g, "Hijri $y-$mo-$da is $g");
 $roundTrip = true;
 for ($y = 1440; $y <= 1470; $y++) for ($mo = 1; $mo <= 12; $mo++) for ($da = 1; $da <= 29; $da++) {
     $g = defaultsGregorian($y, $mo, $da);
@@ -149,7 +149,7 @@ foreach ($dates as $r) $byId[$r['id']] ??= $r;   // the first one coming up
 md($byId['ramadan-start']['date'] === '2027-02-07' && $byId['ramadan-start']['source'] === 'shifted', 'with a +1 shift the Hijri day arrives one Gregorian day earlier');
 md($byId['eid-al-fitr']['date'] === '2027-03-11' && $byId['eid-al-fitr']['source'] === 'owner-date', 'a date the owner gave after sighting beats the shift');
 md($byId['ashura']['hidden'] === true && $byId['arafah']['hidden'] === false, 'hidden occasions are marked, not removed');
-md(defaultsHijriShifted('2027-02-07', 1) === ['year' => 1448, 'month' => 9, 'day' => 1] && defaultsHijriShifted('2027-02-07', 0) === ['year' => 1448, 'month' => 8, 'day' => 29], 'the shifted Hijri date of a day');
+md(defaultsHijriShifted('2027-02-07', 1) === ['year' => 1448, 'month' => 9, 'day' => 1] && defaultsHijriShifted('2027-02-07', 0) === ['year' => 1448, 'month' => 8, 'day' => 30], 'the shifted Hijri date of a day');
 
 // 7. A choice the user made stays theirs ----------------------------------------------------------------------------------------------------
 $base = defaultsSetSimple(defaultsSetSimple(defaultsSetSimple([], 'reading', ['fontSize' => 32, 'paper' => 'warm']), 'memorize', ['target' => 10]), 'playback', ['speed' => 1.25]);
@@ -188,7 +188,7 @@ md(array_keys(defaultsStoreOf($base)) === ['reading', 'memorize', 'playback', 'p
 $draft = defaultsCalendarSet($base, ['hijriAdjust' => '1', 'hidden' => [], 'overrides' => []]);
 $draft['app']['ramadan'] = ['start' => '2027-02-09'];
 $c = defaultsM4Changes($draft, [], '2027-02-07');
-md($c['today']['before'] === '1448-08-29' && $c['today']['after'] === '1448-09-01', 'the sample day shows the Hijri date before and after the shift');
+md($c['today']['before'] === '1448-08-30' && $c['today']['after'] === '1448-09-01', 'the sample day shows the Hijri date before and after the shift');
 $ids = array_column(m4ReleaseNeeds(), 'id');
 md($c['releaseNeeds'] === ['reader-defaults', 'regional-prayer-defaults', 'calendar-overrides'] && array_diff($c['releaseNeeds'], $ids) === [], 'what needs an app release is listed and exists in the table');
 md(array_keys($c['personas']) === ['new', 'chose', 'chose-same', 'legacy'], 'four sample users');

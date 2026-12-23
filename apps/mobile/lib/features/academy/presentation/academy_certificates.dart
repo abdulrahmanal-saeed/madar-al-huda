@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/localization/l10n_extension.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/madar_loader.dart';
+import '../../account/application/account_name.dart';
 import '../data/academy_data.dart';
 import '../data/academy_made_data.dart';
 import '../data/academy_overview.dart';
@@ -38,7 +39,10 @@ class _AcademyCertificatesState extends ConsumerState<AcademyCertificates> {
     try {
       final name = await showDialog<String>(
         context: context,
-        builder: (_) => _IssueCertificateDialog(title: title),
+        builder: (_) => _IssueCertificateDialog(
+          title: title,
+          name: ref.read(accountNameProvider) ?? '',
+        ),
       );
       if (name == null || !mounted) return;
       final store = await ref.read(academyUserStoreProvider.future);
@@ -115,9 +119,12 @@ class _AcademyCertificatesState extends ConsumerState<AcademyCertificates> {
 }
 
 class _IssueCertificateDialog extends StatefulWidget {
-  const _IssueCertificateDialog({required this.title});
+  const _IssueCertificateDialog({required this.title, required this.name});
 
   final String title;
+
+  /// Offered to begin with; the learner can change or clear it.
+  final String name;
 
   @override
   State<_IssueCertificateDialog> createState() =>
@@ -125,7 +132,7 @@ class _IssueCertificateDialog extends StatefulWidget {
 }
 
 class _IssueCertificateDialogState extends State<_IssueCertificateDialog> {
-  final _name = TextEditingController();
+  late final _name = TextEditingController(text: widget.name);
 
   @override
   void dispose() {

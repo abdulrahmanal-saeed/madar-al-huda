@@ -35,10 +35,10 @@ import '../../../core/widgets/madar_media.dart';
 import '../../../core/widgets/madar_surfaces.dart';
 import '../../../core/widgets/responsive_content.dart';
 import '../../../core/widgets/settings_button.dart';
+import '../../account/application/account_name.dart';
 import '../../adhkar/data/quran_dua_index.dart';
 import '../../hadith/presentation/hadith_learning.dart';
 import '../../journeys/presentation/journeys_screens.dart';
-import '../../library/domain/library_sections.dart';
 import '../../library/presentation/library_promo_carousel.dart';
 import '../../prayer/application/prayer_preferences.dart';
 import '../../prayer/domain/iqama.dart';
@@ -51,6 +51,8 @@ import '../../settings/presentation/settings_updates.dart';
 import '../../worship/application/cairo_radio_control.dart';
 import '../../worship/application/worship_location.dart';
 import '../../worship/domain/worship_moment.dart';
+import '../../worship_log/application/worship_log_controller.dart';
+import '../../worship_log/presentation/worship_today_card.dart';
 import '../data/daily_duas.dart';
 import 'campaign_banners.dart';
 import 'widget_content_screen.dart';
@@ -106,9 +108,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final hijri = civilHijriDate(
       date,
       locale.languageCode,
-      adjust: ref.watch(
-        libraryDefaultsProvider.select((d) => d.calendar.adjust),
-      ),
+      adjust: ref.watch(hijriAdjustProvider),
     );
     final edition = showMushaf
         ? ref.watch(mushafEditionProvider).asData?.value
@@ -125,8 +125,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         .watch(worshipLocationProvider)
         .place
         ?.label(locale.languageCode);
-    // The remembrance due now rides at the foot of the prayer card; between
-    // remembrance times the library cards take its place below.
+    // The remembrance due now rides at the foot of the prayer card.
     final moment = schedule == null || !adhkarOpen
         ? null
         : worshipMomentAt(
@@ -164,17 +163,27 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final gapSm = SizedBox(height: AppSpacing.sm * spacing);
     final gapXl = SizedBox(height: AppSpacing.xl * spacing);
 
+    // Statistics are one tap further where the tracker is available.
+    final hasLog = ref.watch(
+      worshipLogProvider.select((log) => log.value != null),
+    );
+    final today = schedule == null || !routeOpen(AppRoutes.progress)
+        ? null
+        : rise(WorshipTodayCard(schedule: schedule, now: now));
+
     Widget header({String titleOverride = ''}) => _HomeHeader(
       season: view.season,
       greeting: view.greeting(arabic: locale.languageCode == 'ar'),
       date: dateLabel,
       city: city,
       titleOverride: titleOverride,
+      name: ref.watch(accountNameProvider),
       actions: [
         if (shows(AppFeature.stats) && routeOpen(AppRoutes.stats))
           IconButton(
-            tooltip: l10n.statsTitle,
-            onPressed: () => context.push(AppRoutes.stats),
+            tooltip: hasLog ? l10n.logProgressTitle : l10n.statsTitle,
+            onPressed: () =>
+                context.push(hasLog ? AppRoutes.progress : AppRoutes.stats),
             icon: const Icon(Icons.insights_outlined),
           ),
         if (shows(AppFeature.search) && routeOpen(AppRoutes.search))
@@ -217,6 +226,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         )
       else if (showPrayer)
         rise(const _PrayerSetupHero()),
+      gap,
+      rise(const LibraryPromoCarousel()),
+      ?today,
       if (schedule != null && shows(AppFeature.ramadan)) ...[
         gap,
         rise(RamadanHomeCard(now: now)),
@@ -226,7 +238,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       gap,
       rise(_QuickAccess(settings: settings)),
       const WebAppBanner(),
-      if (moment == null) ...[gap, rise(const LibraryPromoCarousel())],
       if (edition != null && adhkarOpen) ...[gap, rise(_DuaOfDay(day: date))],
       if (featured != null) ...[
         gap,
@@ -291,6 +302,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         ),
                 ),
               ),
+              ?today,
             ];
           }
           if (showPrayer) return [rise(const _PrayerSetupHero())];
@@ -482,6 +494,7 @@ class _HomeHeader extends StatelessWidget {
     required this.greeting,
     required this.actions,
     this.city,
+    this.name,
     this.titleOverride = '',
   });
 
@@ -491,6 +504,9 @@ class _HomeHeader extends StatelessWidget {
   final String greeting;
   final String date;
   final String? city;
+
+  /// Who to greet, when the user gave a name.
+  final String? name;
   final List<Widget> actions;
   final String titleOverride;
 
@@ -526,7 +542,13 @@ class _HomeHeader extends StatelessWidget {
                       : titleOverride.isNotEmpty
                       ? titleOverride
                       : switch (season) {
-                          BrandSeason.regular => l10n.homeGreeting,
+                          BrandSeason.regular => switch (name) {
+                            final name? => l10n.homeGreetingName(
+                              // Both halves of a name stay on one line.
+                              givenName(name).replaceAll(' ', '\u00A0'),
+                            ),
+                            null => l10n.homeGreeting,
+                          },
                           BrandSeason.ramadan =>
                             ar ? 'رمضان كريم' : 'Ramadan Kareem',
                           BrandSeason.eid => ar ? 'عيد مبارك' : 'Eid Mubarak',
@@ -597,14 +619,10 @@ class _QuickAccess extends ConsumerWidget {
   final M3RuntimeConfig? runtime;
   final String titleOverride;
 
-  /// Stable ID of the published Companions collection in the dashboard.
-  static const _companionsSectionId = 's-01a2e7096093';
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
     final language = Localizations.localeOf(context).languageCode;
-    final sections = ref.watch(librarySectionsProvider);
     final activeRuntime = runtime ?? M3RuntimeScope.runtimeOf(context);
     final client = ref.read(m3ClientContextProvider);
     final installId = ref.read(m3ConfigControllerProvider).installId;
@@ -617,10 +635,6 @@ class _QuickAccess extends ConsumerWidget {
           now: now,
           installId: installId,
         );
-    final companions = sections
-        .whereType<LinksEntry>()
-        .where((entry) => entry.id == _companionsSectionId)
-        .firstOrNull;
     final List<Widget> tiles;
     if (layout != null && layout!.enabled) {
       tiles = [
@@ -634,6 +648,7 @@ class _QuickAccess extends ConsumerWidget {
             ),
       ];
     } else {
+      // The four most used; everything else is one tap away on the tools page.
       tiles = [
         if (routeOpen(AppRoutes.dailyReading))
           _HomeShortcut(
@@ -651,29 +666,6 @@ class _QuickAccess extends ConsumerWidget {
           ),
         if (settings.shows(AppFeature.radio) && routeOpen(AppRoutes.cairoRadio))
           const _RadioTile(),
-        if (routeOpen(AppRoutes.academy))
-          _HomeShortcut(
-            Icons.school_outlined,
-            l10n.navAcademy,
-            AppRoutes.academy,
-            key: const ValueKey('quick-access-academy'),
-          ),
-        if (sections.any(
-              (entry) => entry is BuiltinEntry && entry.id == 'fiqh',
-            ) &&
-            routeOpen(AppRoutes.fiqh))
-          _HomeShortcut(
-            Icons.balance_outlined,
-            l10n.sectionFiqhTitle,
-            AppRoutes.fiqh,
-          ),
-        if (companions != null &&
-            routeOpen(AppRoutes.librarySection(companions.id)))
-          _HomeShortcut(
-            Icons.people_outline,
-            companions.title.inLanguage(language),
-            AppRoutes.librarySection(companions.id),
-          ),
         if (settings.shows(AppFeature.tasbih) && routeOpen(AppRoutes.tasbih))
           _HomeShortcut(
             Icons.touch_app_outlined,
@@ -694,25 +686,7 @@ class _QuickAccess extends ConsumerWidget {
             l10n.homeMorning,
             AppRoutes.morningAdhkar,
           ),
-        if (settings.shows(AppFeature.hadith) && routeOpen(AppRoutes.hadith))
-          _HomeShortcut(
-            Icons.format_quote_outlined,
-            l10n.sectionHadithTitle,
-            AppRoutes.hadith,
-          ),
-        if (settings.shows(AppFeature.stories) && routeOpen(AppRoutes.stories))
-          _HomeShortcut(
-            Icons.auto_stories_outlined,
-            l10n.sectionStoriesTitle,
-            AppRoutes.stories,
-          ),
-        if (phoneOnlyFeatures && routeOpen(AppRoutes.reminders))
-          _HomeShortcut(
-            Icons.notifications_none,
-            l10n.remindersTitle,
-            AppRoutes.reminders,
-          ),
-      ];
+      ].take(4).toList();
     }
     final spacing = MadarDesignExtension.tokensOf(context).spacingScale;
     final title = titleOverride.isNotEmpty
@@ -721,7 +695,22 @@ class _QuickAccess extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        MadarSectionTitle(title),
+        MadarSectionTitle(
+          title,
+          trailing: routeOpen(AppRoutes.tools)
+              // Wraps instead of pushing the title out at the largest text.
+              ? ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxWidth: MediaQuery.sizeOf(context).width / 2,
+                  ),
+                  child: TextButton(
+                    key: const Key('home-all-tools'),
+                    onPressed: () => context.push(AppRoutes.tools),
+                    child: Text(l10n.toolsAll, textAlign: TextAlign.center),
+                  ),
+                )
+              : null,
+        ),
         LayoutBuilder(
           builder: (context, constraints) {
             final width = constraints.maxWidth;

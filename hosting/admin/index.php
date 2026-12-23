@@ -1659,6 +1659,13 @@ $adminText = static fn (string $label): string => adminTranslateLabel($label, $a
                     <label class="check"><input type="checkbox" name="groups[]" value="<?= e($group['id']) ?>" <?= $current !== null && in_array($edit, $group['entries'], true) ? 'checked' : '' ?>><?= e($group['title']['ar']) ?></label>
                   <?php endforeach; ?>
                   </fieldset>
+                  <fieldset><legend>بعد أي صلاة؟ (لمجموعة «أذكار بعد الصلاة» فقط)</legend>
+                  <input type="hidden" name="prayers[]" value="">
+                  <?php foreach (DHIKR_PRAYERS as $prayer => $prayerName): ?>
+                    <label class="check"><input type="checkbox" name="prayers[]" value="<?= e($prayer) ?>" <?= in_array($prayer, $current['prayers'] ?? [], true) ? 'checked' : '' ?>><?= e($prayerName) ?></label>
+                  <?php endforeach; ?>
+                  <p class="hint">اتركها فارغة ليظهر بعد الصلوات الخمس. نسخ التطبيق الأقدم تعرضه بعد كل صلاة.</p>
+                  </fieldset>
                 <?php endif; ?>
                 <details>
                   <summary>المراجع والصيغ البديلة</summary>

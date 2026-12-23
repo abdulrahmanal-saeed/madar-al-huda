@@ -302,9 +302,7 @@ class _PrayerWidgetSyncState extends ConsumerState<PrayerWidgetSync> {
     final prayerPlace = ref.watch(prayerPlaceProvider);
     final hanafi = ref.watch(hanafiAsrProvider);
     final offsets = ref.watch(iqamaOffsetsProvider);
-    final hijriAdjust = ref.watch(
-      libraryDefaultsProvider.select((d) => d.calendar.adjust),
-    );
+    final hijriAdjust = ref.watch(hijriAdjustProvider);
     final l10n = context.l10n;
     final language = Localizations.localeOf(context).languageCode;
     final accent = Theme.of(context).colorScheme.primary.toARGB32();

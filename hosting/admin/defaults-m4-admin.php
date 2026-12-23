@@ -92,7 +92,7 @@ function dfM4Action(PDO $db, array $user, string $action): array
                 $overrides = array_values(array_filter($current['overrides'], static fn (array $o): bool => !($o['id'] === $id && (string) $o['hijriYear'] === $year)));
                 return defaultsCalendarSet($p, ['hijriAdjust' => $current['hijriAdjust'], 'hidden' => $current['hidden'], 'overrides' => $overrides]);
             });
-            return ['notice' => 'أُزيل التاريخ المخصّص؛ تعود المناسبة للحساب الجدولي.'];
+            return ['notice' => 'أُزيل التاريخ المخصّص؛ تعود المناسبة لحساب أم القرى.'];
         default:
             $row = library($db);
             $draftPayload = json_decode((string) $row['draft'], true, 64, JSON_THROW_ON_ERROR);
@@ -175,7 +175,7 @@ function dfM4View(PDO $db, array $user, ?array $result): void
     </section>
     <section class="panel">
       <h2>التقويم الهجري والمناسبات</h2>
-      <p>التقويم جدولي. يمكنك إزاحة التاريخ يومًا أو يومين، وإخفاء مناسبة، وتحديد تاريخ مناسبة لسنة بعينها بعد الرؤية (ضمن يومين من الحساب). شهر المناسبة ويومها ثابتان. هذا منفصل عن ثيم رمضان وعن الإشعارات.</p>
+      <p>التقويم هو تقويم أم القرى. يمكنك إزاحة التاريخ يومًا أو يومين، وإخفاء مناسبة، وتحديد تاريخ مناسبة لسنة بعينها بعد الرؤية (ضمن يومين من الحساب). شهر المناسبة ويومها ثابتان. هذا منفصل عن ثيم رمضان وعن الإشعارات.</p>
       <p>تواريخ رحلة رمضان (يقرؤها التطبيق الحالي، وتُضبط في «إعدادات التطبيق»): بداية <bdi><?= e($ramadan['start'] ?: '—') ?></bdi> · ظهور من <bdi><?= e($ramadan['show_from'] ?: '—') ?></bdi> · اختفاء <bdi><?= e($ramadan['show_until'] ?: '—') ?></bdi></p>
       <form method="post"><?php controls('df_calendar_save'); echo $rev; ?>
         <label>إزاحة التاريخ الهجري (أيام) <input name="hijri_adjust" dir="ltr" size="3" value="<?= e((string) $store['calendar']['hijriAdjust']) ?>"></label>
@@ -203,7 +203,7 @@ function dfM4View(PDO $db, array $user, ?array $result): void
         <?php foreach (defaultsPersonas(defaultsStoreOf($published ?? [])) as $id => $persona): ?>
           <details><summary><?= e($persona['label']) ?></summary><ul><?php foreach ($result['effective'][$id] as $setting => $r): ?><li><bdi><?= e($setting) ?></bdi>: <?= e(dfM4Value($r['value'])) ?> — <?= e(dfM4SourceLabel($r['source'])) ?></li><?php endforeach; ?></ul></details>
         <?php endforeach; ?>
-        <?php if ($result['occasions'] !== []): ?><ul><?php foreach ($result['occasions'] as $o): ?><li><bdi><?= e($o['id']) ?></bdi> — <bdi><?= e($o['date']) ?></bdi> (<?= e(['tabular' => 'جدولي', 'shifted' => 'بإزاحة', 'owner-date' => 'تاريخ مخصّص'][$o['source']] ?? $o['source']) ?>)<?= $o['hidden'] ? ' — مخفية' : '' ?></li><?php endforeach; ?></ul><?php endif; ?>
+        <?php if ($result['occasions'] !== []): ?><ul><?php foreach ($result['occasions'] as $o): ?><li><bdi><?= e($o['id']) ?></bdi> — <bdi><?= e($o['date']) ?></bdi> (<?= e(['tabular' => 'أم القرى', 'shifted' => 'بإزاحة', 'owner-date' => 'تاريخ مخصّص'][$o['source']] ?? $o['source']) ?>)<?= $o['hidden'] ? ' — مخفية' : '' ?></li><?php endforeach; ?></ul><?php endif; ?>
       <?php endif; ?>
     </section>
     <?php

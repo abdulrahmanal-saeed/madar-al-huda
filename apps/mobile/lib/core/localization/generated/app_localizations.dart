@@ -1940,10 +1940,10 @@ abstract class AppLocalizations {
   /// **'More pages per session'**
   String get increaseReadingPace;
 
-  /// Tooltip for the approximate civil Hijri date.
+  /// Tooltip for the Hijri date.
   ///
   /// In en, this message translates to:
-  /// **'Approximate civil Hijri date'**
+  /// **'Hijri date, Umm al-Qura calendar'**
   String get homeApproximateHijriDate;
 
   /// Play live radio
@@ -2069,7 +2069,7 @@ abstract class AppLocalizations {
   /// Home now card, evening.
   ///
   /// In en, this message translates to:
-  /// **'After Isha · time for the evening remembrance'**
+  /// **'After Maghrib · time for the evening remembrance'**
   String get homeNowEvening;
 
   /// Home now card, bedtime.
@@ -2165,7 +2165,7 @@ abstract class AppLocalizations {
   /// Reminder toggle subtitle.
   ///
   /// In en, this message translates to:
-  /// **'15 minutes after Isha'**
+  /// **'15 minutes after Maghrib'**
   String get remindersEveningSubtitle;
 
   /// Reminder toggle.
@@ -2269,6 +2269,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Allow'**
   String get remindersExactAlarmAllow;
+
+  /// Title of the dialog that explains exact alarm access.
+  ///
+  /// In en, this message translates to:
+  /// **'Get reminders on time'**
+  String get exactAlarmPromptTitle;
+
+  /// Why exact alarm access is needed and what happens after Allow.
+  ///
+  /// In en, this message translates to:
+  /// **'Android asks for a separate permission called “Alarms & reminders”. Without it, the adhan, reminders and the Fajr alarm may be late.\n\nIts page opens in your phone’s settings: turn it on, then come back to the app.'**
+  String get exactAlarmPromptBody;
 
   /// Shown when no location is set.
   ///
@@ -2525,7 +2537,7 @@ abstract class AppLocalizations {
   /// Imsakiya note.
   ///
   /// In en, this message translates to:
-  /// **'Imsak is 10 minutes before Fajr. Days follow the civil Hijri calendar and may differ by a day from local moon sighting.'**
+  /// **'Imsak is 10 minutes before Fajr. Days follow the Umm al-Qura calendar and may differ by a day from local moon sighting.'**
   String get ramadanImsakNote;
 
   /// Table column.
@@ -3104,11 +3116,107 @@ abstract class AppLocalizations {
   /// **'Radio'**
   String get homeRadio;
 
-  /// Prayer settings header.
+  /// Heading over the night times card on the prayer page
   ///
   /// In en, this message translates to:
-  /// **'Calculation'**
-  String get prayerSettingsTitle;
+  /// **'Night and disapproved times'**
+  String get nightTimesTitle;
+
+  /// Label: the middle of the night
+  ///
+  /// In en, this message translates to:
+  /// **'Middle of the night'**
+  String get nightMiddle;
+
+  /// Label: start of the last third of the night
+  ///
+  /// In en, this message translates to:
+  /// **'Last third'**
+  String get nightLastThird;
+
+  /// Heading over the times voluntary prayer is not offered
+  ///
+  /// In en, this message translates to:
+  /// **'When voluntary prayer is not offered'**
+  String get disapprovedTitle;
+
+  /// Row: from sunrise until the sun is up
+  ///
+  /// In en, this message translates to:
+  /// **'As the sun rises'**
+  String get disapprovedAfterSunrise;
+
+  /// Row: while the sun stands at midday
+  ///
+  /// In en, this message translates to:
+  /// **'Just before Dhuhr'**
+  String get disapprovedMidday;
+
+  /// Row: while the sun sets
+  ///
+  /// In en, this message translates to:
+  /// **'As the sun sets'**
+  String get disapprovedBeforeSunset;
+
+  /// Badge on the span running now
+  ///
+  /// In en, this message translates to:
+  /// **'Now'**
+  String get disapprovedNow;
+
+  /// Source and limits of the disapproved times
+  ///
+  /// In en, this message translates to:
+  /// **'Sahih Muslim 831. The minutes are estimates. It also covers the time after the Fajr prayer until the sun has risen, and after the Asr prayer until sunset (Al-Bukhari 586). A missed obligatory prayer is made up at any time.'**
+  String get disapprovedNote;
+
+  /// Row and sheet title for method, Asr and iqama settings
+  ///
+  /// In en, this message translates to:
+  /// **'Times and iqama settings'**
+  String get prayerSettingsRow;
+
+  /// Title of the monthly timetable page
+  ///
+  /// In en, this message translates to:
+  /// **'Monthly prayer times'**
+  String get prayerMonthTitle;
+
+  /// Subtitle of the row that opens the monthly timetable
+  ///
+  /// In en, this message translates to:
+  /// **'A Gregorian or Hijri table to read and share'**
+  String get prayerMonthSubtitle;
+
+  /// Tooltip: share the month as a picture
+  ///
+  /// In en, this message translates to:
+  /// **'Share the table'**
+  String get prayerMonthShare;
+
+  /// Tooltip: previous month
+  ///
+  /// In en, this message translates to:
+  /// **'Previous month'**
+  String get prayerMonthPrevious;
+
+  /// Tooltip: next month
+  ///
+  /// In en, this message translates to:
+  /// **'Next month'**
+  String get prayerMonthNext;
+
+  /// Choice: Gregorian months
+  ///
+  /// In en, this message translates to:
+  /// **'Gregorian'**
+  String get calendarGregorian;
+
+  /// Choice: Hijri months
+  ///
+  /// In en, this message translates to:
+  /// **'Hijri'**
+  String get calendarHijri;
 
   /// Timetable navigation.
   ///
@@ -3419,7 +3527,7 @@ abstract class AppLocalizations {
   /// Privacy note.
   ///
   /// In en, this message translates to:
-  /// **'Worked out from what this phone keeps; nothing is sent anywhere.'**
+  /// **'Worked out on your phone from your own progress.'**
   String get statsPrivate;
 
   /// Section.
@@ -3737,7 +3845,7 @@ abstract class AppLocalizations {
   /// Short app introduction on the first-run account screen.
   ///
   /// In en, this message translates to:
-  /// **'Sign in to keep your Academy and khatma progress and take it to any device. You can start as a guest and sign in later.'**
+  /// **'Sign in to keep your prayer, Academy and khatma progress and take it to any device. You can start as a guest and sign in later.'**
   String get firstRunAccountBody;
 
   /// First run: proceed without signing in.
@@ -5237,7 +5345,7 @@ abstract class AppLocalizations {
   /// Exam start explanation.
   ///
   /// In en, this message translates to:
-  /// **'{count, plural, =1{1 question} other{{count} questions}}. Pass mark {mark}. Taking the exam needs an internet connection; your result is kept on this device only.'**
+  /// **'{count, plural, =1{1 question} other{{count} questions}}. Pass mark {mark}. Taking the exam needs an internet connection; your result is kept with your progress.'**
   String academyExamIntro(int count, int mark);
 
   /// Exam could not be reached.
@@ -5675,7 +5783,7 @@ abstract class AppLocalizations {
   /// Note under an open activity's answer boxes.
   ///
   /// In en, this message translates to:
-  /// **'What you write is saved on this device only, so you can come back to it.'**
+  /// **'What you write is saved on this device, and in your account if you keep your progress there.'**
   String get academyActivitySavedOnDevice;
 
   /// Hides an activity's model answer.
@@ -6065,7 +6173,7 @@ abstract class AppLocalizations {
   /// Body of the Academy guest account reminder.
   ///
   /// In en, this message translates to:
-  /// **'You can sign in with Google. Academy progress and certificates stay on this device.'**
+  /// **'Sign in with Google to keep your lessons, results and certificates and find them on any device. Nothing is uploaded until you agree.'**
   String get academyAccountPromptBody;
 
   /// Dismisses the one-time Academy account note.
@@ -6533,7 +6641,7 @@ abstract class AppLocalizations {
   /// Subtitle of the seasons reminder.
   ///
   /// In en, this message translates to:
-  /// **'Dhul-Hijjah, Arafah, the two Eids and the last ten of Ramadan, by the calculated Hijri calendar'**
+  /// **'Dhul-Hijjah, Arafah, the two Eids and the last ten of Ramadan, by the Umm al-Qura calendar'**
   String get remindersSeasonsSubtitle;
 
   /// Settings label for the home-screen widget colours.
@@ -7015,6 +7123,1056 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Open the source'**
   String get zakatReferenceOpen;
+
+  /// Title of the page with the user's prayer and fasting log
+  ///
+  /// In en, this message translates to:
+  /// **'My progress'**
+  String get logProgressTitle;
+
+  /// Heading of the five prayers to tick on Today
+  ///
+  /// In en, this message translates to:
+  /// **'Today\'s prayers'**
+  String get logTodayTitle;
+
+  /// Privacy line on the progress page
+  ///
+  /// In en, this message translates to:
+  /// **'What you note here is yours alone and is kept on your phone.'**
+  String get logPrivate;
+
+  /// Shown when the log cannot be opened
+  ///
+  /// In en, this message translates to:
+  /// **'The tracker is not available on this device.'**
+  String get logUnavailable;
+
+  /// Name of the current day on the progress page
+  ///
+  /// In en, this message translates to:
+  /// **'Today'**
+  String get logToday;
+
+  /// Tooltip
+  ///
+  /// In en, this message translates to:
+  /// **'Previous day'**
+  String get logDayBefore;
+
+  /// Tooltip
+  ///
+  /// In en, this message translates to:
+  /// **'Next day'**
+  String get logDayAfter;
+
+  /// Tooltip
+  ///
+  /// In en, this message translates to:
+  /// **'Previous month'**
+  String get logMonthBefore;
+
+  /// Tooltip
+  ///
+  /// In en, this message translates to:
+  /// **'Next month'**
+  String get logMonthAfter;
+
+  /// Heading of the month grid
+  ///
+  /// In en, this message translates to:
+  /// **'Month'**
+  String get logMonthTitle;
+
+  /// How a prayer was prayed
+  ///
+  /// In en, this message translates to:
+  /// **'On time'**
+  String get logOnTime;
+
+  /// How a prayer was prayed
+  ///
+  /// In en, this message translates to:
+  /// **'In congregation'**
+  String get logCongregation;
+
+  /// How a prayer was prayed
+  ///
+  /// In en, this message translates to:
+  /// **'Late'**
+  String get logLate;
+
+  /// How a prayer was prayed
+  ///
+  /// In en, this message translates to:
+  /// **'Missed'**
+  String get logMissed;
+
+  /// A prayer without a note
+  ///
+  /// In en, this message translates to:
+  /// **'Not noted'**
+  String get logNotNoted;
+
+  /// A prayer whose time has not come
+  ///
+  /// In en, this message translates to:
+  /// **'Not yet due'**
+  String get logNotYet;
+
+  /// Clears a prayer's note
+  ///
+  /// In en, this message translates to:
+  /// **'Remove the note'**
+  String get logClear;
+
+  /// Offer after noting a missed prayer or fast
+  ///
+  /// In en, this message translates to:
+  /// **'Noted. Add it to the ones to make up?'**
+  String get logMissedSaved;
+
+  /// Adds to the make-up counter
+  ///
+  /// In en, this message translates to:
+  /// **'Add to make up'**
+  String get logAddToQada;
+
+  /// Offer after noting a make-up fast
+  ///
+  /// In en, this message translates to:
+  /// **'Noted. Take a day off the ones to make up?'**
+  String get logMakeUpSaved;
+
+  /// Takes one from the make-up counter
+  ///
+  /// In en, this message translates to:
+  /// **'Take a day off'**
+  String get logTakeFromQada;
+
+  /// Heading of the voluntary prayers of a day
+  ///
+  /// In en, this message translates to:
+  /// **'Voluntary prayers (optional)'**
+  String get logSunnahHeading;
+
+  /// Heading of a day's fast
+  ///
+  /// In en, this message translates to:
+  /// **'Fasting'**
+  String get logFastHeading;
+
+  /// Line under a recommended fasting day
+  ///
+  /// In en, this message translates to:
+  /// **'Fasting is recommended on this day.'**
+  String get logFastRecommended;
+
+  /// Fasts in the month
+  ///
+  /// In en, this message translates to:
+  /// **'Days fasted: {count}'**
+  String logFastDays(String count);
+
+  /// Spoken label of a day in the month grid
+  ///
+  /// In en, this message translates to:
+  /// **'Prayers noted: {count}'**
+  String logDayPrayers(String count);
+
+  /// A day without prayer or fasting for a valid excuse
+  ///
+  /// In en, this message translates to:
+  /// **'Excused day'**
+  String get logExcused;
+
+  /// Hint under the excused day switch
+  ///
+  /// In en, this message translates to:
+  /// **'Its prayers are not counted as missed. Stays on this device.'**
+  String get logExcusedHint;
+
+  /// Shown in place of the five prayers
+  ///
+  /// In en, this message translates to:
+  /// **'Today is an excused day.'**
+  String get logExcusedToday;
+
+  /// Completed Academy lessons
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{No lessons completed yet} =1{1 lesson completed} other{{number} lessons completed}}'**
+  String logAcademyLessons(int count, String number);
+
+  /// Heading of the make-up counters
+  ///
+  /// In en, this message translates to:
+  /// **'To make up'**
+  String get qadaTitle;
+
+  /// Fasting days to make up
+  ///
+  /// In en, this message translates to:
+  /// **'Fasting'**
+  String get qadaFast;
+
+  /// Choice in the calculator
+  ///
+  /// In en, this message translates to:
+  /// **'Prayers'**
+  String get qadaPrayers;
+
+  /// Takes one from a counter
+  ///
+  /// In en, this message translates to:
+  /// **'Made one up'**
+  String get qadaMadeUp;
+
+  /// Adds one to a counter
+  ///
+  /// In en, this message translates to:
+  /// **'Add one'**
+  String get qadaAddOne;
+
+  /// Opens the make-up calculator
+  ///
+  /// In en, this message translates to:
+  /// **'Estimate calculator'**
+  String get qadaCalculator;
+
+  /// Calculator field
+  ///
+  /// In en, this message translates to:
+  /// **'Years'**
+  String get qadaYears;
+
+  /// Calculator field
+  ///
+  /// In en, this message translates to:
+  /// **'Months'**
+  String get qadaMonths;
+
+  /// Calculator field
+  ///
+  /// In en, this message translates to:
+  /// **'Excused days a month'**
+  String get qadaExcusedDays;
+
+  /// Tooltip
+  ///
+  /// In en, this message translates to:
+  /// **'Less: {label}'**
+  String qadaLess(String label);
+
+  /// Tooltip
+  ///
+  /// In en, this message translates to:
+  /// **'More: {label}'**
+  String qadaMore(String label);
+
+  /// Editable estimate
+  ///
+  /// In en, this message translates to:
+  /// **'Number for each of the five prayers'**
+  String get qadaPrayerAmount;
+
+  /// Editable estimate
+  ///
+  /// In en, this message translates to:
+  /// **'Number of days'**
+  String get qadaFastAmount;
+
+  /// Note under the estimate
+  ///
+  /// In en, this message translates to:
+  /// **'This only estimates the number, and you can change it before adding. For the ruling in your case, ask a scholar.'**
+  String get qadaEstimateNote;
+
+  /// Kind of fast
+  ///
+  /// In en, this message translates to:
+  /// **'Ramadan'**
+  String get fastRamadan;
+
+  /// Kind of fast
+  ///
+  /// In en, this message translates to:
+  /// **'Voluntary'**
+  String get fastVoluntary;
+
+  /// Kind of fast
+  ///
+  /// In en, this message translates to:
+  /// **'Make-up'**
+  String get fastMakeUp;
+
+  /// Kind of fast
+  ///
+  /// In en, this message translates to:
+  /// **'Did not fast'**
+  String get fastMissed;
+
+  /// Heading of the voluntary acts on Today
+  ///
+  /// In en, this message translates to:
+  /// **'Sunnahs of this time'**
+  String get sunnahNowTitle;
+
+  /// Notes a voluntary act
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get sunnahDone;
+
+  /// A recommended fast; day is a weekday name
+  ///
+  /// In en, this message translates to:
+  /// **'Fasting on {day}'**
+  String sunnahFastDay(String day);
+
+  /// Voluntary prayer
+  ///
+  /// In en, this message translates to:
+  /// **'Sunnah of Fajr'**
+  String get sunnahFajrRawatib;
+
+  /// Voluntary prayer
+  ///
+  /// In en, this message translates to:
+  /// **'Duha prayer'**
+  String get sunnahDuha;
+
+  /// Voluntary prayer
+  ///
+  /// In en, this message translates to:
+  /// **'Sunnah of Dhuhr'**
+  String get sunnahDhuhrRawatib;
+
+  /// Voluntary prayer
+  ///
+  /// In en, this message translates to:
+  /// **'Sunnah of Maghrib'**
+  String get sunnahMaghribRawatib;
+
+  /// Voluntary prayer
+  ///
+  /// In en, this message translates to:
+  /// **'Sunnah of Isha'**
+  String get sunnahIshaRawatib;
+
+  /// Voluntary prayer
+  ///
+  /// In en, this message translates to:
+  /// **'Witr'**
+  String get sunnahWitr;
+
+  /// Voluntary prayer
+  ///
+  /// In en, this message translates to:
+  /// **'Night prayer'**
+  String get sunnahNightPrayer;
+
+  /// Friday reading
+  ///
+  /// In en, this message translates to:
+  /// **'Surah Al-Kahf'**
+  String get sunnahKahf;
+
+  /// Notification button that opens the tracker
+  ///
+  /// In en, this message translates to:
+  /// **'Note the prayer'**
+  String get reminderActionLogPrayer;
+
+  /// Title of the page with every tool
+  ///
+  /// In en, this message translates to:
+  /// **'All tools'**
+  String get toolsTitle;
+
+  /// Button beside the Home shortcuts
+  ///
+  /// In en, this message translates to:
+  /// **'All tools'**
+  String get toolsAll;
+
+  /// Search field hint
+  ///
+  /// In en, this message translates to:
+  /// **'Search for a tool or page'**
+  String get toolsSearch;
+
+  /// Empty search
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing found. Try another word.'**
+  String get toolsNothing;
+
+  /// Group of tools
+  ///
+  /// In en, this message translates to:
+  /// **'Prayer and fasting'**
+  String get toolsPrayer;
+
+  /// Group of tools
+  ///
+  /// In en, this message translates to:
+  /// **'Learning'**
+  String get toolsLearning;
+
+  /// Group of tools
+  ///
+  /// In en, this message translates to:
+  /// **'More'**
+  String get toolsMore;
+
+  /// Title of the travel page
+  ///
+  /// In en, this message translates to:
+  /// **'Travel mode'**
+  String get travelTitle;
+
+  /// Switch
+  ///
+  /// In en, this message translates to:
+  /// **'I am travelling'**
+  String get travelOn;
+
+  /// Hint under the switch
+  ///
+  /// In en, this message translates to:
+  /// **'You switch it on and off. The app does not follow your location or decide that you are a traveller.'**
+  String get travelHint;
+
+  /// Heading
+  ///
+  /// In en, this message translates to:
+  /// **'Where you are'**
+  String get travelHere;
+
+  /// Heading
+  ///
+  /// In en, this message translates to:
+  /// **'Home'**
+  String get travelHome;
+
+  /// Button
+  ///
+  /// In en, this message translates to:
+  /// **'Set this place as home'**
+  String get travelSetHome;
+
+  /// Opens the travel topic of the Fortress of the Muslim
+  ///
+  /// In en, this message translates to:
+  /// **'Travel supplications'**
+  String get travelDuas;
+
+  /// Hint while travelling
+  ///
+  /// In en, this message translates to:
+  /// **'When you note a prayer in My progress you can say that you shortened or joined it.'**
+  String get travelLogHint;
+
+  /// How a prayer was prayed on a journey
+  ///
+  /// In en, this message translates to:
+  /// **'Shortened'**
+  String get travelShortened;
+
+  /// How a prayer was prayed on a journey
+  ///
+  /// In en, this message translates to:
+  /// **'Joined'**
+  String get travelJoined;
+
+  /// Title of the alarm's page
+  ///
+  /// In en, this message translates to:
+  /// **'Fajr alarm'**
+  String get fajrAlarmTitle;
+
+  /// Switch
+  ///
+  /// In en, this message translates to:
+  /// **'Turn the alarm on'**
+  String get fajrAlarmOn;
+
+  /// Under the switch
+  ///
+  /// In en, this message translates to:
+  /// **'It rings at alarm volume until you stop it, and is separate from the adhan reminder.'**
+  String get fajrAlarmHint;
+
+  /// When it rings next
+  ///
+  /// In en, this message translates to:
+  /// **'Next alarm: {when}'**
+  String fajrAlarmNext(String when);
+
+  /// No weekday is selected
+  ///
+  /// In en, this message translates to:
+  /// **'Choose at least one day.'**
+  String get fajrAlarmNoDays;
+
+  /// Heading
+  ///
+  /// In en, this message translates to:
+  /// **'Alarm time'**
+  String get fajrAlarmWhen;
+
+  /// Alarm time choice
+  ///
+  /// In en, this message translates to:
+  /// **'At Fajr'**
+  String get fajrAlarmAtFajr;
+
+  /// Alarm time choice
+  ///
+  /// In en, this message translates to:
+  /// **'Before Fajr'**
+  String get fajrAlarmBeforeFajr;
+
+  /// Alarm time choice
+  ///
+  /// In en, this message translates to:
+  /// **'Before sunrise'**
+  String get fajrAlarmBeforeSunrise;
+
+  /// Minutes before Fajr or sunrise
+  ///
+  /// In en, this message translates to:
+  /// **'{count} minutes earlier'**
+  String fajrAlarmMinutes(String count);
+
+  /// Heading of the weekday choices
+  ///
+  /// In en, this message translates to:
+  /// **'Days'**
+  String get fajrAlarmDays;
+
+  /// Heading
+  ///
+  /// In en, this message translates to:
+  /// **'Sound'**
+  String get fajrAlarmSound;
+
+  /// Alarm sound choice: a strong, insistent tone.
+  ///
+  /// In en, this message translates to:
+  /// **'Loud alarm'**
+  String get fajrAlarmLoud;
+
+  /// Switch that raises the alarm volume while it rings.
+  ///
+  /// In en, this message translates to:
+  /// **'Ring at full volume'**
+  String get fajrAlarmFullVolume;
+
+  /// What full volume does.
+  ///
+  /// In en, this message translates to:
+  /// **'Rings at the loudest level even when the phone is on silent, then puts your volume back. Do Not Disturb may block it if it doesn’t allow alarms.'**
+  String get fajrAlarmFullVolumeHint;
+
+  /// Alarm sound
+  ///
+  /// In en, this message translates to:
+  /// **'A short repeating tone'**
+  String get fajrAlarmTone;
+
+  /// Alarm sound
+  ///
+  /// In en, this message translates to:
+  /// **'Fajr adhan, Malmö Mosque'**
+  String get fajrAlarmAdhanFajr;
+
+  /// Plays a sound
+  ///
+  /// In en, this message translates to:
+  /// **'Listen'**
+  String get fajrAlarmPreview;
+
+  /// Stops the sample sound
+  ///
+  /// In en, this message translates to:
+  /// **'Stop listening'**
+  String get fajrAlarmStopPreview;
+
+  /// Switch
+  ///
+  /// In en, this message translates to:
+  /// **'Grow louder gradually'**
+  String get fajrAlarmGradual;
+
+  /// Under the gradual switch
+  ///
+  /// In en, this message translates to:
+  /// **'Over half a minute'**
+  String get fajrAlarmGradualHint;
+
+  /// Heading
+  ///
+  /// In en, this message translates to:
+  /// **'How to stop it'**
+  String get fajrAlarmTask;
+
+  /// Way to stop the alarm
+  ///
+  /// In en, this message translates to:
+  /// **'A stop button'**
+  String get fajrAlarmTaskNone;
+
+  /// Way to stop the alarm
+  ///
+  /// In en, this message translates to:
+  /// **'A sum'**
+  String get fajrAlarmTaskMaths;
+
+  /// Way to stop the alarm
+  ///
+  /// In en, this message translates to:
+  /// **'Shake the phone'**
+  String get fajrAlarmTaskShake;
+
+  /// Way to stop the alarm
+  ///
+  /// In en, this message translates to:
+  /// **'Type a short dhikr'**
+  String get fajrAlarmTaskPhrase;
+
+  /// Under the ways to stop
+  ///
+  /// In en, this message translates to:
+  /// **'After a minute of ringing a plain stop button always appears.'**
+  String get fajrAlarmTaskNote;
+
+  /// Heading
+  ///
+  /// In en, this message translates to:
+  /// **'Snoozes allowed'**
+  String get fajrAlarmSnoozes;
+
+  /// No snoozing
+  ///
+  /// In en, this message translates to:
+  /// **'None'**
+  String get fajrAlarmSnoozeNone;
+
+  /// Under the snooze choices
+  ///
+  /// In en, this message translates to:
+  /// **'Each snooze lasts {count} minutes'**
+  String fajrAlarmSnoozeHint(String count);
+
+  /// Switch
+  ///
+  /// In en, this message translates to:
+  /// **'Ask me after I stop it'**
+  String get fajrAlarmAwakeCheck;
+
+  /// Under the switch
+  ///
+  /// In en, this message translates to:
+  /// **'Asks after 5 minutes whether you are up, and rings once more if you do not answer within 3 minutes.'**
+  String get fajrAlarmAwakeCheckHint;
+
+  /// Button
+  ///
+  /// In en, this message translates to:
+  /// **'Try the alarm now'**
+  String get fajrAlarmTry;
+
+  /// Under the trial button
+  ///
+  /// In en, this message translates to:
+  /// **'It rings on this phone for one minute at most.'**
+  String get fajrAlarmTryHint;
+
+  /// No city yet
+  ///
+  /// In en, this message translates to:
+  /// **'Choose your city so the time of Fajr is known.'**
+  String get fajrAlarmNeedsCity;
+
+  /// Permission notice
+  ///
+  /// In en, this message translates to:
+  /// **'Notifications are off for the app, so the alarm\'s screen will not appear.'**
+  String get fajrAlarmNeedsNotices;
+
+  /// Permission notice
+  ///
+  /// In en, this message translates to:
+  /// **'The alarm needs “Alarms & reminders” access: without it, it may be very late or not ring while the phone is locked.'**
+  String get fajrAlarmNeedsExact;
+
+  /// Permission notice
+  ///
+  /// In en, this message translates to:
+  /// **'Without full-screen access the alarm shows as a notice with sound and does not open over the lock.'**
+  String get fajrAlarmNeedsScreen;
+
+  /// Volume notice
+  ///
+  /// In en, this message translates to:
+  /// **'The phone\'s alarm volume is zero, so you will not hear it. Raise it in the sound settings.'**
+  String get fajrAlarmNoVolume;
+
+  /// Button that asks for a permission
+  ///
+  /// In en, this message translates to:
+  /// **'Allow'**
+  String get fajrAlarmAllow;
+
+  /// Line on the ringing alarm
+  ///
+  /// In en, this message translates to:
+  /// **'Prayer is better than sleep'**
+  String get fajrAlarmRingingBody;
+
+  /// Button on the ringing alarm
+  ///
+  /// In en, this message translates to:
+  /// **'Stop the alarm'**
+  String get fajrAlarmStop;
+
+  /// Notification button when a task is set
+  ///
+  /// In en, this message translates to:
+  /// **'Open the alarm'**
+  String get fajrAlarmOpenTask;
+
+  /// Button on the ringing alarm
+  ///
+  /// In en, this message translates to:
+  /// **'Snooze for {count} minutes'**
+  String fajrAlarmSnoozeFor(String count);
+
+  /// Button shown after a minute
+  ///
+  /// In en, this message translates to:
+  /// **'Stop without the task'**
+  String get fajrAlarmStopAnyway;
+
+  /// Wrong answer
+  ///
+  /// In en, this message translates to:
+  /// **'Try again'**
+  String get fajrAlarmTryAgain;
+
+  /// Spoken name of a key
+  ///
+  /// In en, this message translates to:
+  /// **'Delete a digit'**
+  String get fajrAlarmDelete;
+
+  /// Spoken name of a key
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm'**
+  String get fajrAlarmConfirm;
+
+  /// Task on the ringing alarm
+  ///
+  /// In en, this message translates to:
+  /// **'Shake the phone until the number reaches zero'**
+  String get fajrAlarmShakeHint;
+
+  /// Task on the ringing alarm
+  ///
+  /// In en, this message translates to:
+  /// **'Type'**
+  String get fajrAlarmWriteHint;
+
+  /// Short dhikr to type
+  ///
+  /// In en, this message translates to:
+  /// **'La ilaha illa Allah'**
+  String get fajrAlarmPhrase;
+
+  /// Notification after the alarm
+  ///
+  /// In en, this message translates to:
+  /// **'Are you up?'**
+  String get fajrAlarmQuestion;
+
+  /// Notification after the alarm
+  ///
+  /// In en, this message translates to:
+  /// **'If you do not answer within 3 minutes the alarm rings again.'**
+  String get fajrAlarmQuestionBody;
+
+  /// Notification button
+  ///
+  /// In en, this message translates to:
+  /// **'Yes, I am up'**
+  String get fajrAlarmAwake;
+
+  /// Title of the page that asks before anything is uploaded
+  ///
+  /// In en, this message translates to:
+  /// **'Keep your progress in your account'**
+  String get accountBackupTitle;
+
+  /// Why the account copy is useful
+  ///
+  /// In en, this message translates to:
+  /// **'Find your progress again on a new phone or a second device. Nothing is uploaded until you agree, and you can stop or delete it at any time.'**
+  String get accountBackupBody;
+
+  /// Heading of the list of what is uploaded
+  ///
+  /// In en, this message translates to:
+  /// **'Kept in your account'**
+  String get accountBackupKept;
+
+  /// Item in the list of what is uploaded
+  ///
+  /// In en, this message translates to:
+  /// **'The prayers, fasts, sunnahs and make-ups you note'**
+  String get accountBackupWorship;
+
+  /// Item in the list of what is uploaded
+  ///
+  /// In en, this message translates to:
+  /// **'Academy: lessons, your answers and what you wrote in them, exam results and certificates'**
+  String get accountBackupAcademy;
+
+  /// Item in the list of what is uploaded
+  ///
+  /// In en, this message translates to:
+  /// **'Quran: bookmarks and their notes, last position, khatma and memorization'**
+  String get accountBackupQuran;
+
+  /// Item in the list of what is uploaded
+  ///
+  /// In en, this message translates to:
+  /// **'Your progress in adhkar, tasbih and journeys'**
+  String get accountBackupAdhkar;
+
+  /// Item in the list of what is uploaded
+  ///
+  /// In en, this message translates to:
+  /// **'Hadith, fiqh and articles: favorites, what you read and what you memorize'**
+  String get accountBackupReading;
+
+  /// Item in the list of what is uploaded
+  ///
+  /// In en, this message translates to:
+  /// **'Your name as shown in the app'**
+  String get accountBackupName;
+
+  /// Heading of the list of what stays on the phone
+  ///
+  /// In en, this message translates to:
+  /// **'Never uploaded'**
+  String get accountBackupNever;
+
+  /// What stays on the phone
+  ///
+  /// In en, this message translates to:
+  /// **'Your location and city, reminders and alarm, downloads, and display settings.'**
+  String get accountBackupNeverBody;
+
+  /// Separate switch for days noted with a valid excuse
+  ///
+  /// In en, this message translates to:
+  /// **'Keep excused days too'**
+  String get accountBackupExcuse;
+
+  /// Hint under the excused days switch
+  ///
+  /// In en, this message translates to:
+  /// **'They stay on this phone unless you turn this on.'**
+  String get accountBackupExcuseHint;
+
+  /// Plain statement of how the copy is protected
+  ///
+  /// In en, this message translates to:
+  /// **'Each account sees only its own data, and it is encrypted on the way. It is not end-to-end encrypted: the app\'s operator could technically reach it.'**
+  String get accountBackupProtection;
+
+  /// Warning before joining a second account's progress
+  ///
+  /// In en, this message translates to:
+  /// **'This phone\'s progress was kept in another account. If you agree, it is added to this one.'**
+  String get accountBackupOther;
+
+  /// Agrees to upload
+  ///
+  /// In en, this message translates to:
+  /// **'Keep my progress'**
+  String get accountBackupAgree;
+
+  /// Declines to upload
+  ///
+  /// In en, this message translates to:
+  /// **'Not now'**
+  String get accountBackupLater;
+
+  /// Opens the privacy page
+  ///
+  /// In en, this message translates to:
+  /// **'Privacy policy'**
+  String get accountPrivacyPolicy;
+
+  /// Settings row while the account copy is on
+  ///
+  /// In en, this message translates to:
+  /// **'Your progress is kept in your account'**
+  String get accountSyncOn;
+
+  /// Settings row while the account copy is off
+  ///
+  /// In en, this message translates to:
+  /// **'Your progress is on this phone only'**
+  String get accountSyncOff;
+
+  /// Hint under the off row
+  ///
+  /// In en, this message translates to:
+  /// **'Tap to keep it in your account.'**
+  String get accountSyncOffHint;
+
+  /// While the account copy is being brought up to date
+  ///
+  /// In en, this message translates to:
+  /// **'Saving…'**
+  String get accountSyncRunning;
+
+  /// Before the first successful sync
+  ///
+  /// In en, this message translates to:
+  /// **'Not saved yet.'**
+  String get accountSyncNever;
+
+  /// When the account copy was last brought up to date
+  ///
+  /// In en, this message translates to:
+  /// **'Last saved: {when}'**
+  String accountSyncLast(String when);
+
+  /// After a sync that did not finish
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t save now. Your progress is on your phone and we will try again.'**
+  String get accountSyncFailed;
+
+  /// Runs a sync at once
+  ///
+  /// In en, this message translates to:
+  /// **'Save now'**
+  String get accountSyncNow;
+
+  /// Turns the account copy off
+  ///
+  /// In en, this message translates to:
+  /// **'Stop keeping it in the account'**
+  String get accountSyncStop;
+
+  /// Hint under the stop row
+  ///
+  /// In en, this message translates to:
+  /// **'What was saved before stays in your account.'**
+  String get accountSyncStopHint;
+
+  /// The excused days switch needs a connection
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t reach your account, so nothing changed. Try again.'**
+  String get accountExcuseFailed;
+
+  /// Settings row and dialog for the user's name
+  ///
+  /// In en, this message translates to:
+  /// **'Your name'**
+  String get accountNameTitle;
+
+  /// Where the name is used
+  ///
+  /// In en, this message translates to:
+  /// **'Shown in the greeting and suggested on your certificates.'**
+  String get accountNameHint;
+
+  /// Saves the name
+  ///
+  /// In en, this message translates to:
+  /// **'Save'**
+  String get accountNameSave;
+
+  /// Settings row that deletes the account
+  ///
+  /// In en, this message translates to:
+  /// **'Delete account and data'**
+  String get accountDelete;
+
+  /// Title of the confirmation
+  ///
+  /// In en, this message translates to:
+  /// **'Delete your account for good?'**
+  String get accountDeleteTitle;
+
+  /// Body of the confirmation
+  ///
+  /// In en, this message translates to:
+  /// **'Your account and everything kept in it are deleted. This cannot be undone. Your progress stays on this phone.'**
+  String get accountDeleteBody;
+
+  /// Confirms the deletion
+  ///
+  /// In en, this message translates to:
+  /// **'Delete for good'**
+  String get accountDeleteConfirm;
+
+  /// After the deletion
+  ///
+  /// In en, this message translates to:
+  /// **'Your account and what it held are deleted.'**
+  String get accountDeleteDone;
+
+  /// The deletion did not happen
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t delete the account. Check your connection and try again.'**
+  String get accountDeleteFailed;
+
+  /// Closes a dialog
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get accountCancel;
+
+  /// One-time invitation on the progress page
+  ///
+  /// In en, this message translates to:
+  /// **'Don’t lose your progress with your phone'**
+  String get accountInviteTitle;
+
+  /// Body of the invitation
+  ///
+  /// In en, this message translates to:
+  /// **'Keep it in your Google account. It is optional, and everything works without it.'**
+  String get accountInviteBody;
+
+  /// Greeting on Today when the user's name is known
+  ///
+  /// In en, this message translates to:
+  /// **'Peace be upon you, {name}'**
+  String homeGreetingName(String name);
+
+  /// Privacy line on the progress page while the account copy is on
+  ///
+  /// In en, this message translates to:
+  /// **'What you note here is yours alone. It is kept on your phone and in your account.'**
+  String get logPrivateAccount;
+
+  /// Hint under the excused day switch while those days are kept in the account
+  ///
+  /// In en, this message translates to:
+  /// **'Its prayers are not counted as missed. Kept in your account, as you chose.'**
+  String get logExcusedHintAccount;
 }
 
 class _AppLocalizationsDelegate

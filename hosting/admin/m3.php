@@ -513,6 +513,32 @@ function m3FeatureKeys(): array
     return ['home', 'quran', 'adhkar', 'prayer', 'qibla', 'tasbih', 'radio', 'khatma', 'memorize', 'stats', 'zakat', 'ramadan', 'hadith', 'stories', 'fiqh', 'articles', 'academy', 'journeys', 'library', 'search', 'downloads', 'reminders', 'widgets', 'settings', 'feedback', 'names'];
 }
 
+/** Screens a build from Google Play knows only from this number on. A build that meets a screen it does not know refuses the whole release. */
+const M3_ROUTES_SINCE = [
+    '/worship/prayer-times/month' => 8, '/worship/progress' => 8, '/worship/travel' => 8, '/worship/fajr-alarm' => 8, '/tools' => 8, '/settings/account' => 8,
+];
+
+/** The screens in [$payload] that some builds of this release would refuse. Only Google Play is numbered by us: the web and test builds are always the newest. @return list<string> */
+function m3RouteBuildProblems(array $payload, string $channel, int $minBuild): array
+{
+    if ($channel !== 'play') return [];
+    $found = [];
+    array_walk_recursive($payload, static function (mixed $value) use (&$found, $minBuild): void {
+        if (is_string($value) && (M3_ROUTES_SINCE[$value] ?? 0) > $minBuild) $found[$value] = M3_ROUTES_SINCE[$value];
+    });
+    $out = [];
+    foreach ($found as $route => $since) $out[] = m2L("الشاشة \u{2066}{$route}\u{2069} موجودة من نسخة {$since} فقط، والنسخ الأقدم سترفض التصميم كله. اختر شاشة أخرى. ولما تصل نسخة {$since} لكل المستخدمين، أصدر التصميم من صفحة الإصدارات الموقّعة بأقل بناء {$since}.",
+        "The screen {$route} exists from build {$since} only, and older builds would refuse the whole design. Choose another screen. When every reader has build {$since}, release the design from the signed releases page with minimum build {$since}.");
+    return $out;
+}
+
+/** The label of a new screen in a list of screens. */
+function m3RouteSinceLabel(string $route): string
+{
+    $since = M3_ROUTES_SINCE[$route] ?? null;
+    return $since === null ? '' : ' label="' . e(m2L("من نسخة {$since}", "from build {$since}")) . '"';
+}
+
 function m3RouteRegistry(?PDO $db = null): array
 {
     // Keep in lockstep with apps/mobile/lib/core/config/m3_config.dart
@@ -522,6 +548,8 @@ function m3RouteRegistry(?PDO $db = null): array
         '/quran/recitations' => 'quran', '/quran/tafsir' => 'quran',
         '/quran/tafsir-journey' => 'journeys',
         '/worship' => 'prayer', '/worship/prayer-times' => 'prayer',
+        '/worship/prayer-times/month' => 'prayer', '/worship/progress' => 'stats',
+        '/worship/travel' => 'prayer', '/worship/fajr-alarm' => 'prayer', '/tools' => 'home',
         '/worship/qibla' => 'qibla', '/worship/adhkar' => 'adhkar',
         '/worship/adhkar/morning' => 'adhkar', '/worship/adhkar/listen' => 'adhkar',
         '/worship/adhkar/quran-duas' => 'adhkar',
@@ -535,7 +563,7 @@ function m3RouteRegistry(?PDO $db = null): array
         '/library/articles' => 'articles', '/library/names' => 'names',
         '/library/lessons' => 'library', '/library/prophet-stories' => 'stories',
         '/journeys' => 'journeys',
-        '/settings' => 'settings', '/settings/reminders' => 'reminders',
+        '/settings' => 'settings', '/settings/account' => 'settings', '/settings/reminders' => 'reminders',
         '/settings/downloads' => 'downloads', '/settings/feedback' => 'feedback',
         '/search' => 'search', '/memorize' => 'memorize', '/stats' => 'stats',
         '/zakat' => 'zakat', '/widget-content' => 'widgets',
@@ -1678,6 +1706,8 @@ function m3InsertSignedReleaseInTransaction(PDO $db, array $user, array $payload
 function m3StageReleaseInTransaction(PDO $db, array $user, array $payload, string $channel, string $platform, int $minBuild, ?int $maxBuild, string $reason, ?int $basedOn, bool $takesBack = false): array
 {
     $twins = $payload['schemaVersion'] === M3_SCHEMA_LATEST;
+    // Stopping and going back carry what readers already have, so they are never held up here.
+    if (!$takesBack && ($unknown = m3RouteBuildProblems($payload, $channel, $minBuild)) !== []) throw new InvalidArgumentException(implode(' ', $unknown));
     if (!$takesBack && (int) $db->query('SELECT COUNT(*) FROM m3_releases')->fetchColumn() + ($twins ? 2 : 1) > M3_MAX_RELEASES) throw new InvalidArgumentException(m2L('سجل الإصدارات ممتلئ، ولا يمكن اعتماد إصدار جديد. الإيقاف والرجوع يعملان.', 'The release history is full, so nothing new can be approved. Stopping and going back still work.'));
     $row = m3InsertSignedReleaseInTransaction($db, $user, m3PayloadForOlder($payload), $channel, $platform, $minBuild, $maxBuild, $reason, $basedOn);
     if ($twins) m3InsertSignedReleaseInTransaction($db, $user, $payload, $channel, $platform, $minBuild, $maxBuild, $reason, $basedOn === null ? null : (m3ReleaseTwin($db, $basedOn)['generation'] ?? $basedOn), (int) $row['generation']);

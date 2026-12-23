@@ -1026,7 +1026,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get increaseReadingPace => 'زيادة عدد الصفحات';
 
   @override
-  String get homeApproximateHijriDate => 'التاريخ الهجري الحسابي التقريبي';
+  String get homeApproximateHijriDate => 'التاريخ الهجري بتقويم أم القرى';
 
   @override
   String get radioPlay => 'شغّل البث المباشر';
@@ -1096,7 +1096,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get homeNowAfterPrayer => 'بعد الصلاة مباشرة';
 
   @override
-  String get homeNowEvening => 'بعد العشاء، وقت أذكار المساء';
+  String get homeNowEvening => 'بعد المغرب، وقت أذكار المساء';
 
   @override
   String get homeNowBedtime => 'قبل النوم';
@@ -1147,7 +1147,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get remindersEvening => 'أذكار المساء';
 
   @override
-  String get remindersEveningSubtitle => 'بعد العشاء بـ ١٥ دقيقة';
+  String get remindersEveningSubtitle => 'بعد المغرب بـ ١٥ دقيقة';
 
   @override
   String get remindersAfterPrayer => 'أذكار بعد الصلاة';
@@ -1211,6 +1211,13 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get remindersExactAlarmAllow => 'السماح';
+
+  @override
+  String get exactAlarmPromptTitle => 'لتصل التنبيهات في وقتها';
+
+  @override
+  String get exactAlarmPromptBody =>
+      'يطلب أندرويد إذنًا منفصلًا اسمه «المنبّهات والتذكيرات». بدونه قد يتأخر الأذان والتذكيرات ومنبه الفجر.\n\nستُفتح صفحته في إعدادات الهاتف: فعّله، ثم ارجع إلى التطبيق.';
 
   @override
   String get remindersNeedsLocation =>
@@ -1362,7 +1369,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get ramadanImsakNote =>
-      'الإمساك قبل الفجر بعشر دقائق. الأيام حسب التقويم الهجري المدني، وقد تختلف يومًا عن رؤية الهلال المحلية.';
+      'الإمساك قبل الفجر بعشر دقائق. الأيام حسب تقويم أم القرى، وقد تختلف يومًا عن رؤية الهلال المحلية.';
 
   @override
   String get ramadanColumnDay => 'اليوم';
@@ -1716,7 +1723,56 @@ class AppLocalizationsAr extends AppLocalizations {
   String get homeRadio => 'الإذاعة';
 
   @override
-  String get prayerSettingsTitle => 'إعدادات الحساب';
+  String get nightTimesTitle => 'أوقات الليل والنهي';
+
+  @override
+  String get nightMiddle => 'منتصف الليل';
+
+  @override
+  String get nightLastThird => 'الثلث الأخير';
+
+  @override
+  String get disapprovedTitle => 'أوقات النهي عن صلاة التطوع';
+
+  @override
+  String get disapprovedAfterSunrise => 'عند شروق الشمس';
+
+  @override
+  String get disapprovedMidday => 'قبيل الظهر';
+
+  @override
+  String get disapprovedBeforeSunset => 'عند غروب الشمس';
+
+  @override
+  String get disapprovedNow => 'الآن';
+
+  @override
+  String get disapprovedNote =>
+      'صحيح مسلم 831. والدقائق تقديرية. ويمتد النهي أيضًا من بعد صلاة الفجر إلى ارتفاع الشمس، ومن بعد صلاة العصر إلى الغروب (البخاري 586). أما الفريضة الفائتة فتُقضى في أي وقت.';
+
+  @override
+  String get prayerSettingsRow => 'إعدادات المواقيت والإقامة';
+
+  @override
+  String get prayerMonthTitle => 'مواقيت الشهر';
+
+  @override
+  String get prayerMonthSubtitle => 'جدول ميلادي أو هجري للقراءة والمشاركة';
+
+  @override
+  String get prayerMonthShare => 'مشاركة الجدول';
+
+  @override
+  String get prayerMonthPrevious => 'الشهر السابق';
+
+  @override
+  String get prayerMonthNext => 'الشهر التالي';
+
+  @override
+  String get calendarGregorian => 'ميلادي';
+
+  @override
+  String get calendarHijri => 'هجري';
 
   @override
   String get prayerPreviousDay => 'اليوم السابق';
@@ -1921,7 +1977,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get statsTitle => 'إحصائياتي';
 
   @override
-  String get statsPrivate => 'محسوبة مما يحفظه هاتفك فقط، ولا يُرسل منها شيء.';
+  String get statsPrivate => 'محسوبة على هاتفك من تقدمك أنت.';
 
   @override
   String get statsReading => 'قراءة القرآن';
@@ -2095,7 +2151,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get firstRunAccountBody =>
-      'سجّل الدخول لتحفظ تقدّمك في الأكاديمية والختمة وتنقله إلى أي جهاز. يمكنك البدء كضيف وتسجيل الدخول لاحقًا.';
+      'سجّل الدخول لتحفظ تقدّمك في الصلاة والأكاديمية والختمة وتنقله إلى أي جهاز. يمكنك البدء كضيف وتسجيل الدخول لاحقًا.';
 
   @override
   String get firstRunContinueAsGuest => 'المتابعة كضيف';
@@ -2994,7 +3050,7 @@ class AppLocalizationsAr extends AppLocalizations {
       two: 'سؤالان',
       one: 'سؤال واحد',
     );
-    return '$_temp0. درجة النجاح $mark. يحتاج الاختبار إلى اتصال بالإنترنت، ونتيجتك تُحفظ على هذا الجهاز فقط.';
+    return '$_temp0. درجة النجاح $mark. يحتاج الاختبار إلى اتصال بالإنترنت، ونتيجتك تُحفظ مع تقدمك.';
   }
 
   @override
@@ -3260,7 +3316,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get academyActivitySavedOnDevice =>
-      'ما تكتبه يُحفظ على هذا الجهاز فقط لتعود إليه لاحقًا.';
+      'ما تكتبه يُحفظ على هذا الجهاز، وفي حسابك إذا اخترت حفظ تقدمك فيه.';
 
   @override
   String get academyActivityHideKey => 'أخفِ الإجابة النموذجية';
@@ -3513,7 +3569,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get academyAccountPromptBody =>
-      'يمكنك تسجيل الدخول بحساب Google. يبقى تقدّمك وشهاداتك في الأكاديمية على هذا الجهاز.';
+      'سجّل الدخول بحساب Google لتحفظ دروسك ونتائجك وشهاداتك وتجدها على أي جهاز. لا يُرفع شيء قبل أن توافق.';
 
   @override
   String get academyAccountPromptLater => 'ليس الآن';
@@ -3773,7 +3829,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get remindersSeasonsSubtitle =>
-      'العشر من ذي الحجة، وعرفة، والعيدان، والعشر الأواخر من رمضان، بحسب التقويم الهجري المحسوب';
+      'العشر من ذي الحجة، وعرفة، والعيدان، والعشر الأواخر من رمضان، بحسب تقويم أم القرى';
 
   @override
   String get widgetStyleTitle => 'شكل الودجت';
@@ -4120,4 +4176,589 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get zakatReferenceOpen => 'افتح المصدر';
+
+  @override
+  String get logProgressTitle => 'تقدمي';
+
+  @override
+  String get logTodayTitle => 'صلوات اليوم';
+
+  @override
+  String get logPrivate => 'ما تسجله هنا لك وحدك، ويُحفظ على هاتفك.';
+
+  @override
+  String get logUnavailable => 'المتتبع غير متاح على هذا الجهاز.';
+
+  @override
+  String get logToday => 'اليوم';
+
+  @override
+  String get logDayBefore => 'اليوم السابق';
+
+  @override
+  String get logDayAfter => 'اليوم التالي';
+
+  @override
+  String get logMonthBefore => 'الشهر السابق';
+
+  @override
+  String get logMonthAfter => 'الشهر التالي';
+
+  @override
+  String get logMonthTitle => 'الشهر';
+
+  @override
+  String get logOnTime => 'في وقتها';
+
+  @override
+  String get logCongregation => 'جماعة';
+
+  @override
+  String get logLate => 'متأخرة';
+
+  @override
+  String get logMissed => 'فاتت';
+
+  @override
+  String get logNotNoted => 'لم تُسجَّل';
+
+  @override
+  String get logNotYet => 'لم يدخل وقتها';
+
+  @override
+  String get logClear => 'إزالة التسجيل';
+
+  @override
+  String get logMissedSaved => 'تم التسجيل. هل تضيفها إلى القضاء؟';
+
+  @override
+  String get logAddToQada => 'أضف إلى القضاء';
+
+  @override
+  String get logMakeUpSaved => 'تم التسجيل. هل تخصم يومًا من القضاء؟';
+
+  @override
+  String get logTakeFromQada => 'اخصم يومًا';
+
+  @override
+  String get logSunnahHeading => 'السنن والنوافل (اختياري)';
+
+  @override
+  String get logFastHeading => 'الصيام';
+
+  @override
+  String get logFastRecommended => 'هذا يوم يُستحب صيامه.';
+
+  @override
+  String logFastDays(String count) {
+    return 'أيام الصيام: $count';
+  }
+
+  @override
+  String logDayPrayers(String count) {
+    return 'صلوات مسجلة: $count';
+  }
+
+  @override
+  String get logExcused => 'يوم عذر';
+
+  @override
+  String get logExcusedHint => 'لا تُحسب صلواته فائتة، ويبقى على هذا الجهاز.';
+
+  @override
+  String get logExcusedToday => 'اليوم يوم عذر.';
+
+  @override
+  String logAcademyLessons(int count, String number) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'أكملت $number درسًا',
+      few: 'أكملت $number دروس',
+      two: 'أكملت درسين',
+      one: 'أكملت درسًا واحدًا',
+      zero: 'لم تُكمل دروسًا بعد',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get qadaTitle => 'القضاء';
+
+  @override
+  String get qadaFast => 'صيام';
+
+  @override
+  String get qadaPrayers => 'الصلوات';
+
+  @override
+  String get qadaMadeUp => 'قضيت واحدة';
+
+  @override
+  String get qadaAddOne => 'أضف واحدة';
+
+  @override
+  String get qadaCalculator => 'حاسبة تقديرية';
+
+  @override
+  String get qadaYears => 'سنوات';
+
+  @override
+  String get qadaMonths => 'شهور';
+
+  @override
+  String get qadaExcusedDays => 'أيام العذر في الشهر';
+
+  @override
+  String qadaLess(String label) {
+    return 'إنقاص: $label';
+  }
+
+  @override
+  String qadaMore(String label) {
+    return 'زيادة: $label';
+  }
+
+  @override
+  String get qadaPrayerAmount => 'العدد لكل صلاة من الخمس';
+
+  @override
+  String get qadaFastAmount => 'عدد الأيام';
+
+  @override
+  String get qadaEstimateNote =>
+      'هذا تقدير للعدد فقط، ويمكنك تعديله قبل الإضافة. لحكم القضاء في حالتك اسأل أهل العلم.';
+
+  @override
+  String get fastRamadan => 'رمضان';
+
+  @override
+  String get fastVoluntary => 'تطوع';
+
+  @override
+  String get fastMakeUp => 'قضاء';
+
+  @override
+  String get fastMissed => 'لم أصم';
+
+  @override
+  String get sunnahNowTitle => 'سنن هذا الوقت';
+
+  @override
+  String get sunnahDone => 'تم';
+
+  @override
+  String sunnahFastDay(String day) {
+    return 'صيام يوم $day';
+  }
+
+  @override
+  String get sunnahFajrRawatib => 'سنة الفجر';
+
+  @override
+  String get sunnahDuha => 'صلاة الضحى';
+
+  @override
+  String get sunnahDhuhrRawatib => 'سنة الظهر';
+
+  @override
+  String get sunnahMaghribRawatib => 'سنة المغرب';
+
+  @override
+  String get sunnahIshaRawatib => 'سنة العشاء';
+
+  @override
+  String get sunnahWitr => 'الوتر';
+
+  @override
+  String get sunnahNightPrayer => 'قيام الليل';
+
+  @override
+  String get sunnahKahf => 'سورة الكهف';
+
+  @override
+  String get reminderActionLogPrayer => 'سجّل الصلاة';
+
+  @override
+  String get toolsTitle => 'كل الأدوات';
+
+  @override
+  String get toolsAll => 'كل الأدوات';
+
+  @override
+  String get toolsSearch => 'ابحث عن أداة أو صفحة';
+
+  @override
+  String get toolsNothing => 'لا نتائج. جرّب كلمة أخرى.';
+
+  @override
+  String get toolsPrayer => 'الصلاة والصيام';
+
+  @override
+  String get toolsLearning => 'التعلم';
+
+  @override
+  String get toolsMore => 'المزيد';
+
+  @override
+  String get travelTitle => 'وضع السفر';
+
+  @override
+  String get travelOn => 'أنا مسافر';
+
+  @override
+  String get travelHint =>
+      'تشغّله وتوقفه بنفسك. التطبيق لا يتتبع موقعك ولا يحكم بأنك مسافر.';
+
+  @override
+  String get travelHere => 'مكانك الآن';
+
+  @override
+  String get travelHome => 'بلدك';
+
+  @override
+  String get travelSetHome => 'اجعل المكان الحالي بلدي';
+
+  @override
+  String get travelDuas => 'أدعية السفر';
+
+  @override
+  String get travelLogHint =>
+      'عند تسجيل صلاة في «تقدمي» يمكنك أن تذكر أنك قصرتها أو جمعتها.';
+
+  @override
+  String get travelShortened => 'قصر';
+
+  @override
+  String get travelJoined => 'جمع';
+
+  @override
+  String get fajrAlarmTitle => 'منبه الفجر';
+
+  @override
+  String get fajrAlarmOn => 'تشغيل المنبه';
+
+  @override
+  String get fajrAlarmHint =>
+      'يرن بصوت المنبه حتى توقفه، وهو منفصل عن تنبيه الأذان.';
+
+  @override
+  String fajrAlarmNext(String when) {
+    return 'المنبه القادم: $when';
+  }
+
+  @override
+  String get fajrAlarmNoDays => 'اختر يومًا واحدًا على الأقل.';
+
+  @override
+  String get fajrAlarmWhen => 'وقت المنبه';
+
+  @override
+  String get fajrAlarmAtFajr => 'مع أذان الفجر';
+
+  @override
+  String get fajrAlarmBeforeFajr => 'قبل الفجر';
+
+  @override
+  String get fajrAlarmBeforeSunrise => 'قبل الشروق';
+
+  @override
+  String fajrAlarmMinutes(String count) {
+    return 'بـ $count دقيقة';
+  }
+
+  @override
+  String get fajrAlarmDays => 'الأيام';
+
+  @override
+  String get fajrAlarmSound => 'الصوت';
+
+  @override
+  String get fajrAlarmLoud => 'منبه قوي';
+
+  @override
+  String get fajrAlarmFullVolume => 'رفع الصوت لأقصى درجة';
+
+  @override
+  String get fajrAlarmFullVolumeHint =>
+      'يرن بأعلى صوت حتى لو كان الهاتف صامتًا، ثم يعود مستوى الصوت كما كان. وضع عدم الإزعاج قد يمنعه إذا لم يسمح بالمنبّهات.';
+
+  @override
+  String get fajrAlarmTone => 'نغمة قصيرة متكررة';
+
+  @override
+  String get fajrAlarmAdhanFajr => 'أذان الفجر، مسجد مالمو';
+
+  @override
+  String get fajrAlarmPreview => 'استماع';
+
+  @override
+  String get fajrAlarmStopPreview => 'إيقاف الاستماع';
+
+  @override
+  String get fajrAlarmGradual => 'يعلو الصوت تدريجيًا';
+
+  @override
+  String get fajrAlarmGradualHint => 'خلال نصف دقيقة';
+
+  @override
+  String get fajrAlarmTask => 'طريقة الإيقاف';
+
+  @override
+  String get fajrAlarmTaskNone => 'زر إيقاف';
+
+  @override
+  String get fajrAlarmTaskMaths => 'مسألة جمع';
+
+  @override
+  String get fajrAlarmTaskShake => 'هز الهاتف';
+
+  @override
+  String get fajrAlarmTaskPhrase => 'كتابة ذكر قصير';
+
+  @override
+  String get fajrAlarmTaskNote =>
+      'بعد دقيقة من الرنين يظهر دائمًا زر إيقاف عادي.';
+
+  @override
+  String get fajrAlarmSnoozes => 'عدد مرات الغفوة';
+
+  @override
+  String get fajrAlarmSnoozeNone => 'بدون';
+
+  @override
+  String fajrAlarmSnoozeHint(String count) {
+    return 'كل غفوة $count دقائق';
+  }
+
+  @override
+  String get fajrAlarmAwakeCheck => 'اسألني بعد الإيقاف';
+
+  @override
+  String get fajrAlarmAwakeCheckHint =>
+      'يسألك بعد 5 دقائق إن كنت مستيقظًا، ويرن مرة أخرى إذا لم ترد خلال 3 دقائق.';
+
+  @override
+  String get fajrAlarmTry => 'جرّب المنبه الآن';
+
+  @override
+  String get fajrAlarmTryHint => 'يرن على هذا الهاتف دقيقة واحدة على الأكثر.';
+
+  @override
+  String get fajrAlarmNeedsCity => 'اختر مدينتك ليُعرف وقت الفجر.';
+
+  @override
+  String get fajrAlarmNeedsNotices =>
+      'إشعارات التطبيق متوقفة، فلن تظهر شاشة المنبه.';
+
+  @override
+  String get fajrAlarmNeedsExact =>
+      'لا يعمل المنبه بدون إذن «المنبّهات والتذكيرات»: قد يتأخر كثيرًا أو لا يرن والهاتف مقفل.';
+
+  @override
+  String get fajrAlarmNeedsScreen =>
+      'بدون إذن الشاشة الكاملة يظهر المنبه كإشعار مع الصوت، ولا يفتح فوق القفل.';
+
+  @override
+  String get fajrAlarmNoVolume =>
+      'صوت المنبه في الهاتف صفر، فلن تسمعه. ارفعه من إعدادات الصوت.';
+
+  @override
+  String get fajrAlarmAllow => 'السماح';
+
+  @override
+  String get fajrAlarmRingingBody => 'الصلاة خير من النوم';
+
+  @override
+  String get fajrAlarmStop => 'إيقاف المنبه';
+
+  @override
+  String get fajrAlarmOpenTask => 'فتح المنبه';
+
+  @override
+  String fajrAlarmSnoozeFor(String count) {
+    return 'غفوة $count دقائق';
+  }
+
+  @override
+  String get fajrAlarmStopAnyway => 'إيقاف بدون المهمة';
+
+  @override
+  String get fajrAlarmTryAgain => 'حاول مرة أخرى';
+
+  @override
+  String get fajrAlarmDelete => 'مسح رقم';
+
+  @override
+  String get fajrAlarmConfirm => 'تأكيد';
+
+  @override
+  String get fajrAlarmShakeHint => 'هز الهاتف حتى يصل العدد إلى صفر';
+
+  @override
+  String get fajrAlarmWriteHint => 'اكتب';
+
+  @override
+  String get fajrAlarmPhrase => 'لا إله إلا الله';
+
+  @override
+  String get fajrAlarmQuestion => 'هل استيقظت؟';
+
+  @override
+  String get fajrAlarmQuestionBody =>
+      'إذا لم ترد خلال 3 دقائق سيرن المنبه مرة أخرى.';
+
+  @override
+  String get fajrAlarmAwake => 'نعم، استيقظت';
+
+  @override
+  String get accountBackupTitle => 'احفظ تقدمك في حسابك';
+
+  @override
+  String get accountBackupBody =>
+      'تجد تقدمك إذا غيّرت هاتفك أو استخدمت جهازًا آخر. لا يُرفع شيء قبل أن توافق، ويمكنك الإيقاف أو الحذف متى شئت.';
+
+  @override
+  String get accountBackupKept => 'ما يُحفظ في حسابك';
+
+  @override
+  String get accountBackupWorship => 'ما تسجله من صلوات وصيام وقضاء وسنن';
+
+  @override
+  String get accountBackupAcademy =>
+      'الأكاديمية: الدروس، وإجاباتك وما كتبته فيها، ونتائج الاختبارات، والشهادات';
+
+  @override
+  String get accountBackupQuran =>
+      'القرآن: العلامات وملاحظاتها، وآخر موضع، والختمة، والحفظ';
+
+  @override
+  String get accountBackupAdhkar => 'تقدمك في الأذكار والتسبيح والرحلات';
+
+  @override
+  String get accountBackupReading =>
+      'الأحاديث والفقه والمقالات: المفضلة وما قرأته وما تحفظه';
+
+  @override
+  String get accountBackupName => 'اسمك كما يظهر في التطبيق';
+
+  @override
+  String get accountBackupNever => 'لا يُرفع أبدًا';
+
+  @override
+  String get accountBackupNeverBody =>
+      'موقعك ومدينتك، والتذكيرات والمنبه، والتنزيلات، وإعدادات العرض.';
+
+  @override
+  String get accountBackupExcuse => 'احفظ أيام العذر أيضًا';
+
+  @override
+  String get accountBackupExcuseHint =>
+      'تبقى على هذا الهاتف فقط ما لم تفعّل هذا.';
+
+  @override
+  String get accountBackupProtection =>
+      'كل حساب يرى بياناته وحده، وتُنقل مشفرة. لكنها ليست مشفرة من طرف إلى طرف، أي إن مشغّل التطبيق يستطيع تقنيًا الوصول إليها.';
+
+  @override
+  String get accountBackupOther =>
+      'كان تقدم هذا الهاتف محفوظًا في حساب آخر. إذا وافقت، فسيُضاف إلى هذا الحساب.';
+
+  @override
+  String get accountBackupAgree => 'احفظ تقدمي';
+
+  @override
+  String get accountBackupLater => 'ليس الآن';
+
+  @override
+  String get accountPrivacyPolicy => 'سياسة الخصوصية';
+
+  @override
+  String get accountSyncOn => 'تقدمك محفوظ في حسابك';
+
+  @override
+  String get accountSyncOff => 'تقدمك على هذا الهاتف فقط';
+
+  @override
+  String get accountSyncOffHint => 'اضغط لتحفظه في حسابك.';
+
+  @override
+  String get accountSyncRunning => 'جارٍ الحفظ…';
+
+  @override
+  String get accountSyncNever => 'لم يُحفظ بعد.';
+
+  @override
+  String accountSyncLast(String when) {
+    return 'آخر حفظ: $when';
+  }
+
+  @override
+  String get accountSyncFailed =>
+      'تعذّر الحفظ الآن. تقدمك على هاتفك، وسنحاول مرة أخرى.';
+
+  @override
+  String get accountSyncNow => 'احفظ الآن';
+
+  @override
+  String get accountSyncStop => 'إيقاف الحفظ في الحساب';
+
+  @override
+  String get accountSyncStopHint => 'يبقى ما حُفظ من قبل في حسابك.';
+
+  @override
+  String get accountExcuseFailed =>
+      'تعذّر الوصول إلى حسابك، فلم يتغير شيء. حاول مرة أخرى.';
+
+  @override
+  String get accountNameTitle => 'اسمك';
+
+  @override
+  String get accountNameHint => 'يظهر في التحية ويُقترح على شهاداتك.';
+
+  @override
+  String get accountNameSave => 'حفظ';
+
+  @override
+  String get accountDelete => 'حذف الحساب والبيانات';
+
+  @override
+  String get accountDeleteTitle => 'حذف حسابك نهائيًا؟';
+
+  @override
+  String get accountDeleteBody =>
+      'يُحذف حسابك وكل ما حُفظ فيه، ولا يمكن التراجع. يبقى تقدمك على هذا الهاتف.';
+
+  @override
+  String get accountDeleteConfirm => 'احذف نهائيًا';
+
+  @override
+  String get accountDeleteDone => 'حُذف حسابك وما حُفظ فيه.';
+
+  @override
+  String get accountDeleteFailed =>
+      'تعذّر حذف الحساب. تحقق من الاتصال وحاول مرة أخرى.';
+
+  @override
+  String get accountCancel => 'إلغاء';
+
+  @override
+  String get accountInviteTitle => 'لا تفقد تقدمك إذا غيّرت هاتفك';
+
+  @override
+  String get accountInviteBody =>
+      'احفظه في حساب Google. اختياري، والتطبيق يعمل كاملًا من دونه.';
+
+  @override
+  String homeGreetingName(String name) {
+    return 'السلام عليكم يا $name';
+  }
+
+  @override
+  String get logPrivateAccount =>
+      'ما تسجله هنا لك وحدك، ويُحفظ على هاتفك وفي حسابك.';
+
+  @override
+  String get logExcusedHintAccount =>
+      'لا تُحسب صلواته فائتة، ويُحفظ في حسابك كما اخترت.';
 }

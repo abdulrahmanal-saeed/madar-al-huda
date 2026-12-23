@@ -84,24 +84,6 @@ void main() {
           'app': {
             'promo': {'enabled': false},
           },
-          'appearance': {
-            'sections': [
-              {
-                'id': 's-01a2e7096093',
-                'kind': 'links',
-                'title': {'ar': 'قصص الصحابة', 'en': 'Companion stories'},
-                'items': [
-                  {
-                    'title': {
-                      'ar': 'سلسلة تجريبية',
-                      'en': 'Companion series fixture',
-                    },
-                    'url': 'https://example.com/companion-fixture',
-                  },
-                ],
-              },
-            ],
-          },
         },
       );
       final shortcuts = find.byKey(const ValueKey('home-quick-access'));
@@ -116,7 +98,7 @@ void main() {
         ValueKey('quick-access-reading'),
         ValueKey('quick-access-AppSection.qibla'),
         ValueKey('home-radio'),
-        ValueKey('quick-access-academy'),
+        ValueKey('quick-access-tasbih'),
       ]) {
         final tile = find.byKey(key);
         expect(tile, findsOneWidget);
@@ -126,16 +108,6 @@ void main() {
         expect(rect.width, greaterThanOrEqualTo(48));
         expect(rect.height, greaterThanOrEqualTo(48));
       }
-      final companions = find.descendant(
-        of: shortcuts,
-        matching: find.text('Companion stories'),
-      );
-      expect(companions, findsOneWidget);
-      await tester.ensureVisible(companions);
-      await tester.pumpAndSettle();
-      await tester.tap(companions);
-      await tester.pumpAndSettle();
-      expect(find.text('Companion series fixture'), findsOneWidget);
     },
   );
 
