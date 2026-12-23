@@ -19,7 +19,7 @@ const OPS_SOURCE_NAMES = [
     'sync' => [['مزامنة التطبيق', 'App sync'], ['قائمة المكتبة كما يطلبها الهاتف، ومقارنتها بالمنشور الآن.', 'The library list as a phone asks for it, compared with what is published now.'], 'history'],
     'storage' => [['مساحة التخزين', 'Storage'], ['ما يشغله الموقع والمجلد الخاص. حد الحساب يُكتب في إعداد الخادم.', 'What the site and the private folder take. The account limit is set on the server.'], 'media_center'],
     'jobs' => [['المهام', 'Jobs'], ['مواعيد النشر والإشعارات والرفع للسحابة، ونبضة العامل. تُقرأ لحظة فتح الصفحة.', 'Scheduled publications, notifications and cloud uploads, and the worker’s heartbeat. Read as the page opens.'], 'publication'],
-    'backups' => [['النسخ الاحتياطي', 'Backups'], ['نسخ قاعدة البيانات المؤكدة في السحابة.', 'Verified copies of the database in the cloud.'], 'cloud'],
+    'backups' => [['النسخ الاحتياطي', 'Backups'], ['نسخ قاعدة البيانات المؤكدة في السحابة.', 'Verified copies of the database in the cloud.'], 'ops_recovery'],
     'files' => [['الملفات المفقودة والتالفة', 'Missing and damaged files'], ['فحص مركز الوسائط، ويتجدد تلقائيًا كل يوم.', 'The media centre’s scan, taken again by itself every day.'], 'media_center'],
     'links' => [['الروابط المكسورة', 'Broken links'], ['الروابط الخارجية المستخدمة في المحتوى. المكسور ما رد بأنه غير موجود فقط.', 'Outside links used in the content. Only a clear «not there» counts as broken.'], 'media_center'],
 ];
@@ -102,7 +102,7 @@ function opsWhen(?int $at, int $now): string
 function opsFactText(string $key, ?int $value, int $now): string
 {
     if ($value === null) return m2L('غير معروف', 'Not known');
-    return match (OPS_FACTS[$key][2]) { 'b' => feedSizeLabel($value), 't' => opsWhen($value, $now), 'y' => $value === 1 ? m2L('نعم', 'Yes') : m2L('لا', 'No'), 'v' => intdiv($value, 10000) . '.' . intdiv($value % 10000, 100) . '.' . $value % 100, default => (string) $value };
+    return match (OPS_FACTS[$key][2]) { 'b' => opsSize($value), 't' => opsWhen($value, $now), 'y' => $value === 1 ? m2L('نعم', 'Yes') : m2L('لا', 'No'), 'v' => intdiv($value, 10000) . '.' . intdiv($value % 10000, 100) . '.' . $value % 100, default => (string) $value };
 }
 
 function opsHealthView(PDO $db, array $user, ?int $now = null): void

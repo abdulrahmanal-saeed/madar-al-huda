@@ -30,3 +30,6 @@
 .ops-facts > div { display: grid; grid-template-columns: minmax(9rem, 16rem) minmax(0, 1fr); gap: .25rem 1rem; padding-block: .45rem; border-block-end: 1px solid var(--line); }
 @media (max-width: 34rem) { .ops-facts > div { grid-template-columns: minmax(0, 1fr); } }
 .site-table th { white-space: nowrap; }
+.ops-lines { margin: .5rem 0; padding-inline-start: 1.2rem; display: grid; gap: .45rem; }
+.ops-card dl dt { flex: 0 1 auto; min-inline-size: 5.5rem; overflow-wrap: normal; }
+.ops-card dl dd { flex: 0 1 auto; text-align: end; }

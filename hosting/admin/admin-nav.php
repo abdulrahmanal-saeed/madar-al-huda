@@ -122,7 +122,7 @@ function adminNavigation(array $sections, array $librarySections, callable $canS
         'import' => ['الاستيراد' => [$page('import_wizard'), $page('import_center'), $tab('import'), $tab('drive')]],
         'app' => ['التطبيق' => [$page('app_look'), $page('appearance'), $page('media_center'), $page('app_settings'), $page('defaults_catalog'), $page('releases')]],
         'website' => ['الموقع والتواصل' => [$page('site'), $page('notifications'), ...(getenv('MADAR_M6') === '1' ? [$page('reports')] : [])]],
-        'system' => [...(getenv('MADAR_M7') === '1' ? ['المراقبة' => [$page('ops_health')]] : []), 'النظام' => [...(getenv('MADAR_M6') === '1' ? [] : [$page('reports')]), $page('users'), $page('audit'), $page('cloud'), $page('account')]],
+        'system' => [...(getenv('MADAR_M7') === '1' ? ['المراقبة' => [$page('ops_health'), $page('ops_recovery')]] : []), 'النظام' => [...(getenv('MADAR_M6') === '1' ? [] : [$page('reports')]), $page('users'), $page('audit'), $page('cloud'), $page('account')]],
     ];
     if (function_exists('m2Enabled') && m2Enabled()) {
         $areas['review']['المراجعة والنشر'][] = $page('workspace');
@@ -270,7 +270,7 @@ const ADMIN_SHELL_EN = [
     'منشئ المناهج' => 'Curriculum builder', 'مركز الوسائط' => 'Media center', 'مواعيد النشر' => 'Scheduled publication', 'المواسم والحملات' => 'Seasons and campaigns', 'محرر الشاشات' => 'Screen editor', 'شكل التطبيق' => 'App look', 'الموقع والتواصل' => 'Website & contact',
     'القرآن: المصاحف والقراء والترجمات والخدمة' => 'Quran: editions, reciters, translations & service',
     'الإعدادات الافتراضية والتقويم' => 'Defaults & calendar',
-    'المراقبة' => 'Monitoring', 'صحة المشروع' => 'Project health',
+    'المراقبة' => 'Monitoring', 'صحة المشروع' => 'Project health', 'النسخ والاستعادة' => 'Backups and restore',
     'الأذكار والأدعية والحصن والأسماء والزكاة' => 'Adhkar, duas, Hisn, Names & zakat',
 ];
 

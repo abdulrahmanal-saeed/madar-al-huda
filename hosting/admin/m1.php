@@ -193,7 +193,7 @@ function m1Authorize(PDO $db, string $action, string $section): void
     if (in_array($action, ['agent_key_create','agent_publish_mode','agent_publish_approve'], true)) {
         throw new InvalidArgumentException('استخدم مسار مراجعة المكتبة. إدارة أسرار الربط خارج اللوحة.');
     }
-    $privileged = !in_array($action, ['save','episode_text_save','fiqh_autosave','fiqh_draft_save','cmp_save','scr_start','scr_edit','scr_move','scr_add','scr_save','scr_tabs','scr_undo','dsg_copy','dsg_use','dsg_colours','dsg_theme','dsg_style','dsg_words','dsg_undo'], true);
+    $privileged = !in_array($action, ['save','episode_text_save','fiqh_autosave','fiqh_draft_save','cmp_save','scr_start','scr_edit','scr_move','scr_add','scr_save','scr_tabs','scr_undo','dsg_copy','dsg_use','dsg_colours','dsg_theme','dsg_style','dsg_words','dsg_undo','ops_check','ops_drill'], true);
     if (!in_array($action, ['logout','totp_enable'], true) &&
         (!$user['totp_secret'] || empty($_SESSION['mfa_at']) ||
         ($privileged && $_SESSION['mfa_at'] < time() - 600))) {

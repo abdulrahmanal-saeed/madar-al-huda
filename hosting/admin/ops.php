@@ -7,8 +7,8 @@ declare(strict_types=1);
  */
 
 /** Every monitoring page. A page is in the menu only while M7 is on (opsPages()). */
-const OPS_PAGES = ['ops_health' => 'صحة المشروع'];
-const OPS_SECTIONS = ['ops_health'];
+const OPS_PAGES = ['ops_health' => 'صحة المشروع', 'ops_recovery' => 'النسخ والاستعادة'];
+const OPS_SECTIONS = ['ops_health', 'ops_recovery'];
 
 const OPS_SITE = 'https://quran.abdulrahmanalsaeed.com';
 /** How long a worker may be silent before it counts as stopped: three turns of a five-minute cron. */
@@ -100,6 +100,13 @@ function opsAge(int $seconds): string
     if ($seconds < 60) return m2L('الآن', 'just now');
     [$n, $ar, $en] = match (true) { $seconds < 3600 => [intdiv($seconds, 60), ['دقيقة', 'دقيقتين', 'دقائق'], 'min'], $seconds < 172800 => [intdiv($seconds, 3600), ['ساعة', 'ساعتين', 'ساعات'], 'h'], default => [intdiv($seconds, 86400), ['يوم', 'يومين', 'أيام'], 'days'] };
     return m2L('قبل ' . match (true) { $n === 1 => $ar[0], $n === 2 => $ar[1], $n <= 10 => "$n $ar[2]", default => "$n $ar[0]" }, "$n $en ago");
+}
+
+/** A size in the page's own language; feedSizeLabel() speaks Arabic only. */
+function opsSize(int $bytes): string
+{
+    foreach ([[1073741824, 'جيجابايت', 'GB'], [1048576, 'ميجابايت', 'MB'], [1024, 'كيلوبايت', 'KB']] as [$unit, $ar, $en]) if ($bytes >= $unit) return rtrim(rtrim(number_format($bytes / $unit, 1, '.', ''), '0'), '.') . ' ' . m2L($ar, $en);
+    return $bytes . ' ' . m2L('بايت', 'bytes');
 }
 
 function opsLink(string $section, array $query = []): string
