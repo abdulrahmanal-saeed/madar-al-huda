@@ -24,7 +24,8 @@ final class Sitemap
     {
     }
 
-    public function index(): ?string
+    /** @param list<string> $also full addresses of sitemaps this site keeps elsewhere */
+    public function index(array $also = []): ?string
     {
         $xml = self::document('sitemapindex');
         $count = 0;
@@ -41,6 +42,13 @@ final class Sitemap
                 $xml->writeElement('loc', Seo::ORIGIN . '/sitemap-' . $feature->id . '.' . $partition . '.xml');
                 $xml->endElement();
             }
+        }
+
+        foreach ($also as $address) {
+            self::checkLimits(++$count);
+            $xml->startElement('sitemap');
+            $xml->writeElement('loc', $address);
+            $xml->endElement();
         }
 
         return $count === 0 ? null : self::finish($xml);

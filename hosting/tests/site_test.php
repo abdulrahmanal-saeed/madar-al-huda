@@ -224,7 +224,7 @@ st(siteViewHtml($db, $owner, $token, '/ar/missing/') === null, 'a page that is n
 st(!siteIsOn(), 'off at first');
 $s = siteSwitchPreview($db, $owner, true);
 st($s['confirmation'] === null && str_contains(implode(' ', $s['problems']), 'كود الموقع غير موجود'), 'not without the website’s code');
-mkdir(ROOT . '/madar-public/src', 0700, true);
+mkdir(ROOT . '/madar-public/src/Catalog', 0700, true);
 foreach (Madar\PublicWeb\Engine::FILES as $f) copy(__DIR__ . "/../public-web/$f", ROOT . "/madar-public/$f");
 copy(__DIR__ . '/../public-web/index.php', ROOT . '/madar-public/index.php');
 file_put_contents(ROOT . '/madar-public/site.css', "\n/* another version */", FILE_APPEND);

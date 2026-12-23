@@ -4,10 +4,11 @@ declare(strict_types=1);
 require_once __DIR__ . '/site-model.php';
 require_once __DIR__ . '/campaign-admin.php';
 require_once __DIR__ . '/site-content-admin.php';
+require_once __DIR__ . '/site-search-admin.php';
 
 /* M6-01: the page «الموقع». It works without scripts: every step is a form or a link. site-model.php does the work. */
 
-const SITE_ACTIONS = ['site_page_new', 'site_page_delete', 'site_downloads_save', 'site_page_save', 'site_block_add', 'site_block_save', 'site_block_do', 'site_menu_save', 'site_identity_save', 'site_help_save', 'site_question_save', 'site_question_do', 'site_contact_save', 'site_legal_save', 'site_legal_approve', 'site_restore', 'site_preview', 'site_publish', 'site_switch_preview', 'site_switch', 'site_rewrite'];
+const SITE_ACTIONS = ['site_page_new', 'site_page_delete', 'site_downloads_save', 'site_page_save', 'site_block_add', 'site_block_save', 'site_block_do', 'site_menu_save', 'site_identity_save', 'site_help_save', 'site_question_save', 'site_question_do', 'site_contact_save', 'site_legal_save', 'site_legal_approve', 'site_search_page', 'site_search_articles', 'site_search_save', 'site_restore', 'site_preview', 'site_publish', 'site_switch_preview', 'site_switch', 'site_rewrite'];
 
 function siteHandles(string $action): bool { return in_array($action, SITE_ACTIONS, true); }
 
@@ -18,7 +19,7 @@ function siteLink(array $query = []): string
 
 function siteRecordName(string $id, array $doc = []): string
 {
-    return ['home' => m2L('الرئيسية', 'Home'), 'menus' => m2L('القوائم', 'Menus'), 'identity' => m2L('الهوية', 'Identity'), 'downloads' => m2L('التحميل', 'Downloads'), 'help' => siteRecordTitle('help'), 'contact' => siteRecordTitle('contact'), 'legal-privacy' => siteRecordTitle('legal-privacy'), 'legal-terms' => siteRecordTitle('legal-terms')][$id] ?? siteTitle($doc['title'] ?? []) ?: m2L('صفحة بلا عنوان', 'Untitled page');
+    return ['home' => m2L('الرئيسية', 'Home'), 'menus' => m2L('القوائم', 'Menus'), 'identity' => m2L('الهوية', 'Identity'), 'downloads' => m2L('التحميل', 'Downloads'), 'search' => m2L('الظهور في البحث', 'Search'), 'help' => siteRecordTitle('help'), 'contact' => siteRecordTitle('contact'), 'legal-privacy' => siteRecordTitle('legal-privacy'), 'legal-terms' => siteRecordTitle('legal-terms')][$id] ?? siteTitle($doc['title'] ?? []) ?: m2L('صفحة بلا عنوان', 'Untitled page');
 }
 
 function siteTitle(array $title): string { return m2L(($title['ar'] ?? '') ?: ($title['en'] ?? ''), ($title['en'] ?? '') ?: ($title['ar'] ?? '')); }
@@ -90,6 +91,9 @@ function siteAction(PDO $db, array $user, string $action): array
                 default => throw new InvalidArgumentException(m2L('الإجراء غير متاح.', 'This action is not available.')),
             });
             return ['notice' => $saved, 'to' => ['record' => 'help'], 'at' => $do === 'remove' ? 'site-questions' : $q];
+        case 'site_search_page': case 'site_search_articles': case 'site_search_save':
+            siteEdit($db, $user, 'search', $revision(), static fn (array $doc): array => siteSearchPosted($db, $action, $doc));
+            return ['notice' => $saved, 'to' => ['record' => 'search', 'page' => $action === 'site_search_page' ? field('page') : ''], 'at' => $action === 'site_search_articles' ? 'site-articles' : null];
         case 'site_legal_approve':
             if (siteKind($id) !== 'legal') throw new InvalidArgumentException(m2L('هذا الجزء ليس نصًا قانونيًا.', 'This part is not a legal text.'));
             $mode = field('mode') === 'withdraw' ? 'withdraw' : 'publish';
@@ -261,14 +265,14 @@ function siteAdminView(PDO $db, array $user, ?array $result = null): void
       <a href="<?= e(siteLink(['record' => 'pages'])) ?>" <?= $list ? 'aria-current="page"' : (str_starts_with($id, 'p-') ? 'aria-current="true"' : '') ?>><?= e(m2L('الصفحات', 'Pages')) ?> <span class="badge"><?= count(sitePages($db)) ?></span></a>
       <?php foreach (['help', 'contact'] as $r): $rec = siteRecord($db, $r); ?><a href="<?= e(siteLink(['record' => $r])) ?>" <?= $r === $id ? 'aria-current="page"' : '' ?>><?= e(siteRecordName($r)) ?> <?= siteBadge(siteState($rec, $live[$r] ?? null)) ?></a><?php endforeach; ?>
       <a href="<?= e(siteLink(['record' => 'legal-privacy'])) ?>" <?= str_starts_with($id, 'legal-') ? 'aria-current="page"' : '' ?>><?= e(m2L('السياسات', 'Policies')) ?></a>
-      <?php foreach (['downloads', 'identity'] as $r): $rec = siteRecord($db, $r); ?><a href="<?= e(siteLink(['record' => $r])) ?>" <?= $r === $id ? 'aria-current="page"' : '' ?>><?= e(siteRecordName($r)) ?> <?= siteBadge(siteState($rec, $live[$r] ?? null)) ?></a><?php endforeach; ?></nav>
+      <?php foreach (['search', 'downloads', 'identity'] as $r): $rec = siteRecord($db, $r); ?><a href="<?= e(siteLink(['record' => $r])) ?>" <?= $r === $id ? 'aria-current="page"' : '' ?>><?= e(siteRecordName($r)) ?> <?= siteBadge(siteState($rec, $live[$r] ?? null)) ?></a><?php endforeach; ?></nav>
     <?php
     if ($list) { sitePagesView($db, $live); siteSwitchPanel($live); return; }
     $record = siteRecord($db, $id);
     if (str_starts_with($id, 'p-')) { ?><h2><bdi><?= e(siteRecordName($id, $record['draft'])) ?></bdi></h2><?php }
     if ($record['kind'] === 'legal') { siteLegalView($db, $record); siteSwitchPanel($live); return; }
     sitePublishPanel($db, $record, $live[$id] ?? null);
-    match ($record['kind']) { 'menus' => siteMenusView($db, $record), 'downloads' => siteDownloadsView($db, $record), 'identity' => siteIdentityView($db, $record), 'help' => siteHelpView($db, $record, $get('question'), $get('find')), 'contact' => siteContactView($db, $record), default => sitePageView($db, $record, $get('block')) };
+    match ($record['kind']) { 'menus' => siteMenusView($db, $record), 'downloads' => siteDownloadsView($db, $record), 'identity' => siteIdentityView($db, $record), 'help' => siteHelpView($db, $record, $get('question'), $get('find')), 'contact' => siteContactView($db, $record), 'search' => siteSearchView($db, $record, $get('page')), default => sitePageView($db, $record, $get('block')) };
     siteHistoryView($db, $record, $live[$id] ?? null);
     siteSwitchPanel($live);
 }
@@ -479,6 +483,8 @@ function siteIdentityFrames(array $p, bool $after): void
 function siteShareCards(array $projection, string $id): void
 {
     $page = $projection['pages'][$id] ?? array_intersect_key(siteStart('home'), ['title' => 1, 'description' => 1, 'locales' => 1]);
+    // A title or description for search is what a shared link carries too.
+    foreach (['title', 'description'] as $f) foreach ($page['locales'] as $l) if (($projection['search'][$id][$f][$l] ?? '') !== '') $page[$f][$l] = $projection['search'][$id][$f][$l];
     $picture = $page['share']['path'] ?? $projection['identity']['share']['path'] ?? null;
     ?><h4><?= e(m2L('الرابط عند إرساله', 'The link when it is sent')) ?></h4><div class="site-cards"><?php foreach ($page['locales'] as $l) foreach (['whatsapp' => ['شبيه بواتساب', 'Like WhatsApp'], 'facebook' => ['شبيه بفيسبوك', 'Like Facebook']] as $kind => $name): ?>
       <figure><figcaption><?= e(m2L(...$name)) ?> · <?= e($l === 'ar' ? m2L('عربي', 'Arabic') : m2L('إنجليزي', 'English')) ?></figcaption><div class="site-card site-<?= $kind ?><?= $picture === null ? ' site-small' : '' ?>" dir="<?= $l === 'ar' ? 'rtl' : 'ltr' ?>" lang="<?= $l ?>"><img src="<?= e($picture ?? '/madar-web/mark.png') ?>" alt=""><div><strong><?= e($page['title'][$l]) ?></strong><p><?= e($page['description'][$l]) ?></p><small dir="ltr"><?= e(MEDIA_SITE_HOST) ?></small></div></div></figure><?php endforeach; ?></div>
@@ -563,6 +569,7 @@ function sitePreviewView(PDO $db, array $p): void
       <?php if ($p['linked'] !== []): ?><p class="alert warn"><?= e(m2L('روابط هذه الصفحة تختفي وحدها من: ', 'Links to this page disappear by themselves from: ')) ?><?= e(implode('، ', array_map(static fn (string $r): string => siteRecordName($r, $p['projection']['pages'][$r] ?? []), $p['linked']))) ?></p><?php endif; ?>
       <?php if ($p['problems'] !== []) siteProblemList($p['problems']); m4PreviewBlockedNotice($p['publication']); ?>
       <?php if ($p['legal'] !== null) siteLegalReview($db, $p); ?>
+      <?php if ($p['record']['kind'] === 'search') siteSearchReview($db, $p); ?>
       <h3><?= e($p['legal'] !== null && $p['mode'] !== 'withdraw' ? m2L('الصفحة في يوم سريانها', 'The page on the day it takes effect') : m2L('بعد النشر', 'After publishing')) ?></h3><p class="muted"><?= e(m2L('هذه صفحة الموقع نفسها بنفس الكود، وليست صورة لها. الرابط خاص بك وينتهي بعد 15 دقيقة.', 'This is the website’s own page, drawn by the same code, not a picture of it. The link is yours only and ends in 15 minutes.')) ?></p>
       <?php $p['record']['kind'] === 'identity' ? siteIdentityFrames($p, true) : siteFrames($p['views']['after'], ...sitePreviewPlace($p, 'projection')); if ($p['record']['kind'] === 'page' && $p['after'] !== null) siteShareCards($p['projection'], $p['id']); ?>
       <?php if ($p['views']['before'] !== null): ?><details><summary><?= e(m2L('ما يراه الزوار الآن', 'What visitors see now')) ?></summary><?php $p['record']['kind'] === 'identity' ? siteIdentityFrames($p, false) : siteFrames($p['views']['before'], ...sitePreviewPlace($p, 'now')); ?></details><?php endif; ?>

@@ -70,7 +70,10 @@ final class Renderer
                 'alternateName' => 'مدار الهدى',
                 'url' => Seo::ORIGIN . '/',
                 'inLanguage' => PublicPath::LOCALES,
-            ];
+            ] + ($this->site === null ? [] : ['publisher' => ['@id' => Seo::ORIGIN . '/#organization']]);
+            if ($this->site !== null) {
+                $schema[] = $this->site->organization();
+            }
         }
         unset($schema[0]['@context']);
         $json = json_encode(['@context' => 'https://schema.org', '@graph' => $schema],

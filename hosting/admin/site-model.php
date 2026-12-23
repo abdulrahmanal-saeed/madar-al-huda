@@ -4,13 +4,14 @@ declare(strict_types=1);
 require_once __DIR__ . '/m4-preview.php';
 require_once __DIR__ . '/m4-targets.php';
 if (is_file(__DIR__ . '/site-engine.php')) require_once __DIR__ . '/site-engine.php';
-else { require_once __DIR__ . '/../public-web/src/bootstrap.php'; require_once __DIR__ . '/../public-web/src/Renderer.php'; }
+else foreach (['bootstrap', 'Renderer', 'Catalog/ReviewedCatalog', 'Catalog/PublishedLibrary', 'Catalog/EditorialFeeds', 'Articles'] as $f) require_once __DIR__ . "/../public-web/src/$f.php";
 
 require_once __DIR__ . '/site-identity.php';
 require_once __DIR__ . '/site-content.php';
+require_once __DIR__ . '/site-search.php';
 require_once __DIR__ . '/privacy-page.php';
 
-use Madar\PublicWeb\{Engine, Registry, Renderer, Seo, Shared, Site, Store};
+use Madar\PublicWeb\{Articles, Engine, Registry, Renderer, Seo, Shared, Site, Store};
 
 /*
  * M6: the website the owner edits. A record (the home page, the menus…) has one draft and any number of published versions. Publishing writes one file
@@ -39,7 +40,7 @@ const SITE_BLOCKS = [
 ];
 const SITE_SHARED = ['library-cards' => ['بطاقات المكتبة التي صنعتها', 'The library cards you made'], 'announcement' => ['إعلان الرئيسية', 'The Home announcement']];
 const SITE_MENUS = ['header' => ['قائمة أعلى الصفحة', 'Top menu'], 'footer' => ['قائمة أسفل الصفحة', 'Bottom menu']];
-const SITE_FIXED_NAMES = ['/privacy/' => ['سياسة الخصوصية', 'Privacy policy'], '/download/' => ['تحميل التطبيق', 'Get the app'], '/help/' => ['المساعدة', 'Help'], '/contact/' => ['تواصل معنا', 'Contact us'], '/terms/' => ['شروط الاستخدام', 'Terms of use']];
+const SITE_FIXED_NAMES = ['/privacy/' => ['سياسة الخصوصية', 'Privacy policy'], '/download/' => ['تحميل التطبيق', 'Get the app'], '/help/' => ['المساعدة', 'Help'], '/contact/' => ['تواصل معنا', 'Contact us'], '/terms/' => ['شروط الاستخدام', 'Terms of use'], '/articles/' => ['المقالات', 'Articles']];
 /** The app's screens as the website calls them: one list, used by menus, buttons and cards alike. A menu may show another name, for itself only. */
 const SITE_ROUTE_NAMES = [
     '/home' => ['افتح التطبيق في المتصفح', 'Open the web app'], '/quran' => ['القرآن الكريم', 'Quran'], '/quran/read' => ['قراءة المصحف', 'Read the Quran'], '/quran/recitations' => ['التلاوات', 'Recitations'],
@@ -89,6 +90,7 @@ function siteStart(string $id): array
     }
     if ($id === 'identity') return SITE_IDENTITY_START;
     if ($id === 'downloads') return ['play' => false];
+    if ($id === 'search') return siteSearchStart();
     if (in_array(siteKind($id), ['help', 'contact', 'legal'], true)) return siteContentStart($id);
     $card = static fn (string $target, string $ar, string $en): array => ['id' => 'i-' . substr(hash('sha256', $target), 0, 8), 'title' => $t(...SITE_ROUTE_NAMES[$target]), 'text' => $t($ar, $en), 'image' => null, 'alt' => ['ar' => '', 'en' => ''], 'target' => 'app:' . $target];
     return ['slug' => '', 'locales' => ['ar', 'en'], 'share' => null, 'title' => $t('مدار الهدى', 'Madar Al-Huda'),
@@ -111,7 +113,7 @@ function siteStart(string $id): array
 function siteKind(string $id): string
 {
     if (preg_match('/^p-[a-f0-9]{8}$/D', $id) === 1) return 'page';
-    return ['home' => 'page', 'menus' => 'menus', 'identity' => 'identity', 'downloads' => 'downloads', 'help' => 'help', 'contact' => 'contact', 'legal-privacy' => 'legal', 'legal-terms' => 'legal'][$id] ?? throw new InvalidArgumentException(m2L('هذا الجزء من الموقع غير موجود.', 'There is no such part of the website.'));
+    return ['home' => 'page', 'menus' => 'menus', 'identity' => 'identity', 'downloads' => 'downloads', 'search' => 'search', 'help' => 'help', 'contact' => 'contact', 'legal-privacy' => 'legal', 'legal-terms' => 'legal'][$id] ?? throw new InvalidArgumentException(m2L('هذا الجزء من الموقع غير موجود.', 'There is no such part of the website.'));
 }
 
 /** @return array{id: string, kind: string, revision: int, draft: array, updated_at: ?int, updated_by: ?string} revision 0: only the proposal exists */
@@ -190,6 +192,7 @@ function siteShape(PDO $db, string $kind, array $doc): array
         return $id;
     };
     if ($kind === 'identity') return siteIdentityShape($doc);
+    if ($kind === 'search') return siteSearchShape($doc);
     if ($kind === 'downloads') return ['play' => ($doc['play'] ?? false) === true];
     if (in_array($kind, ['help', 'contact', 'legal'], true)) return siteContentShape($db, $kind, $doc);
     $seen = [];
@@ -435,7 +438,7 @@ function siteProjection(PDO $db, array $change = [], ?int $now = null): array
     // Every earlier address of a published page still leads to it.
     $redirects = [];
     foreach ($db->query("SELECT record, json_extract(body, '$.slug') AS slug FROM site_versions WHERE record LIKE 'p-%' GROUP BY record, slug ORDER BY slug")->fetchAll(PDO::FETCH_NUM) as [$id, $slug]) if (isset($pages[$id]) && $pages[$id]['slug'] !== $slug) $redirects[(string) $slug] = (string) $id;
-    return ['schema' => Site::SCHEMA, 'pages' => $pages, 'menus' => $menus] + ($redirects === [] ? [] : ['redirects' => $redirects]) + (isset($live['downloads']) ? ['downloads' => $live['downloads']['body']] : []) + ($texts['legal'] === [] ? [] : ['legal' => $texts['legal']]) + (isset($live['identity']) ? ['identity' => siteIdentityShown($live['identity']['body'])] : []);
+    return ['schema' => Site::SCHEMA, 'pages' => $pages, 'menus' => $menus] + ($redirects === [] ? [] : ['redirects' => $redirects]) + (isset($live['downloads']) ? ['downloads' => $live['downloads']['body']] : []) + ($texts['legal'] === [] ? [] : ['legal' => $texts['legal']]) + (isset($live['identity']) ? ['identity' => siteIdentityShown($live['identity']['body'])] : []) + (isset($live['search']) ? siteSearchProjection($live['search']['body'], $pages) : []);
 }
 
 function siteFolder(): string { return storage() . '/site'; }
@@ -486,14 +489,25 @@ function siteHasLegal(PDO $db): bool { foreach (array_keys(SITE_LEGAL) as $id) i
 
 function siteShared(PDO $db): Shared { return new Shared(static fn (): PDO => $db); }
 
+/** The website over one projection, put together as its own entry point does. @return array{0: Site, 1: Seo, 2: Registry} */
+function siteEngine(PDO $db, array $projection): array
+{
+    $site = new Site($projection, siteShared($db), siteEngineVersion());
+    $registry = new Registry();
+    $site->register($registry);
+    if ($site->articles() !== []) {
+        require_once __DIR__ . '/articles-model.php';
+        $published = siteShared($db)->snapshot();
+        if ($published !== null) Articles::register($registry, $site->articles(), $published, time());
+    }
+    return [$site, new Seo($registry), $registry];
+}
+
 /** The very HTML the website would answer with, or null when there is no such page. */
 function siteHtml(PDO $db, array $projection, string $path): ?string
 {
     if (!isset($projection['pages']['home'])) $projection['pages']['home'] = ['slug' => ''] + array_diff_key(siteStart('home'), ['slug' => 1]) + ['publishedAt' => 0, 'modifiedAt' => 0];
-    $site = new Site($projection, siteShared($db), siteEngineVersion());
-    $registry = new Registry();
-    $site->register($registry);
-    $seo = new Seo($registry);
+    [$site, $seo] = siteEngine($db, $projection);
     $page = $seo->resolve($path);
     return $page === null ? null : (new Renderer($seo, $site))->page($page);
 }
@@ -520,6 +534,7 @@ function siteProblems(PDO $db, string $id, array $doc): array
         return [...array_values(array_unique($why)), ...($why === [] ? siteIdentityProblems($doc) : [])];
     }
     if (siteKind($id) === 'downloads') return [];
+    if ($id === 'search') return siteSearchProblems($db, $doc);
     if (in_array(siteKind($id), ['help', 'contact', 'legal'], true)) return siteContentProblems($db, $id, $doc);
     $live = siteLive($db);
     $pages = siteProjection($db, siteKind($id) === 'page' ? [$id => $doc] : [])['pages'];
@@ -653,7 +668,7 @@ function sitePlan(PDO $db, string $id, string $mode = 'publish', ?array $when = 
     $parts = ['revision' => ['record' => $id, 'mode' => $mode, 'revision' => $record['revision'], 'body' => hash('sha256', m4PreviewCanonical($after))], 'assets' => array_map(static fn (array $p): string => $p[0]['sha256'], $after === null ? [] : sitePictures($after)),
         'dependencies' => ['screens' => hash('sha256', implode("\n", array_keys(m3RouteRegistry($db)))), 'names' => hash('sha256', m4PreviewCanonical([SITE_ROUTE_NAMES, SITE_FIXED_NAMES])), 'app' => $record['kind'] === 'identity' ? hash('sha256', m4PreviewCanonical(siteAppFiles())) : null], 'liveBase' => $live === [] && !siteHasLegal($db) ? 'none' : hash('sha256', m4PreviewCanonical($times($current))),
         'renderer' => ['id' => SITE_RENDERER, 'engine' => siteEngineVersion(), 'visualChange' => $mode === 'publish'], 'audience' => ['target' => 'website', 'locales' => $after['locales'] ?? ['ar', 'en']], 'schedule' => $when === null ? null : ['start' => $when['start']['at'], 'end' => $when['end']['at'] ?? null, 'zone' => PUBLICATION_ZONE]];
-    return ['id' => $id, 'mode' => $mode, 'record' => $record, 'before' => $before, 'after' => $after, 'problems' => array_values(array_unique($problems)), 'projection' => $projection, 'now' => $current, 'when' => $when, 'parts' => $parts, 'diff' => $legal ? [] : siteDiff($before, $after), 'legal' => $legal ? ['now' => siteLegalNow($db, $id, $now), 'then' => $mode === 'withdraw' ? siteLegalNow($db, $id, $now, true) : null, 'last' => $approved === [] ? null : end($approved), 'notes' => $mode === 'publish' ? siteLegalNotes($db, $id, $after) : []] : null, 'linked' => $mode === 'withdraw' && count($approved) < 2 ? siteLinkedFrom($db, $id) : []];
+    return ['id' => $id, 'mode' => $mode, 'record' => $record, 'before' => $before, 'after' => $after, 'problems' => array_values(array_unique($problems)), 'projection' => $projection, 'now' => $current, 'when' => $when, 'parts' => $parts, 'diff' => $legal ? [] : ($id === 'search' ? siteDiff(siteSearchBrief($before), siteSearchBrief($after)) : siteDiff($before, $after)), 'legal' => $legal ? ['now' => siteLegalNow($db, $id, $now), 'then' => $mode === 'withdraw' ? siteLegalNow($db, $id, $now, true) : null, 'last' => $approved === [] ? null : end($approved), 'notes' => $mode === 'publish' ? siteLegalNotes($db, $id, $after) : []] : null, 'linked' => $mode === 'withdraw' && count($approved) < 2 ? siteLinkedFrom($db, $id) : []];
 }
 
 /** The page in front of a publication. @return array the plan, its verdict, its confirmation and the private links that draw it */

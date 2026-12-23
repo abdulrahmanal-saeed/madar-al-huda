@@ -10,10 +10,10 @@ $site->enrol();
 $db = $site->db();
 $web = "{$site->tmp}/site";
 $public = dirname(__DIR__) . '/public-web';
-mkdir("$web/madar-public/src", 0700, true);
+mkdir("$web/madar-public/src/Catalog", 0700, true);
 // Line ends as the repository keeps them and as the server gets them, whatever this checkout has.
 $deploy = static fn (string $from, string $to): int|false => file_put_contents($to, str_replace("\r\n", "\n", (string) file_get_contents($from)));
-foreach (['index.php', 'shell.php', 'site.css', ...array_map(static fn (string $f): string => 'src/' . basename($f), glob("$public/src/*.php"))] as $f) $deploy("$public/$f", "$web/madar-public/$f");
+foreach (['index.php', 'shell.php', 'site.css', ...array_map(static fn (string $f): string => substr($f, strlen($public) + 1), [...glob("$public/src/*.php"), ...glob("$public/src/Catalog/*.php")])] as $f) $deploy("$public/$f", "$web/madar-public/$f");
 
 $socket = stream_socket_server('tcp://127.0.0.1:0');
 $port = (int) substr(strrchr(stream_socket_get_name($socket, false), ':'), 1);
@@ -155,7 +155,7 @@ $before = $visit('/en/')[1];
 $stage = "{$site->tmp}/again";
 exec('python3 ' . escapeshellarg("$public/stage.py") . ' ' . escapeshellarg($stage) . ' 2>&1', $out, $code);
 sh($code === 0 && !is_file("$stage/.madar-site-on"), 'preparing the site does not turn it on or off: ' . implode("\n", $out));
-foreach (['index.php', 'shell.php', 'site.css', ...array_map(static fn (string $f): string => 'src/' . basename($f), glob("$stage/madar-public/src/*.php"))] as $f) $deploy("$stage/madar-public/$f", "$web/madar-public/$f");
+foreach (['index.php', 'shell.php', 'site.css', ...array_map(static fn (string $f): string => substr($f, strlen("$stage/madar-public/")), [...glob("$stage/madar-public/src/*.php"), ...glob("$stage/madar-public/src/Catalog/*.php")])] as $f) $deploy("$stage/madar-public/$f", "$web/madar-public/$f");
 foreach (glob("$stage/madar-web/*") ?: [] as $f) { @mkdir("$web/madar-web"); copy($f, "$web/madar-web/" . basename($f)); }
 sh($visit('/en/')[1] === $before && is_file("$web/.madar-site-on"), 'prepared twice, the same page');
 
@@ -311,6 +311,52 @@ sh(str_contains($policy(), 'December 23, 2026') && $site->status === 200, 'with 
 foreach ($kept as $f => $body) file_put_contents($f, $body);
 sh((int) $db->query("SELECT COUNT(*) FROM audit WHERE action = 'site_legal_approve'")->fetchColumn() >= 3, 'approvals are in the log');
 sh($visit('/ar/terms/')[0] === 404 && !str_contains($visit('/ar/')[1], '/terms/'), 'no terms before the owner approves them');
+
+// ---- M6-05: what search engines get
+$screen = $site->get('section=site&record=search');
+sh($site->status === 200 && $site->complaints() === '' && str_contains($screen, 'خريطة الموقع الآن') && str_contains($screen, 'robots.txt'), 'the screen: ' . $site->complaints());
+$draftPage = $make('about', 'secret-plan');
+sh(!str_contains($visit('/sitemap-site.pages.xml')[1], 'secret-plan') && $visit('/ar/secret-plan/')[0] === 404, 'a draft is in no map and at no address');
+$before = $visit('/sitemap-site.pages.xml')[1];
+sh(str_contains($before, '/ar/help/'), 'help is listed');
+$site->send(...$fill($form($site->get('section=site&record=search&page=help'), 'value="site_search_page"'), ['hide' => '1', 'reason' => 'PRIVATE-REASON', 'title_ar' => 'أسئلة وأجوبة', 'title_en' => 'Questions and answers']));
+sh($site->status === 303 && $visit('/sitemap-site.pages.xml')[1] === $before, 'saved, and nothing changed for visitors: ' . $site->complaints());
+$shown = $go('search');
+sh(str_contains($shown, 'تخرج من خريطة الموقع (2)'), 'the preview says what leaves the map');
+[$status, $html, $headers] = $visit('/en/help/');
+sh($status === 200 && str_contains($headers, 'X-Robots-Tag: noindex') && str_contains($html, 'content="noindex,follow"') && str_contains($html, '<title>Questions and answers') && !str_contains($visit('/sitemap-site.pages.xml')[1], '/help/') && !str_contains($html, 'PRIVATE-REASON'), 'kept out: open, not indexed, in no map');
+$page = $site->get('section=site&record=search&page=help');
+sh(str_contains($page, 'مصدرها') && str_contains($page, 'Question · name') && $site->complaints() === '', 'its facts and their sources: ' . $site->complaints());
+$form2 = $form($page, 'value="site_search_page"');
+$form2[1] = array_values(array_filter($form2[1], static fn (array $f): bool => $f[0] !== 'hide'));
+$site->send(...$form2); $go('search');
+sh($visit('/sitemap-site.pages.xml')[1] === $before && !str_contains($visit('/en/help/')[2], 'X-Robots-Tag'), 'let in again');
+// Articles, through the owner's confirmation, on the website's own entry point.
+$body = json_decode((string) $db->query('SELECT published FROM library WHERE id = 1')->fetchColumn(), true);
+$pair = static fn (string $x): array => ['ar' => "$x عربي", 'en' => "$x English"];
+$body['library']['articles'] = array_map(static fn (string $id): array => ['id' => $id, 'categoryId' => $body['library']['articleCategories'][0]['id'], 'title' => $pair("Title $id"), 'description' => $pair('About'), 'body' => $pair("Words $id"), 'references' => $pair('Reference'), 'source' => ''], ['first', 'second']);
+$store = static function (array $b) use ($db): void { $db->prepare('UPDATE library SET published = ? WHERE id = 1')->execute([json_encode($b, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)]); };
+$store($body);
+sh($visit('/ar/articles/first/')[0] === 404 && str_contains($site->get('article=first&lang=ar'), 'content="noindex"'), 'an article nobody confirmed: no page, and the older share page is not indexed');
+$send = $form($site->get('section=site&record=search'), 'value="site_search_articles"');
+$send[1] = array_values(array_filter($send[1], static fn (array $f): bool => $f[0] !== 'rights_ok' && !($f[0] === 'article[]' && $f[1] === 'second')));
+$site->send(...$fill($send, ['on' => '1', 'reference' => 'PRIVATE-RIGHTS']));
+sh(str_contains($site->last, 'علّم على إقرار حق النشر'), 'the rights are stated, not assumed');
+$site->send(...$fill($send, ['on' => '1', 'reference' => 'PRIVATE-RIGHTS', 'rights_ok' => '1']));
+sh($site->status === 303 && $visit('/ar/articles/first/')[0] === 404, 'saved: still nothing: ' . $site->complaints());
+sh(str_contains($go('search'), '/ar/articles/first/'), 'the preview names the new addresses');
+[$status, $html] = $visit('/ar/articles/first/');
+sh($status === 200 && str_contains($html, 'Words first عربي') && !str_contains($html, 'PRIVATE-RIGHTS') && $visit('/ar/articles/second/')[0] === 404, 'its page');
+sh(str_contains($visit('/sitemap.xml')[1], 'sitemap-articles.pages.xml') && str_contains($visit('/sitemap-articles.pages.xml')[1], '/en/articles/first/') && !str_contains($visit('/sitemap-articles.pages.xml')[1], 'second'), 'and its map');
+sh(str_contains($site->get('article=first&lang=ar'), '<link rel="canonical" href="https://quran.abdulrahmanalsaeed.com/ar/articles/first/">') && str_contains($site->get('article=second&lang=ar'), 'content="noindex"'), 'one address for each article');
+$body['library']['articles'][0]['body']['ar'] = 'Other words'; $store($body);
+sh($visit('/ar/articles/first/')[0] === 404 && $visit('/en/articles/first/')[0] === 200, 'changed words leave at once');
+$body['library']['articles'] = []; $store($body);
+sh($visit('/en/articles/first/')[0] === 404 && $visit('/sitemap-articles.pages.xml')[0] === 404 && $visit('/sitemap.xml')[0] === 200 && $visit('/ar/')[0] === 200, 'and so does an article taken from the app; the rest of the site stands');
+$site->send(...$fill($form($site->get('section=site&record=search'), 'value="site_search_save"'), ['gptbot' => '1']));
+$go('search');
+sh(!str_contains($visit('/robots.txt')[1], 'GPTBot') && str_contains($visit('/robots.txt')[1], 'Google-Extended'), 'robots.txt says what the owner chose');
+foreach (['/', '/ar/', '/sitemap.xml', '/robots.txt', '/ar/help/', '/sitemap-site.pages.xml'] as $p) sh(!preg_match('/PRIVATE-|secret-plan/', implode('', array_slice($visit($p), 1))), "nothing private at $p");
 
 // ---- Off again
 $site->send(...$form($site->send(...$form($site->get('section=site'), 'value="site_switch_preview"')), 'value="site_switch"'));

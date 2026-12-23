@@ -15,7 +15,10 @@ final class Shared
         'en' => ['FND' => 'Foundation', 'INT' => 'Intermediate', 'ADV' => 'Advanced', 'AQD' => 'Creed', 'PUR' => 'Purification', 'SAL' => 'Prayer', 'FST' => 'Fasting', 'ZAK' => 'Zakat',
             'HAJ' => 'Hajj and Umrah', 'ETH' => 'Ethics and manners', 'QUR' => 'Quran sciences', 'HAD' => 'Hadith sciences', 'USL' => 'Principles of jurisprudence'],
     ];
+    /** Where the app's fiqh pages list themselves, with their own full layout. */
+    public const FIQH_SITEMAP = Seo::ORIGIN . '/admin/fiqh/sitemap.xml';
     private ?array $library = null;
+    private ?string $raw = null;
     private ?array $academy = null;
 
     /** @param \Closure(): PDO $open a read-only connection, made only when a page needs it */
@@ -42,12 +45,30 @@ final class Shared
             try {
                 $raw = ($this->open)()->query('SELECT published FROM library WHERE id = 1')->fetchColumn();
                 $data = is_string($raw) ? json_decode($raw, true, 64) : null;
+                $this->raw = is_array($data) ? $raw : null;
             } catch (\Throwable) {
                 $data = null;
             }
             $this->library = is_array($data) ? $data : [];
         }
         return $this->library;
+    }
+
+    /** The published library as it is stored, or null. */
+    public function snapshot(): ?string
+    {
+        $this->library();
+        return $this->raw;
+    }
+
+    /** Whether the app's fiqh pages answer now. */
+    public function fiqh(): bool
+    {
+        try {
+            return ($this->open)()->query("SELECT body FROM fiqh_settings WHERE key = 'public_enabled'")->fetchColumn() === 'true';
+        } catch (\Throwable) {
+            return false;
+        }
     }
 
     /** The cards the owner made for the app's library, still running today. @return list<array{title: string, text: string, href: string}> */

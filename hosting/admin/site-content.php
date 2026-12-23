@@ -163,6 +163,10 @@ function siteLeadProblem(PDO $db, string $target, array $locales, array $pages, 
         $id = (string) array_search($m[1], SITE_TEXT_PAGES, true);
         return $id === $from || isset($pages[$id]) ? null : m2L('رابط لصفحة لم تُنشر بعد («' . siteRecordTitle($id) . '»): ', 'A link to a page that is not published yet (“' . siteRecordTitle($id) . '”): ');
     }
+    if ($target === 'site:/articles/') {
+        $a = siteLive($db)['search']['body']['articles'] ?? null;
+        return ($a['on'] ?? false) && array_filter($locales, static fn (string $l): bool => $a['entries'][$l] === []) === [] ? null : m2L('رابط للمقالات قبل فتحها من «الظهور في البحث»: ', 'A link to the articles before they are opened in “Search”: ');
+    }
     if (!str_starts_with($target, 'page:')) return null;
     $page = $pages[substr($target, 5)] ?? null;
     if ($page === null) return m2L('رابط لصفحة غير منشورة: ', 'A link to a page that is not published: ');

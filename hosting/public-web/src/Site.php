@@ -12,7 +12,7 @@ final class Site implements SitemapProvider
     public const SCHEMA = 1;
     public const BRAND = ['ar' => 'مدار الهدى', 'en' => 'Madar Al-Huda'];
     /** Addresses of the site that are not pages of the editor. */
-    public const FIXED = ['/privacy/', '/download/', '/help/', '/contact/', '/terms/'];
+    public const FIXED = ['/privacy/', '/download/', '/help/', '/contact/', '/terms/', '/articles/'];
     /** Those that answer at this very address when the website has no page of the name. */
     private const STANDING = ['/privacy/', '/download/'];
     /** The public page of the app on Google Play. Built here, so that a testing link can never take its place. */
@@ -20,6 +20,8 @@ final class Site implements SitemapProvider
     /** First words of an address that belong to the content of the app (docs/seo-geo/ROUTE_MAP.md) or to pages with their own rules. */
     public const RESERVED = ['quran', 'tafsir', 'recitations', 'adhkar', 'hisnul-muslim', 'duas', 'names-of-allah', 'hadith', 'fiqh', 'prophets', 'seerah', 'companions', 'prayer-times', 'articles', 'lessons', 'library', 'search',
         'ar', 'en', 'home', 'admin', 'app', 'privacy', 'terms', 'help', 'support', 'contact', 'faq', 'sitemap', 'robots'];
+
+    private const SCHEMAS = ['hub' => 'CollectionPage', 'page' => 'WebPage', 'help' => 'FAQPage', 'contact' => 'ContactPage'];
 
     /** What the visitor looks for on the help page. */
     public string $search = '';
@@ -52,17 +54,23 @@ final class Site implements SitemapProvider
 
     public function register(Registry $registry): void
     {
-        $routes = [new Route('hub', '')];
+        $routes = [];
         foreach ($this->body['pages'] as $page) {
-            if (($page['slug'] ?? '') !== '') {
-                $routes[] = new Route('page', '/' . $page['slug']);
-            }
+            $slug = $page['slug'] ?? '';
+            $routes[] = new Route(self::type($page), $slug === '' ? '' : '/' . $slug);
         }
-        $types = [new ContentType('hub', 'CollectionPage', false, true, true)];
-        if (count($routes) > 1) {
-            $types[] = new ContentType('page', 'WebPage', false, true, true);
+        $types = [];
+        foreach (array_unique(array_column($routes, 'type')) as $type) {
+            $types[] = new ContentType($type, self::SCHEMAS[$type], false, true, true);
         }
         $registry->register(new Feature('site', Access::Public, $types, PublicPath::LOCALES, $routes, $this, 'docs/admin-platform/M6_01_WEBSITE_NAVIGATION.md'));
+    }
+
+    /** What a page is, by its address and its one section. */
+    private static function type(array $page): string
+    {
+        $only = $page['blocks'][0]['type'] ?? '';
+        return ($page['slug'] ?? '') === '' ? 'hub' : (in_array($only, ['help', 'contact'], true) ? $only : 'page');
     }
 
     public function find(string $path): ?Page
@@ -79,11 +87,69 @@ final class Site implements SitemapProvider
             }
             $text = Blocks::text($page['blocks'], $locale);
             $at = static fn (string $key): ?\DateTimeImmutable => is_int($page[$key] ?? null) ? new \DateTimeImmutable('@' . $page[$key]) : null;
-            return new Page('site-' . $id, $slug === '' ? 'hub' : 'page', $path, Access::Public, Publication::Published, true, true,
-                $page['title'][$locale], $page['description'][$locale], $text === [] ? [$page['description'][$locale]] : $text,
-                image: $page['share'] ?? null, translations: $translations, publishedAt: $slug === '' ? null : $at('publishedAt'), modifiedAt: $at('modifiedAt'), blocks: $page['blocks']);
+            $search = $this->body['search'][$id] ?? [];
+            return new Page('site-' . $id, self::type($page), $path, Access::Public, Publication::Published, true, true,
+                $page['title'][$locale], ($search['description'][$locale] ?? '') ?: $page['description'][$locale], $text === [] ? [$page['description'][$locale]] : $text,
+                image: $page['share'] ?? null, translations: $translations, publishedAt: $slug === '' ? null : $at('publishedAt'), modifiedAt: $at('modifiedAt'), blocks: $page['blocks'],
+                allowIndexing: ($search['hide'] ?? false) !== true, headTitle: ($search['title'][$locale] ?? '') ?: null, facts: $this->facts($page, $locale));
         }
         return null;
+    }
+
+    /** Structured data beyond the page's name, description and dates. Nothing here is written by hand: each value is published on the site itself. */
+    private function facts(array $page, string $locale): array
+    {
+        $out = isset($page['share']['path']) ? ['image' => Seo::ORIGIN . $page['share']['path']] : [];
+        foreach ($page['blocks'] as $block) {
+            // The answers a visitor is looking at: a search shows some of them only, and is not indexed.
+            if ($block['type'] === 'help' && $this->search === '' && $block['items'] !== []) {
+                $out['mainEntity'] = array_map(static fn (array $q): array => ['@type' => 'Question', 'name' => $q['title'][$locale], 'acceptedAnswer' => ['@type' => 'Answer', 'text' => $q['text'][$locale]]], $block['items']);
+            } elseif ($block['type'] === 'contact') {
+                $out['mainEntity'] = $this->organization();
+            } elseif ($block['type'] === 'download') {
+                $out['mainEntity'] = ['@type' => 'WebApplication', 'name' => self::BRAND[$locale], 'url' => Seo::ORIGIN . '/home', 'applicationCategory' => 'EducationalApplication', 'operatingSystem' => 'Any', 'isAccessibleForFree' => true]
+                    + ($this->play() === null ? [] : ['installUrl' => $this->play()]);
+            }
+        }
+        return $out;
+    }
+
+    /** Who publishes the site: its name, its published logo, and the ways to reach it that the contact page shows as working. */
+    public function organization(): array
+    {
+        $out = ['@type' => 'Organization', '@id' => Seo::ORIGIN . '/#organization', 'name' => self::BRAND['en'], 'alternateName' => self::BRAND['ar'], 'url' => Seo::ORIGIN . '/',
+            'logo' => Seo::ORIGIN . ($this->identity()['logoLight']['path'] ?? '/madar-web/mark.png')];
+        foreach ($this->body['pages'] as $page) {
+            foreach (self::type($page) === 'contact' ? $page['blocks'][0]['items'] ?? [] : [] as $way) {
+                if (($way['down'] ?? false) === true) {
+                    continue;
+                }
+                if ($way['type'] === 'email' && !isset($out['email'])) {
+                    $out['email'] = $way['address'];
+                } elseif ($way['type'] === 'link' && SourceLink::fromHttps('link', $way['address']) !== null) {
+                    $out['sameAs'][] = $way['address'];
+                }
+            }
+        }
+        return $out;
+    }
+
+    /** Crawlers the owner lets train on the site, or null when that was never published. @return ?array<string, bool> */
+    public function crawlers(): ?array
+    {
+        return is_array($this->body['crawlers'] ?? null) ? $this->body['crawlers'] : null;
+    }
+
+    /** @return array<string, array<string, string>> the articles the owner confirmed, by language */
+    public function articles(): array
+    {
+        return is_array($this->body['articles'] ?? null) ? $this->body['articles'] : [];
+    }
+
+    /** Sitemaps kept elsewhere on this site that the owner let in. @return list<string> */
+    public function otherSitemaps(): array
+    {
+        return ($this->body['fiqh'] ?? false) === true && $this->shared?->fiqh() === true ? [Shared::FIQH_SITEMAP] : [];
     }
 
     public function sitemapPartitions(): iterable
@@ -117,6 +183,9 @@ final class Site implements SitemapProvider
         }
         if (str_starts_with($target, 'site:')) {
             $path = substr($target, 5);
+            if ($path === '/articles/') {
+                return ($this->articles()[$locale] ?? []) === [] ? null : self::path('articles', $locale);
+            }
             foreach (in_array($path, self::FIXED, true) ? $this->body['pages'] : [] as $page) {
                 if (($page['slug'] ?? '') === trim($path, '/') && in_array($locale, $page['locales'], true)) {
                     return self::path($page['slug'], $locale);

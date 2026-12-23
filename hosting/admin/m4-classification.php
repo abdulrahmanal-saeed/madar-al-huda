@@ -69,7 +69,7 @@ function m4ActionClasses(): array
             pub_preview pub_stop_preview pub_reuse cmp_create cmp_copy cmp_remove cmp_save cmp_look cmp_approve_preview cmp_stop_preview
             scr_start scr_edit scr_move scr_add scr_save scr_tabs scr_undo scr_look scr_approve_preview scr_stop_preview
             dsg_copy dsg_use dsg_archive dsg_restore dsg_colours dsg_theme dsg_style dsg_words dsg_reset dsg_undo dsg_look dsg_approve_preview dsg_stop_preview
-            site_page_new site_page_delete site_downloads_save site_page_save site_block_add site_block_save site_block_do site_menu_save site_identity_save site_help_save site_question_save site_question_do site_contact_save site_legal_save site_restore site_preview site_switch_preview',
+            site_page_new site_page_delete site_downloads_save site_page_save site_block_add site_block_save site_block_do site_menu_save site_identity_save site_help_save site_question_save site_question_do site_contact_save site_search_page site_search_articles site_search_save site_legal_save site_restore site_preview site_switch_preview',
         'protect' => 'logout totp_enable totp_disable password_change user_disable agent_key_revoke agent_publish_reject academy_grant_revoke
             m4_publish_cancel m4_screen_close lib_cancel pub_cancel qr_cancel df_cancel ws_cancel academy_curriculum_cancel academy_preview_cancel jrn_control_cancel m3_preview_revoke pilot_key_revoke
             site_rewrite',

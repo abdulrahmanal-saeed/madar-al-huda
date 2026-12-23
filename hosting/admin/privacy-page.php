@@ -28,6 +28,7 @@ function privacyPageHtml(array $versions, ?string $day = null): string
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>سياسة الخصوصية | Madar Al-Huda Privacy Policy</title>
+  <link rel="canonical" href="https://quran.abdulrahmanalsaeed.com/privacy/">
   <meta name="theme-color" content="#161123">
   <link rel="stylesheet" href="/madar-web/brand.css?v=<?= $css(__DIR__ . '/../madar-web/brand.css') ?>">
   <link rel="stylesheet" href="/admin/privacy.css?v=<?= $css(__DIR__ . '/privacy.css') ?>">
