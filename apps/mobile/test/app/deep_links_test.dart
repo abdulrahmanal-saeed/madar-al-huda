@@ -1,6 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:madar_al_huda/app/deep_links.dart';
 import 'package:madar_al_huda/core/routing/app_routes.dart';
+import 'package:madar_al_huda/features/quran/presentation/mushaf_fixed_page.dart';
+
+import '../helpers/pump_app.dart';
 
 void main() {
   test('app links map to in-app routes; others are ignored', () {
@@ -65,5 +70,49 @@ void main() {
       'https://quran.abdulrahmanalsaeed.com/app/quran?surah=2&ayah=255',
     );
     expect(routeForLink(link), AppRoutes.verse(2, 255));
+  });
+
+  final link = Uri.parse(
+    'https://quran.abdulrahmanalsaeed.com/app/quran?surah=2&ayah=255',
+  );
+
+  testWidgets('the link that starts the app opens its verse, even when the '
+      'account took it from the stream', (tester) async {
+    await pumpMadarApp(tester, initialAppLink: Future.value(link));
+    await tester.pumpAndSettle();
+    expect(find.byType(MushafFixedPage), findsWidgets);
+  });
+
+  testWidgets('a later link is not undone by the first one', (tester) async {
+    final first = Completer<Uri?>();
+    await pumpMadarApp(
+      tester,
+      appLinks: Stream.value(link),
+      initialAppLink: first.future,
+    );
+    await tester.pumpAndSettle();
+    first.complete(Uri.parse('https://quran.abdulrahmanalsaeed.com/app/'));
+    await tester.pumpAndSettle();
+    expect(find.byType(MushafFixedPage), findsWidgets);
+  });
+
+  testWidgets('the same link opens its verse again after reading elsewhere', (
+    tester,
+  ) async {
+    final links = StreamController<Uri>();
+    addTearDown(links.close);
+    await pumpMadarApp(tester, appLinks: links.stream);
+    final page = find.byWidgetPredicate(
+      (widget) => widget is MushafFixedPage && widget.index == 41,
+    );
+    links.add(link);
+    await tester.pumpAndSettle();
+    expect(page.hitTestable(), findsOneWidget);
+    await tester.fling(page, const Offset(300, 0), 1500);
+    await tester.pumpAndSettle();
+    expect(page.hitTestable(), findsNothing);
+    links.add(link);
+    await tester.pumpAndSettle();
+    expect(page.hitTestable(), findsOneWidget);
   });
 }

@@ -94,6 +94,25 @@ Future<void> playRecitation(
     }
     if (!context.mounted) return;
     final firstFile = saved[surah.id];
+    // Where the verse starts in the publisher's own recording, from the times
+    // published for it.
+    Future<Duration> publishedStart(AyahRef verse) async {
+      // With the opening the reciter gives the surah.
+      if (verse.ayah == 1) return Duration.zero;
+      final folder = reader.audioFolder;
+      final timeline = folder == null || !reader.highlights
+          ? null
+          : await ref
+                .read(verseTimingApiProvider)
+                .timeline(
+                  mp3QuranTiming(folder),
+                  surah.id,
+                  verses: surah.verses.length,
+                );
+      return timeline?.verifiedStart(verse.ayah) ??
+          (throw const VerseTimingUnavailable());
+    }
+
     if (offlineOnly && firstFile == null) throw StateError('Download missing');
 
     // The publisher first, when the owner prefers it and it has this reader.
@@ -114,7 +133,13 @@ Future<void> playRecitation(
             ),
             resolve: () async {
               if (item.id == surah.id && verse != null) {
-                return api.audioAtVerse(verse, foundation);
+                try {
+                  return await api.audioAtVerse(verse, foundation);
+                } catch (_) {
+                  final url = saved[item.id] ?? reader.publisherStream(item.id);
+                  if (url == null) rethrow;
+                  return (url: url, start: await publishedStart(verse));
+                }
               }
               final start = item.id == surah.id ? resumeAt : Duration.zero;
               if (saved[item.id] case final local?) {
@@ -141,8 +166,18 @@ Future<void> playRecitation(
     await playback.startQueue(first, () async {
       final url = firstFile ?? reader.publisherStream(surah.id);
       if (url == null) throw StateError('Recording unavailable');
+      var source = (url: url, start: resumeAt);
+      if (verse != null) {
+        try {
+          source = (url: url, start: await publishedStart(verse));
+        } on VerseTimingUnavailable {
+          // The same reader's other recording may have the time.
+          if (api == null || foundation == null || offlineOnly) rethrow;
+          source = await api.audioAtVerse(verse, foundation);
+        }
+      }
       return [
-        (track: first, source: (url: url, start: resumeAt)),
+        (track: first, source: source),
         for (final item in chapters.skip(1))
           if ((saved[item.id] ??
                   (offlineOnly ? null : reader.publisherStream(item.id)))
@@ -160,6 +195,24 @@ Future<void> playRecitation(
                 ? l10n.readerVerseAudioUnavailable
                 : l10n.readerAudioUnavailable,
           ),
+          action: error is VerseTimingUnavailable
+              ? SnackBarAction(
+                  label: l10n.readerListenChapter,
+                  onPressed: () {
+                    if (!context.mounted) return;
+                    unawaited(
+                      playRecitation(
+                        context,
+                        ref,
+                        edition: edition,
+                        surah: surah,
+                        reader: reader,
+                        offlineOnly: offlineOnly,
+                      ),
+                    );
+                  },
+                )
+              : null,
         ),
       );
     }

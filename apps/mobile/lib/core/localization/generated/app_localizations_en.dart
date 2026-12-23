@@ -601,6 +601,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get readerGoToVerse => 'Go to verse';
 
   @override
+  String readerVerseLabel(String verse) {
+    return 'Verse $verse';
+  }
+
+  @override
   String get readerVerseNumber => 'Verse number';
 
   @override
@@ -1140,6 +1145,20 @@ class AppLocalizationsEn extends AppLocalizations {
   String get remindersAdhanSubtitle => 'The five daily prayers';
 
   @override
+  String get remindersAdhanOverSilent => 'Adhan on a silent phone';
+
+  @override
+  String get remindersFajrOverSilent => 'Fajr adhan on a silent phone';
+
+  @override
+  String get remindersOverSilentOn =>
+      'Heard at alarm volume, even when the phone is silent.';
+
+  @override
+  String get remindersOverSilentOff =>
+      'Follows the ringtone: same volume, and quiet when the phone is silent or on vibrate.';
+
+  @override
   String get remindersBeforePrayer => 'Before the prayer';
 
   @override
@@ -1565,6 +1584,45 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get playerForward => 'Forward 10 seconds';
+
+  @override
+  String get verseShareTitle => 'Share verses';
+
+  @override
+  String get verseSharePicture => 'Picture';
+
+  @override
+  String get verseSharePage => 'Page';
+
+  @override
+  String get verseShareText => 'Text';
+
+  @override
+  String get verseShareFrom => 'From verse';
+
+  @override
+  String get verseShareTo => 'To verse';
+
+  @override
+  String get verseShareLook => 'Card style';
+
+  @override
+  String get verseShareLight => 'Paper';
+
+  @override
+  String get verseShareBrand => 'Violet';
+
+  @override
+  String get verseShareNight => 'Night';
+
+  @override
+  String get verseShareStory => 'Story size';
+
+  @override
+  String get verseShareTafsir => 'With the tafsir';
+
+  @override
+  String get verseShareScan => 'Scan to open the verse';
 
   @override
   String get readerShareImage => 'Share as image';
@@ -3957,6 +4015,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get tafsirPreviousVerse => 'Previous verse';
+
+  @override
+  String get tafsirShare => 'Share the tafsir';
 
   @override
   String get tafsirNextVerse => 'Next verse';

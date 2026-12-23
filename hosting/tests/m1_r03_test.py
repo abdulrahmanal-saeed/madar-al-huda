@@ -415,6 +415,32 @@ def main():
                   'concurrent publication did not store candidate')
         db.close()
 
+        # A publication reads the media it adds; media that is live and untouched is not read again, and a changed live file still
+        # stops it. (Reading the whole library on each confirmation outlived the web server's time limit.)
+        next_draft = json.dumps({"dailyDuas": [{"recording": new_ref}], "note": 1}, separators=(",", ":"))
+        review_stats = """
+        require_once 'storage.php'; require_once 'episode-texts.php'; require_once 'account.php'; require_once 'governance.php';
+        $db=database();
+        $_SESSION=['user'=>1,'generation'=>m1Epoch($db,1),'mfa_at'=>time(),'csrf'=>'test-only'];
+        libraryMediaValidationStats(true);
+        try { $db->exec('BEGIN IMMEDIATE'); m1Review($db, 'daily', $argv[1], true); $out='ok'; } catch (Throwable $e) { $out='blocked'; }
+        $db->exec('ROLLBACK');
+        echo json_encode(['out'=>$out,'hashed'=>libraryMediaValidationStats()['hash_calls']]);
+        """
+        digest_source = "require_once 'storage.php'; require_once 'm1.php'; $db=database(); echo m1Digest($db, library($db));"
+        time.sleep(1.2)
+        set_library(next_draft, body_empty, 6)
+        added = json.loads(php(review_stats, php(digest_source).decode()))
+        check(added == {'out': 'ok', 'hashed': 1}, f'added media not read in full once: {added}')
+        set_library(next_draft, multi_draft, 7)
+        live_digest = php(digest_source).decode()
+        untouched = json.loads(php(review_stats, live_digest))
+        check(untouched == {'out': 'ok', 'hashed': 0}, f'live untouched media read again: {untouched}')
+        new_path.write_bytes(bytes(changed))
+        tampered = json.loads(php(review_stats, live_digest))
+        check(tampered['out'] == 'blocked' and tampered['hashed'] >= 1, f'changed live media accepted: {tampered}')
+        new_path.write_bytes(payload)
+
         print(f"M1-R03 media/cloud checks passed (first_get_ms={first_get_ms:.1f}, repeated_seek_4_ms={repeated_seek_ms:.1f})")
 
 

@@ -288,6 +288,18 @@ internal object WorshipAlarms {
         }
     }
 
+    /**
+     * Whether a reminder that follows the ringtone must stay quiet now: the
+     * phone is silent, on vibrate or in Do Not Disturb. Its notice still shows.
+     */
+    private fun hushed(context: Context, event: JSONObject): Boolean {
+        if (!event.optBoolean("ringer")) return false
+        val audio = context.getSystemService(AudioManager::class.java)
+        return audio.ringerMode != AudioManager.RINGER_MODE_NORMAL ||
+            audio.getStreamVolume(AudioManager.STREAM_RING) == 0 ||
+            manager(context).currentInterruptionFilter > NotificationManager.INTERRUPTION_FILTER_ALL
+    }
+
     fun due(context: Context, onAlarm: Boolean) {
         val now = System.currentTimeMillis()
         if (onAlarm) {
@@ -300,7 +312,8 @@ internal object WorshipAlarms {
                 var audioStarted = false
                 for (event in due) {
                     val sound = event.optString("sound")
-                    val audioAllowed = !audioStarted && !FajrAlarmService.ringing && (rawId(sound) != 0 || file(context, sound) != null) &&
+                    val hushed = hushed(context, event)
+                    val audioAllowed = !hushed && !audioStarted && !FajrAlarmService.ringing && (rawId(sound) != 0 || file(context, sound) != null) &&
                         (Build.VERSION.SDK_INT < 31 || alarms(context).canScheduleExactAlarms())
                     if (audioAllowed) {
                         val intent = Intent(context, WorshipAudioService::class.java).putExtra("event", event.toString())
@@ -310,7 +323,7 @@ internal object WorshipAlarms {
                         }.isSuccess
                         if (!audioStarted) showShort(context, event)
                     } else {
-                        showShort(context, event, audible = !audioStarted && !FajrAlarmService.ringing)
+                        showShort(context, event, audible = !hushed && !audioStarted && !FajrAlarmService.ringing)
                     }
                 }
             }
@@ -458,6 +471,9 @@ class WorshipAudioService : Service() {
     private var focus: AudioFocusRequest? = null
     private var volumeSession: MediaSession? = null
     private var activeAdhan = false
+
+    /** The volume the recording plays at: the alarm's, or the ringtone's. */
+    private var stream = AudioManager.STREAM_ALARM
     private var lastPressAt = 0L
     internal val audio: AudioManager by lazy { getSystemService(AudioManager::class.java) }
     private val focusListener = AudioManager.OnAudioFocusChangeListener {
@@ -472,7 +488,7 @@ class WorshipAudioService : Service() {
 
         /**
          * A volume key pressed while the app is open. One press changes the
-         * adhan's (alarm) volume; a second press within [DOUBLE_PRESS_MS], or
+         * adhan's volume; a second press within [DOUBLE_PRESS_MS], or
          * holding the key, stops it.
          */
         fun volumeKeyFromActivity(direction: Int, repeat: Boolean) {
@@ -481,11 +497,13 @@ class WorshipAudioService : Service() {
                 service.stopSelf()
                 return
             }
-            val before = service.audio.getStreamVolume(AudioManager.STREAM_ALARM)
-            service.audio.adjustStreamVolume(AudioManager.STREAM_ALARM, direction, AudioManager.FLAG_SHOW_UI)
+            val stream = service.stream
+            val before = service.audio.getStreamVolume(stream)
+            // Android refuses to take the ringtone to silent without Do Not Disturb access.
+            runCatching { service.audio.adjustStreamVolume(stream, direction, AudioManager.FLAG_SHOW_UI) }
             // At the end of the range the volume does not move, so the
             // stream watcher would miss it: count the press here.
-            if (service.audio.getStreamVolume(AudioManager.STREAM_ALARM) == before) service.notePresses(1)
+            if (service.audio.getStreamVolume(stream) == before) service.notePresses(1)
         }
 
         private const val DOUBLE_PRESS_MS = 700L
@@ -510,11 +528,14 @@ class WorshipAudioService : Service() {
         current = this
         activeAdhan = event.optString("kind") == "adhan"
         startForeground(31_018, WorshipAlarms.playbackNotice(this, event))
-        if (audio.getStreamVolume(AudioManager.STREAM_ALARM) == 0) {
+        val ringer = event.optBoolean("ringer")
+        stream = if (ringer) AudioManager.STREAM_RING else AudioManager.STREAM_ALARM
+        if (audio.getStreamVolume(stream) == 0) {
             playbackFailed(event, audible = false)
             return START_NOT_STICKY
         }
-        val attrs = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM)
+        val attrs = AudioAttributes.Builder()
+            .setUsage(if (ringer) AudioAttributes.USAGE_NOTIFICATION_RINGTONE else AudioAttributes.USAGE_ALARM)
             .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build()
         val granted = if (Build.VERSION.SDK_INT >= 26) {
             val request = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
@@ -522,7 +543,7 @@ class WorshipAudioService : Service() {
             focus = request
             audio.requestAudioFocus(request)
         } else {
-            audio.requestAudioFocus(focusListener, AudioManager.STREAM_ALARM, AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
+            audio.requestAudioFocus(focusListener, stream, AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
         }
         if (granted != AudioManager.AUDIOFOCUS_REQUEST_GRANTED) {
             playbackFailed(event, audible = false)
@@ -554,12 +575,14 @@ class WorshipAudioService : Service() {
     }
 
     /**
-     * Volume keys during the adhan. A local media session with the alarm
-     * attributes makes Android send the keys to the alarm stream, so one press
+     * Volume keys during the adhan. A local media session with the
+     * recording's attributes makes Android send the keys to its stream, so one press
      * changes the adhan's own volume, even with the screen locked. Each change
      * of a watched stream counts as a press; two presses within
      * [DOUBLE_PRESS_MS] (or holding a key, which repeats) stop the adhan.
-     * Streams other than the alarm are watched for phones that ignore the
+     * Phones that tie the ringtone and notification volumes move both with one
+     * press, so the largest change counts, not the sum.
+     * Streams other than its own are watched for phones that ignore the
      * session and send the keys elsewhere.
      */
     private fun watchVolume(attrs: AudioAttributes) {
@@ -580,7 +603,7 @@ class WorshipAudioService : Service() {
             override fun run() {
                 if (!activeAdhan) return
                 val now = streams.map(audio::getStreamVolume)
-                val steps = now.zip(last).sumOf { (a, b) -> kotlin.math.abs(a - b) }
+                val steps = now.zip(last).maxOf { (a, b) -> kotlin.math.abs(a - b) }
                 last = now
                 if (steps > 0) notePresses(steps)
                 handler.postDelayed(this, POLL_MS)

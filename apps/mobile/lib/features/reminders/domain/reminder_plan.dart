@@ -182,6 +182,7 @@ class PlannedReminder {
     required this.body,
     required this.route,
     this.sound,
+    this.ringer = false,
     this.actions = const [],
     this.later,
   });
@@ -203,6 +204,10 @@ class PlannedReminder {
   /// Screen opened when the notification is tapped.
   final String route;
   final String? sound;
+
+  /// Heard as the ringtone is: at its volume, and not at all on a silent
+  /// phone. The others use the alarm volume.
+  final bool ringer;
 }
 
 /// Localized wording, supplied by the caller so planning stays testable.
@@ -380,6 +385,7 @@ List<PlannedReminder> planReminders({
       String body,
       String route, {
       String? sound,
+      bool ringer = false,
       List<ReminderAction> actions = const [],
       String? later,
     }) {
@@ -393,6 +399,7 @@ List<PlannedReminder> planReminders({
             body: body,
             route: route,
             sound: sound,
+            ringer: ringer,
             actions: actions,
             later: later,
           ),
@@ -429,6 +436,9 @@ List<PlannedReminder> planReminders({
             sound: slot == PrayerSlot.fajr
                 ? 'adhan_fajr'
                 : settings.adhanVoice.sound,
+            ringer: slot == PrayerSlot.fajr
+                ? !settings.fajrOverSilent
+                : !settings.adhanOverSilent,
             actions: [...prayerTimes, logPrayer],
           );
         }

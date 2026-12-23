@@ -101,6 +101,26 @@ class ReminderSettingsSections extends StatelessWidget {
             onChanged: (voice) =>
                 onChanged(settings.copyWith(adhanVoice: voice)),
           ),
+          if (settings.adhan) ...[
+            toggle(
+              key: const ValueKey('reminder-adhan-over-silent'),
+              title: l10n.remindersAdhanOverSilent,
+              subtitle: settings.adhanOverSilent
+                  ? l10n.remindersOverSilentOn
+                  : l10n.remindersOverSilentOff,
+              value: settings.adhanOverSilent,
+              apply: (on) => settings.copyWith(adhanOverSilent: on),
+            ),
+            toggle(
+              key: const ValueKey('reminder-fajr-over-silent'),
+              title: l10n.remindersFajrOverSilent,
+              subtitle: settings.fajrOverSilent
+                  ? l10n.remindersOverSilentOn
+                  : l10n.remindersOverSilentOff,
+              value: settings.fajrOverSilent,
+              apply: (on) => settings.copyWith(fajrOverSilent: on),
+            ),
+          ],
           toggle(
             title: l10n.remindersBeforePrayer,
             subtitle: l10n.remindersBeforePrayerSubtitle(

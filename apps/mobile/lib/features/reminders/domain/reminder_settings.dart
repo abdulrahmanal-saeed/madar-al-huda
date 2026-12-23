@@ -8,6 +8,8 @@ class ReminderSettings {
   const ReminderSettings({
     this.adhan = false,
     this.adhanVoice = AdhanVoice.alternate,
+    this.adhanOverSilent = false,
+    this.fajrOverSilent = true,
     this.prayerStatus = false,
     this.beforePrayer = false,
     this.beforePrayerMinutes = 15,
@@ -58,6 +60,8 @@ class ReminderSettings {
               .where((voice) => voice.name == data['adhanVoice'])
               .firstOrNull ??
           AdhanVoice.alternate,
+      adhanOverSilent: flag('adhanOverSilent'),
+      fajrOverSilent: data['fajrOverSilent'] != false,
       prayerStatus: flag('prayerStatus'),
       beforePrayer: flag('beforePrayer'),
       beforePrayerMinutes: number('beforePrayerMinutes', 15, 5, 60),
@@ -107,6 +111,12 @@ class ReminderSettings {
 
   final bool adhan;
   final AdhanVoice adhanVoice;
+
+  /// Whether the adhan is heard on a silent phone, at the alarm volume.
+  /// Otherwise it follows the ringtone: its volume, and silent when the phone
+  /// is. Fajr has its own switch, since most phones are silent at night.
+  final bool adhanOverSilent;
+  final bool fajrOverSilent;
   final bool prayerStatus;
   final bool beforePrayer;
   final int beforePrayerMinutes;
@@ -224,6 +234,8 @@ class ReminderSettings {
   Map<String, Object?> toJson() => {
     'adhan': adhan,
     'adhanVoice': adhanVoice.name,
+    'adhanOverSilent': adhanOverSilent,
+    'fajrOverSilent': fajrOverSilent,
     'prayerStatus': prayerStatus,
     'beforePrayer': beforePrayer,
     'beforePrayerMinutes': beforePrayerMinutes,
@@ -263,6 +275,8 @@ class ReminderSettings {
   ReminderSettings copyWith({
     bool? adhan,
     AdhanVoice? adhanVoice,
+    bool? adhanOverSilent,
+    bool? fajrOverSilent,
     bool? prayerStatus,
     bool? beforePrayer,
     int? beforePrayerMinutes,
@@ -296,6 +310,8 @@ class ReminderSettings {
   }) => ReminderSettings(
     adhan: adhan ?? this.adhan,
     adhanVoice: adhanVoice ?? this.adhanVoice,
+    adhanOverSilent: adhanOverSilent ?? this.adhanOverSilent,
+    fajrOverSilent: fajrOverSilent ?? this.fajrOverSilent,
     prayerStatus: prayerStatus ?? this.prayerStatus,
     beforePrayer: beforePrayer ?? this.beforePrayer,
     beforePrayerMinutes: beforePrayerMinutes ?? this.beforePrayerMinutes,

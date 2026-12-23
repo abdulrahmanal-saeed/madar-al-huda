@@ -120,6 +120,7 @@ final class LocalReminderScheduler implements ReminderScheduler {
           'body': event.body,
           'route': event.route,
           if (event.sound != null) 'sound': event.sound,
+          if (event.ringer) 'ringer': true,
           'family': event.kind.family.name,
           'accent': event.kind.accent.toSigned(32),
           'icon': event.kind.icon,
