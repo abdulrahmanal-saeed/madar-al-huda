@@ -114,8 +114,8 @@ function campaignPictureChoices(PDO $db, array $now, string $where): array
     mediaMigrate($db);
     foreach ($db->query("SELECT a.id, a.title, v.bytes, v.width, v.height, v.sha256 FROM media_assets a JOIN media_versions v ON v.asset_id = a.id AND v.state = 'present' AND (v.role = 'original' OR a.store = 'files')
         WHERE a.kind = 'image' AND a.store IN ('files', 'library', 'site') AND v.bytes <= 2097152 AND lower(v.location) NOT LIKE '%.svg' AND lower(v.location) NOT LIKE '%.gif' ORDER BY a.store = 'files' DESC, a.folder IN ('banners', 'logos', 'app-images') DESC, a.updated_at DESC LIMIT 300") as $a) {
-        if (isset($used[$a['sha256']])) continue;
-        $used[$a['sha256']] = true;   // the same picture in two places is one choice
+        if ((string) $a['sha256'] !== '' && isset($used[$a['sha256']])) continue;
+        if ((string) $a['sha256'] !== '') $used[$a['sha256']] = true;   // the same picture in two places is one choice; without a digest yet it cannot be known
         $out['media:' . $a['id']] = ['label' => mb_strimwidth($a['title'] !== '' ? $a['title'] : $a['id'], 0, 60, '…') . ($a['width'] === null ? '' : " — {$a['width']}×{$a['height']}"), 'group' => m2L('مركز الوسائط', 'Media centre'), 'ref' => null];
     }
     return $out;

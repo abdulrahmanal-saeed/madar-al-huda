@@ -313,7 +313,7 @@ if (($_GET['section'] ?? '') === 'media_center' && is_string($_GET['file'] ?? nu
 // M6: a page of the website drawn from a draft, for the owner who opened the preview.
 if (is_string($_GET['site_view'] ?? null)) {
     if (!$active || $user === null || ($user['role'] ?? null) !== 'owner') { http_response_code(403); exit; }
-    siteServeView($db, $user, $_GET['site_view'], is_string($_GET['path'] ?? null) ? $_GET['path'] : '/ar/');
+    siteServeView($db, $user, $_GET['site_view'], is_string($_GET['path'] ?? null) ? $_GET['path'] : '/ar/', ($_GET['look'] ?? '') === 'dark');
 }
 if (($_GET['feed'] ?? '') === 'pilot-audio-owner') {
     if (!$active || $user === null || ($user['role'] ?? null) !== 'owner') { http_response_code(403); exit; }

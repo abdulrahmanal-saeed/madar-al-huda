@@ -10,7 +10,6 @@ namespace Madar\PublicWeb;
 final class Site implements SitemapProvider
 {
     public const SCHEMA = 1;
-    private const MAX_BYTES = 4_194_304;
     public const BRAND = ['ar' => 'مدار الهدى', 'en' => 'Madar Al-Huda'];
     /** Addresses of the site that are not pages of the editor. */
     public const FIXED = ['/privacy/', '/download/'];
@@ -23,12 +22,15 @@ final class Site implements SitemapProvider
     }
 
     /** The published projection, or the one before it when the file is damaged. Null: nothing was ever published. */
-    public static function read(string $folder, ?Shared $shared = null, string $assetVersion = ''): ?self
+    public static function read(string $folder, ?Shared $shared = null, string $assetVersion = '', ?string $root = null): ?self
     {
         foreach (['live.json', 'previous.json'] as $name) {
-            $body = self::open($folder . '/' . $name);
+            $body = Store::open($folder . '/' . $name);
             if ($body === null) {
                 continue;
+            }
+            if ($root !== null && is_array($body['identity'] ?? null)) {
+                $body['identity'] = Shell::present($body['identity'], $root);
             }
             try {
                 return new self($body, $shared, $assetVersion);
@@ -36,21 +38,6 @@ final class Site implements SitemapProvider
             }
         }
         return null;
-    }
-
-    /** One envelope: {"sha256": digest of body, "body": "…json…"}. */
-    public static function open(string $path): ?array
-    {
-        if (!is_file($path) || is_link($path) || filesize($path) > self::MAX_BYTES) {
-            return null;
-        }
-        $file = json_decode((string) file_get_contents($path), true, 4);
-        if (!is_array($file) || !is_string($file['body'] ?? null) || !is_string($file['sha256'] ?? null)
-            || !hash_equals($file['sha256'], hash('sha256', $file['body']))) {
-            return null;
-        }
-        $body = json_decode($file['body'], true, 32);
-        return is_array($body) ? $body : null;
     }
 
     public function register(Registry $registry): void
@@ -84,7 +71,7 @@ final class Site implements SitemapProvider
             $at = static fn (string $key): ?\DateTimeImmutable => is_int($page[$key] ?? null) ? new \DateTimeImmutable('@' . $page[$key]) : null;
             return new Page('site-' . $id, $slug === '' ? 'hub' : 'page', $path, Access::Public, Publication::Published, true, true,
                 $page['title'][$locale], $page['description'][$locale], $text === [] ? [$page['description'][$locale]] : $text,
-                translations: $translations, publishedAt: $slug === '' ? null : $at('publishedAt'), modifiedAt: $at('modifiedAt'), blocks: $page['blocks']);
+                image: $page['share'] ?? null, translations: $translations, publishedAt: $slug === '' ? null : $at('publishedAt'), modifiedAt: $at('modifiedAt'), blocks: $page['blocks']);
         }
         return null;
     }
@@ -135,6 +122,12 @@ final class Site implements SitemapProvider
             }
         }
         return $out;
+    }
+
+    /** The published logo, icons, colours and share picture, or null: the built ones. */
+    public function identity(): ?array
+    {
+        return is_array($this->body['identity'] ?? null) ? $this->body['identity'] : null;
     }
 
     public function brand(string $locale): string

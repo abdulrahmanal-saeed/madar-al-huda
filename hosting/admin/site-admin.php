@@ -6,7 +6,7 @@ require_once __DIR__ . '/campaign-admin.php';
 
 /* M6-01: the page «الموقع». It works without scripts: every step is a form or a link. site-model.php does the work. */
 
-const SITE_ACTIONS = ['site_page_save', 'site_block_add', 'site_block_save', 'site_block_do', 'site_menu_save', 'site_restore', 'site_preview', 'site_publish', 'site_switch_preview', 'site_switch', 'site_rewrite'];
+const SITE_ACTIONS = ['site_page_save', 'site_block_add', 'site_block_save', 'site_block_do', 'site_menu_save', 'site_identity_save', 'site_restore', 'site_preview', 'site_publish', 'site_switch_preview', 'site_switch', 'site_rewrite'];
 
 function siteHandles(string $action): bool { return in_array($action, SITE_ACTIONS, true); }
 
@@ -15,7 +15,7 @@ function siteLink(array $query = []): string
     return './?' . http_build_query(['section' => 'site'] + array_filter($query, static fn (mixed $v): bool => $v !== '' && $v !== null));
 }
 
-function siteRecordName(string $id): string { return ['home' => m2L('الرئيسية', 'Home'), 'menus' => m2L('القوائم', 'Menus')][$id] ?? $id; }
+function siteRecordName(string $id): string { return ['home' => m2L('الرئيسية', 'Home'), 'menus' => m2L('القوائم', 'Menus'), 'identity' => m2L('الهوية', 'Identity')][$id] ?? $id; }
 
 function sitePair(string $name): array { return ['ar' => field($name . '_ar'), 'en' => field($name . '_en')]; }
 
@@ -30,7 +30,10 @@ function siteAction(PDO $db, array $user, string $action): array
     $saved = m2L('حُفظت المسودة. لم يتغير شيء عند الزوار.', 'Draft saved. Nothing changed for visitors.');
     switch ($action) {
         case 'site_page_save':
-            siteEdit($db, $user, $id, $revision(), static fn (array $doc): array => ['title' => sitePair('title'), 'description' => sitePair('description')] + $doc);
+            $doc = siteRecord($db, $id)['draft'];
+            $source = sitePictureFrom($db, field('share'), sitePictureChoices($db, $doc));
+            $share = $source === ($doc['share']['source'] ?? null) ? $doc['share'] ?? null : siteMakeShare($source);
+            siteEdit($db, $user, $id, $revision(), static fn (array $doc): array => ['title' => sitePair('title'), 'description' => sitePair('description'), 'share' => $share] + $doc);
             return ['notice' => $saved, 'to' => ['record' => $id]];
         case 'site_block_add':
             $new = siteBlockNew(field('type'));
@@ -51,6 +54,10 @@ function siteAction(PDO $db, array $user, string $action): array
         case 'site_menu_save':
             siteEdit($db, $user, 'menus', $revision(), static fn (): array => siteMenusPosted());
             return ['notice' => $saved, 'to' => ['record' => 'menus']];
+        case 'site_identity_save':
+            $made = siteIdentityPosted($db, siteRecord($db, 'identity')['draft']);
+            siteEdit($db, $user, 'identity', $revision(), static fn (): array => $made);
+            return ['notice' => m2L('حُفظت المسودة وصُنعت المقاسات. لم يتغير شيء عند الزوار.', 'Draft saved and the sizes were made. Nothing changed for visitors.'), 'to' => ['record' => 'identity']];
         case 'site_restore':
             siteRestore($db, $user, $id, $revision(), integer(field('version'), 1, 2100000000));
             return ['notice' => m2L('عادت النسخة إلى المسودة. عاينها ثم انشرها ليراها الزوار.', 'The version is back in the draft. Preview it, then publish it for visitors.'), 'to' => ['record' => $id]];
@@ -132,11 +139,15 @@ function siteTargetPosted(array $r): string
 function sitePictureChoices(PDO $db, array $doc): array
 {
     $now = [];
-    foreach (sitePictures($doc) as [$image]) $now[] = ['place' => 'block:site', 'crop' => null, 'ref' => ['kind' => 'https', 'url' => 'https://' . MEDIA_SITE_HOST . $image['path'], 'sha256' => $image['sha256']]];
+    $used = [...array_values(array_filter(array_map(static fn (string $k): ?array => $doc[$k]['source'] ?? null, ['logoLight', 'logoDark', 'icon', 'share']))), ...array_column(sitePictures(['blocks' => $doc['blocks'] ?? []]), 0)];
+    foreach ($used as $image) $now[] = ['place' => 'block:site', 'crop' => null, 'ref' => ['kind' => 'https', 'url' => 'https://' . MEDIA_SITE_HOST . $image['path'], 'sha256' => $image['sha256']]];
     $out = array_filter(campaignPictureChoices($db, $now, m2L('في هذه الصفحة', 'On this page')), static fn (string $k): bool => !str_starts_with($k, 'bundled:'), ARRAY_FILTER_USE_KEY);
-    foreach ($out as $k => $c) if (str_starts_with($k, 'url:')) $out[$k]['label'] = m2L('صورة مستخدمة في الصفحة ', 'A picture on this page ') . substr($k, 4, 8);
+    $title = $db->prepare("SELECT a.title FROM media_assets a JOIN media_versions v ON v.asset_id = a.id WHERE v.sha256 = ? AND a.title <> '' ORDER BY a.store = 'files' DESC LIMIT 1");
+    foreach ($out as $k => $c) if (str_starts_with($k, 'url:')) { $title->execute([substr($k, 4)]); $out[$k]['label'] = mb_strimwidth((string) $title->fetchColumn(), 0, 60, '…') ?: m2L('صورة ', 'Picture ') . substr($k, 4, 8); }
     return $out;
 }
+
+function sitePictureRef(?array $image): ?array { return $image === null ? null : ['kind' => 'https', 'url' => 'https://' . MEDIA_SITE_HOST . $image['path'], 'sha256' => $image['sha256']]; }
 
 /** The chosen picture with its size. One of the media centre gets its fixed public address when it is first used. */
 function sitePictureFrom(PDO $db, string $value, array $known): ?array
@@ -196,12 +207,12 @@ function siteAdminView(PDO $db, array $user, ?array $result = null): void
     <p class="<?= siteIsOn() ? 'muted' : 'alert warn' ?>" role="status"><?= e(siteIsOn() ? m2L('الموقع يعمل: ', 'The website is on: ') : m2L('الموقع متوقف: الزوار يفتحون التطبيق مباشرة من كل العناوين، وما تنشره هنا ينتظر التشغيل.', 'The website is off: visitors open the app at every address, and what you publish here waits for it to be turned on.')) ?>
       <?php if (siteIsOn()): ?><a href="/ar/" target="_blank" rel="noopener">/ar/</a> · <a href="/en/" target="_blank" rel="noopener">/en/</a><?php endif; ?></p>
     <?php if (!siteServedRight($db)): ?><form method="post" class="alert warn" action="<?= e(siteLink()) ?>"><?php controls('site_rewrite'); ?><p><?= e(m2L('الملف الذي يقرؤه الموقع لا يطابق آخر نشر.', 'The file the website reads does not match the last publication.')) ?></p><button><?= e(m2L('أعد كتابة ملف الموقع', 'Write the website’s file again')) ?></button></form><?php endif; ?>
-    <nav class="site-tabs" aria-label="<?= e(m2L('أجزاء الموقع', 'Parts of the website')) ?>"><?php foreach (['home', 'menus'] as $r): $rec = siteRecord($db, $r); $state = siteState($rec, $live[$r] ?? null); ?>
+    <nav class="site-tabs" aria-label="<?= e(m2L('أجزاء الموقع', 'Parts of the website')) ?>"><?php foreach (['home', 'menus', 'identity'] as $r): $rec = siteRecord($db, $r); $state = siteState($rec, $live[$r] ?? null); ?>
       <a href="<?= e(siteLink(['record' => $r])) ?>" <?= $r === $id ? 'aria-current="page"' : '' ?>><?= e(siteRecordName($r)) ?> <?= siteBadge($state) ?></a><?php endforeach; ?></nav>
     <?php
     $record = siteRecord($db, $id);
     sitePublishPanel($record, $live[$id] ?? null);
-    $record['kind'] === 'menus' ? siteMenusView($db, $record) : sitePageView($db, $record, $get('block'));
+    match ($record['kind']) { 'menus' => siteMenusView($db, $record), 'identity' => siteIdentityView($db, $record), default => sitePageView($db, $record, $get('block')) };
     siteHistoryView($db, $record, $live[$id] ?? null);
     siteSwitchPanel($live);
 }
@@ -219,7 +230,8 @@ function sitePublishPanel(array $record, ?array $live): void
 {
     $state = siteState($record, $live);
     ?><section class="panel site-publish"><p><?= siteBadge($state) ?> <?= e($live === null ? m2L('لم يُنشر بعد. ما تراه هنا اقتراح للبداية، عدّله كما تريد.', 'Not published yet. What you see is a starting proposal; change it as you like.') : m2L('آخر نشر: ', 'Last published: ') . publicationWhen($live['at'])) ?></p>
-      <?php if ($state !== 'live'): ?><form method="post" action="<?= e(siteLink(['record' => $record['id']])) ?>#confirm-action"><?php controls('site_preview'); ?><input type="hidden" name="record" value="<?= e($record['id']) ?>"><button class="primary"><?= e(m2L('عاين قبل النشر', 'Preview before publishing')) ?></button></form><?php endif; ?></section><?php
+      <?php if ($state !== 'live'): ?><form method="post" action="<?= e(siteLink(['record' => $record['id']])) ?>#confirm-action"><?php controls('site_preview'); ?><input type="hidden" name="record" value="<?= e($record['id']) ?>"><button class="primary"><?= e(m2L('عاين قبل النشر', 'Preview before publishing')) ?></button></form><?php endif; ?>
+      <?php if ($live !== null && $record['kind'] === 'identity'): ?><form method="post" action="<?= e(siteLink(['record' => $record['id']])) ?>#confirm-action"><?php controls('site_preview'); ?><input type="hidden" name="record" value="<?= e($record['id']) ?>"><input type="hidden" name="mode" value="withdraw"><button class="quiet"><?= e(m2L('ارجع إلى الهوية الأصلية', 'Go back to the built identity')) ?></button></form><?php endif; ?></section><?php
 }
 
 function sitePageView(PDO $db, array $record, string $block): void
@@ -232,6 +244,7 @@ function sitePageView(PDO $db, array $record, string $block): void
     <section class="panel"><h2><?= e(m2L('الصفحة في المتصفح والبحث', 'The page in the browser and in search')) ?></h2>
       <form method="post" class="pub-form" action="<?= e($action) ?>"><?php controls('site_page_save'); $hidden(); ?>
         <?php sitePairFields('title', m2L('العنوان', 'Title'), $posted ? sitePair('title') : $doc['title'], 80); sitePairFields('description', m2L('الوصف', 'Description'), $posted ? sitePair('description') : $doc['description'], 300, true); ?>
+        <label class="alone"><?= e(m2L('صورة المشاركة لهذه الصفحة', 'Share picture for this page')) ?> <?php campaignPictureSelect('share', sitePictureRef($doc['share']['source'] ?? null), sitePictureChoices($db, $doc), m2L('الصورة العامة من صفحة الهوية', 'The general one, from the Identity page')); ?> <small><?= e(m2L('تظهر عند إرسال الرابط في واتساب أو فيسبوك. تُقص إلى 1200×630.', 'Shown when the link is sent in WhatsApp or Facebook. Cut to 1200×630.')) ?></small></label>
         <button><?= e(m2L('احفظ المسودة', 'Save the draft')) ?></button></form></section>
     <section class="panel" id="site-blocks"><h2><?= e(m2L('أقسام الصفحة بترتيب ظهورها', 'The page’s sections, in the order they show')) ?></h2>
       <ol class="site-blocks"><?php foreach ($doc['blocks'] as $i => $b): ?><li id="block-<?= e($b['id']) ?>"<?= $b['id'] === $block ? ' aria-current="true"' : '' ?>>
@@ -255,7 +268,7 @@ function siteBlockView(PDO $db, array $record, array $b): void
     // A refused save shows what was typed, not what was stored.
     if (field('action') === 'site_block_save' && field('block') === $b['id']) try { $b = siteBlockPosted($db, $b, $record['draft']); } catch (InvalidArgumentException) {}
     $choices = ($rule['image'] ?? false) || ($rule['items']['image'] ?? false) ? sitePictureChoices($db, $record['draft']) : [];
-    $ref = static fn (?array $image): ?array => $image === null ? null : ['kind' => 'https', 'url' => 'https://' . MEDIA_SITE_HOST . $image['path'], 'sha256' => $image['sha256']];
+    $ref = sitePictureRef(...);
     $none = m2L('بلا صورة', 'No picture');
     $empty = ['ar' => '', 'en' => ''];
     ?>
@@ -280,6 +293,76 @@ function siteBlockView(PDO $db, array $record, array $b): void
           <?php if (isset($b['buttons'][$i])): ?><label class="check"><input type="checkbox" name="<?= $n ?>[drop]" value="1"> <?= e(m2L('احذف هذا الزر', 'Remove this button')) ?></label><?php endif; ?></div></fieldset><?php endforeach; endif; ?>
         <button class="primary"><?= e(m2L('احفظ المسودة', 'Save the draft')) ?></button></form></section>
     <?php
+}
+
+// ---- Identity ------------------------------------------------------------------------------------------------------------------------------
+
+/** The posted identity with every size made. A picture and options that did not change keep the files they have. */
+function siteIdentityPosted(PDO $db, array $doc): array
+{
+    $doc += SITE_IDENTITY_START;
+    $known = sitePictureChoices($db, $doc);
+    $pick = static fn (string $name): ?array => sitePictureFrom($db, field($name), $known);
+    $new = ['theme' => siteColor(field('theme')), 'iconBackground' => siteColor(field('icon_background')), 'iconFull' => field('icon_full') !== ''];
+    foreach (['light', 'dark'] as $mode) foreach (['background', 'ink'] as $c) $new['loader'][$mode][$c] = siteColor(field("{$mode}_{$c}"));
+    foreach (['logoLight', 'logoDark'] as $k) { $s = $pick($k); $new[$k] = $s === ($doc[$k]['source'] ?? null) ? $doc[$k] : siteMakeLogo($s); }
+    $s = $pick('icon');
+    $new['icon'] = $s === ($doc['icon']['source'] ?? null) && $new['iconFull'] === $doc['iconFull'] && $new['iconBackground'] === $doc['iconBackground'] ? $doc['icon'] : siteMakeIcon($s, $new['iconBackground'], $new['iconFull']);
+    $s = $pick('share');
+    $new['share'] = $s === ($doc['share']['source'] ?? null) ? $doc['share'] : siteMakeShare($s);
+    return $new;
+}
+
+function siteIdentityView(PDO $db, array $record): void
+{
+    $doc = $record['draft'] + SITE_IDENTITY_START;
+    $choices = sitePictureChoices($db, $doc);
+    $typed = field('action') === 'site_identity_save';
+    $colour = static function (string $name, string $label, string $now) use ($typed): void { $v = $typed && preg_match('/^#[0-9A-Fa-f]{6}$/D', field($name)) === 1 ? field($name) : $now; ?><label><?= e($label) ?> <input type="color" name="<?= e($name) ?>" value="<?= e(strtolower($v)) ?>"></label><?php };
+    $picture = static function (string $name, string $label, string $hint) use ($doc, $choices): void { ?><label><?= e($label) ?> <?php campaignPictureSelect($name, sitePictureRef($doc[$name]['source'] ?? null), $choices, m2L('الأصلية المدمجة', 'The built one')); ?> <small><?= e($hint) ?></small></label><?php };
+    ?>
+    <section class="panel"><p class="muted"><?= e(m2L('للموقع وللتطبيق على الويب معًا. تطبيق الهاتف له هويته من «استوديو التصميم» ولا يتغير من هنا. الصور تُرفع في ', 'For the website and the web app together. The phone app has its own identity in the design studio, and does not change from here. Pictures are uploaded in the ')) ?><a href="./?section=media_center"><?= e(m2L('مركز الوسائط', 'media centre')) ?></a>.</p>
+      <form method="post" class="site-edit" action="<?= e(siteLink(['record' => 'identity'])) ?>"><?php controls('site_identity_save'); ?><input type="hidden" name="record" value="identity"><input type="hidden" name="rev" value="<?= $record['revision'] ?>">
+        <fieldset><legend><?= e(m2L('الشعار', 'Logo')) ?></legend><div class="pub-form"><?php $picture('logoLight', m2L('للوضع الفاتح', 'For light mode'), m2L('أعلى صفحات الموقع وفي شاشة التحميل. الأفضل PNG بخلفية شفافة.', 'At the top of the website and on the loading screen. Best as a PNG with a clear background.')); $picture('logoDark', m2L('للوضع الداكن', 'For dark mode'), m2L('اتركه ليظهر الشعار الفاتح في الوضعين.', 'Leave it to use the light one in both.')); ?></div></fieldset>
+        <fieldset><legend><?= e(m2L('الأيقونة', 'Icon')) ?></legend><div class="pub-form"><?php $picture('icon', m2L('صورة الأيقونة', 'Icon picture'), m2L('مربعة، 512 بكسل على الأقل. تُصنع منها أيقونة المتصفح وأيقونات التثبيت.', 'Square, at least 512 pixels. The tab icon and the install icons are made from it.')); $colour('icon_background', m2L('خلفية الأيقونة', 'Icon background'), $doc['iconBackground']); ?>
+          <label class="check"><input type="checkbox" name="icon_full" value="1" <?= ($typed ? field('icon_full') !== '' : $doc['iconFull']) ? 'checked' : '' ?>> <?= e(m2L('الصورة تملأ الأيقونة كلها، ولها خلفيتها', 'The picture fills the whole icon and has its own background')) ?></label></div></fieldset>
+        <fieldset><legend><?= e(m2L('المشاركة', 'Sharing')) ?></legend><div class="pub-form"><?php $picture('share', m2L('الصورة العامة', 'The general picture'), m2L('تظهر عند إرسال أي رابط ليست له صورة خاصة. تُقص إلى 1200×630.', 'Shown when a link without its own picture is sent. Cut to 1200×630.')); $colour('theme', m2L('لون شريط المتصفح على الهاتف', 'Browser bar colour on phones'), $doc['theme']); ?></div></fieldset>
+        <fieldset><legend><?= e(m2L('شاشة التحميل', 'Loading screen')) ?></legend><div class="pub-form"><?php $colour('light_background', m2L('الخلفية — فاتح', 'Background — light'), $doc['loader']['light']['background']); $colour('light_ink', m2L('الكلام — فاتح', 'Text — light'), $doc['loader']['light']['ink']); $colour('dark_background', m2L('الخلفية — داكن', 'Background — dark'), $doc['loader']['dark']['background']); $colour('dark_ink', m2L('الكلام — داكن', 'Text — dark'), $doc['loader']['dark']['ink']); ?></div>
+          <p class="muted"><?= e(m2L('تظهر حتى يفتح التطبيق فقط، ولا تؤخره.', 'It shows only until the app opens, and does not delay it.')) ?></p></fieldset>
+        <button class="primary"><?= e(m2L('احفظ المسودة واصنع المقاسات', 'Save the draft and make the sizes')) ?></button></form></section>
+    <?php
+}
+
+/** Every place the identity shows: the app's own first page, the icons at their sizes, the website, and the share cards. */
+function siteIdentityFrames(array $p, bool $after): void
+{
+    $projection = $after ? $p['projection'] : $p['now'];
+    $token = $p['views'][$after ? 'after' : 'before'];
+    $shown = $projection['identity'] ?? null;
+    $icons = ['favicon' => $shown['favicon']['path'] ?? '/web-app/favicon.png', 'any' => $shown['icons'][0]['path'] ?? '/web-app/icons/Icon-192.png', 'big' => $shown['icons'][1]['path'] ?? '/web-app/icons/Icon-512.png', 'mask' => $shown['maskable'][0]['path'] ?? '/web-app/icons/Icon-maskable-192.png', 'apple' => $shown['apple']['path'] ?? '/web-app/icons/Icon-192.png'];
+    $view = static fn (string $look): string => './?site_view=' . $token . '&path=%2Fhome&look=' . $look;
+    ?><h4><?= e(m2L('شاشة التحميل', 'Loading screen')) ?></h4><div class="site-frames"><?php foreach ([['phone', 390, 780, 'light', 'هاتف — فاتح', 'Phone — light'], ['phone', 390, 780, 'dark', 'هاتف — داكن', 'Phone — dark'], ['wide', 1280, 1100, 'light', 'كمبيوتر', 'Computer']] as [$class, $w, $h, $look, $ar, $en]): ?>
+      <figure class="site-frame site-<?= $class ?>"><figcaption><?= e(m2L($ar, $en)) ?></figcaption><div><iframe src="<?= e($view($look)) ?>" width="<?= $w ?>" height="<?= $h ?>" title="<?= e(m2L('شاشة التحميل: ', 'Loading screen: ') . m2L($ar, $en)) ?>" sandbox="allow-same-origin"></iframe></div></figure><?php endforeach; ?></div>
+    <h4><?= e(m2L('الأيقونات', 'Icons')) ?></h4><div class="site-icons">
+      <figure><span class="site-tab"><img src="<?= e($icons['favicon']) ?>" width="16" height="16" alt=""> <?= e(m2L('مدار الهدى', 'Madar Al-Huda')) ?></span><figcaption><?= e(m2L('تبويب المتصفح', 'Browser tab')) ?></figcaption></figure>
+      <figure><img src="<?= e($icons['mask']) ?>" width="72" height="72" alt="" class="site-circle"><figcaption><?= e(m2L('أندرويد، قص دائري', 'Android, cut to a circle')) ?></figcaption></figure>
+      <figure><img src="<?= e($icons['mask']) ?>" width="72" height="72" alt="" class="site-squircle"><figcaption><?= e(m2L('أندرويد، زوايا ناعمة', 'Android, rounded corners')) ?></figcaption></figure>
+      <figure><img src="<?= e($icons['apple']) ?>" width="72" height="72" alt="" class="site-squircle"><figcaption><?= e(m2L('آيفون', 'iPhone')) ?></figcaption></figure>
+      <figure><img src="<?= e($icons['any']) ?>" width="72" height="72" alt=""><figcaption><?= e(m2L('كمبيوتر', 'Computer')) ?> 192</figcaption></figure>
+      <figure><img src="<?= e($icons['big']) ?>" width="128" height="128" alt=""><figcaption><?= e(m2L('عند التثبيت', 'When installing')) ?> 512</figcaption></figure></div>
+    <?php siteShareCards($projection, 'home'); ?>
+    <h4><?= e(m2L('صفحات الموقع', 'The website’s pages')) ?></h4><?php siteFrames($token);
+    ?><p class="muted"><?= e(m2L('من ثبّت الموقع على هاتفه يبقى عنده، ويفتح من المكان نفسه. أيقونته تتغير عندما يراجعها المتصفح، وقد يأخذ ذلك أيامًا.', 'Whoever installed the site keeps it, and it opens at the same place. Its icon changes when the browser checks it, which can take days.')) ?></p><?php
+}
+
+/** What a shared link looks like. Drawn here from the same title, description and picture as the page's own tags; no outside service is asked. */
+function siteShareCards(array $projection, string $id): void
+{
+    $page = $projection['pages'][$id] ?? array_intersect_key(siteStart('home'), ['title' => 1, 'description' => 1, 'locales' => 1]);
+    $picture = $page['share']['path'] ?? $projection['identity']['share']['path'] ?? null;
+    ?><h4><?= e(m2L('الرابط عند إرساله', 'The link when it is sent')) ?></h4><div class="site-cards"><?php foreach ($page['locales'] as $l) foreach (['whatsapp' => ['شبيه بواتساب', 'Like WhatsApp'], 'facebook' => ['شبيه بفيسبوك', 'Like Facebook']] as $kind => $name): ?>
+      <figure><figcaption><?= e(m2L(...$name)) ?> · <?= e($l === 'ar' ? m2L('عربي', 'Arabic') : m2L('إنجليزي', 'English')) ?></figcaption><div class="site-card site-<?= $kind ?><?= $picture === null ? ' site-small' : '' ?>" dir="<?= $l === 'ar' ? 'rtl' : 'ltr' ?>" lang="<?= $l ?>"><img src="<?= e($picture ?? '/madar-web/mark.png') ?>" alt=""><div><strong><?= e($page['title'][$l]) ?></strong><p><?= e($page['description'][$l]) ?></p><small dir="ltr"><?= e(MEDIA_SITE_HOST) ?></small></div></div></figure><?php endforeach; ?></div>
+    <p class="muted"><?= e(m2L('رسم تقريبي بنفس العنوان والوصف والصورة. واتساب وفيسبوك يحتفظان بنسخة قديمة لروابط أُرسلت من قبل، ولا يمكن تحديثها من هنا.', 'An approximate drawing with the same title, description and picture. WhatsApp and Facebook keep an old copy of links sent before, and it cannot be refreshed from here.')) ?></p><?php
 }
 
 function siteMenusView(PDO $db, array $record): void
@@ -323,6 +406,16 @@ function siteFrames(string $token, string $path = '/ar/'): void
       <figure class="site-frame site-<?= $class ?>"><figcaption><?= e(m2L($ar, $en)) ?> · <a href="<?= e($src($p)) ?>" target="_blank" rel="noopener"><?= e(m2L('افتحها كاملة', 'Open it full size')) ?></a></figcaption><div><iframe src="<?= e($src($p)) ?>" width="<?= $width ?>" height="<?= $class === 'wide' ? 1600 : 780 ?>" title="<?= e(m2L($ar, $en)) ?>" sandbox="allow-same-origin"></iframe></div></figure><?php endforeach; ?></div><?php
 }
 
+/** A place of a document in words: «start › title › ar» becomes «start › العنوان › عربي». */
+function siteWhat(string $path): string
+{
+    static $words = ['title' => ['العنوان', 'title'], 'text' => ['النص', 'text'], 'description' => ['الوصف', 'description'], 'eyebrow' => ['السطر الصغير', 'small line'], 'blocks' => ['الأقسام', 'sections'], 'items' => ['العناصر', 'items'], 'buttons' => ['الأزرار', 'buttons'],
+        'label' => ['الاسم', 'name'], 'target' => ['الوجهة', 'destination'], 'image' => ['الصورة', 'picture'], 'alt' => ['وصف الصورة', 'picture description'], 'hidden' => ['مخفي', 'hidden'], 'share' => ['صورة المشاركة', 'share picture'], 'header' => ['أعلى الصفحة', 'top menu'], 'footer' => ['أسفل الصفحة', 'bottom menu'],
+        'theme' => ['لون شريط المتصفح', 'browser bar colour'], 'loader' => ['شاشة التحميل', 'loading screen'], 'light' => ['الفاتح', 'light'], 'dark' => ['الداكن', 'dark'], 'background' => ['الخلفية', 'background'], 'ink' => ['الكلام', 'text'], 'logoLight' => ['الشعار الفاتح', 'light logo'], 'logoDark' => ['الشعار الداكن', 'dark logo'],
+        'logo' => ['الشعار', 'logo'], 'icon' => ['الأيقونة', 'icon'], 'iconBackground' => ['خلفية الأيقونة', 'icon background'], 'iconFull' => ['تملأ الأيقونة', 'fills the icon'], 'source' => ['الأصل', 'original'], 'made' => ['المقاس', 'size'], 'type' => ['النوع', 'kind'], 'style' => ['الشكل', 'style'], 'limit' => ['العدد', 'count'], 'ar' => ['عربي', 'Arabic'], 'en' => ['إنجليزي', 'English']];
+    return implode(' › ', array_map(static fn (string $p): string => isset($words[$p]) ? m2L(...$words[$p]) : $p, explode(' › ', $path)));
+}
+
 function siteProblemList(array $problems): void
 {
     ?><div class="alert warn" role="alert"><p><?= e(m2L('لا يمكن النشر الآن:', 'It cannot be published now:')) ?></p><ul><?php foreach ($problems as $p): ?><li><?= e($p) ?></li><?php endforeach; ?></ul></div><?php
@@ -334,9 +427,9 @@ function sitePreviewView(array $p): void
     <section class="panel" id="confirm-action" tabindex="-1"><h2><?= e(($p['mode'] === 'withdraw' ? m2L('مراجعة السحب: ', 'Review withdrawing: ') : m2L('معاينة قبل النشر: ', 'Preview before publishing: ')) . siteRecordName($p['id'])) ?></h2>
       <?php if ($p['problems'] !== []) siteProblemList($p['problems']); m4PreviewBlockedNotice($p['publication']); ?>
       <h3><?= e(m2L('بعد النشر', 'After publishing')) ?></h3><p class="muted"><?= e(m2L('هذه صفحة الموقع نفسها بنفس الكود، وليست صورة لها. الرابط خاص بك وينتهي بعد 15 دقيقة.', 'This is the website’s own page, drawn by the same code, not a picture of it. The link is yours only and ends in 15 minutes.')) ?></p>
-      <?php siteFrames($p['views']['after']); ?>
-      <?php if ($p['views']['before'] !== null): ?><details><summary><?= e(m2L('ما يراه الزوار الآن', 'What visitors see now')) ?></summary><?php siteFrames($p['views']['before']); ?></details><?php endif; ?>
-      <?php if ($p['before'] !== null && $p['diff'] !== []): ?><details open><summary><?= e(m2L('ما سيتغير', 'What changes')) ?> (<?= count($p['diff']) ?>)</summary><div class="table-wrap site-table"><table><thead><tr><th><?= e(m2L('المكان', 'Place')) ?></th><th><?= e(m2L('الآن', 'Now')) ?></th><th><?= e(m2L('بعد النشر', 'After')) ?></th></tr></thead><tbody><?php foreach (array_slice($p['diff'], 0, 60) as $d): ?><tr><td><bdi><?= e($d['what']) ?></bdi></td><td><?= e(mb_strimwidth($d['before'], 0, 160, '…')) ?></td><td><?= e(mb_strimwidth($d['after'], 0, 160, '…')) ?></td></tr><?php endforeach; ?></tbody></table></div></details><?php endif; ?>
+      <?php $p['record']['kind'] === 'identity' ? siteIdentityFrames($p, true) : siteFrames($p['views']['after']); if ($p['record']['kind'] === 'page' && $p['after'] !== null) siteShareCards($p['projection'], $p['id']); ?>
+      <?php if ($p['views']['before'] !== null): ?><details><summary><?= e(m2L('ما يراه الزوار الآن', 'What visitors see now')) ?></summary><?php $p['record']['kind'] === 'identity' ? siteIdentityFrames($p, false) : siteFrames($p['views']['before']); ?></details><?php endif; ?>
+      <?php if ($p['before'] !== null && $p['diff'] !== []): ?><details open><summary><?= e(m2L('ما سيتغير', 'What changes')) ?> (<?= count($p['diff']) ?>)</summary><div class="table-wrap site-table"><table><thead><tr><th><?= e(m2L('المكان', 'Place')) ?></th><th><?= e(m2L('الآن', 'Now')) ?></th><th><?= e(m2L('بعد النشر', 'After')) ?></th></tr></thead><tbody><?php foreach (array_slice($p['diff'], 0, 60) as $d): ?><tr><td><bdi><?= e(siteWhat($d['what'])) ?></bdi></td><td><?= e(mb_strimwidth($d['before'], 0, 160, '…')) ?></td><td><?= e(mb_strimwidth($d['after'], 0, 160, '…')) ?></td></tr><?php endforeach; ?></tbody></table></div></details><?php endif; ?>
       <p class="muted"><?= e(m2L('يصل لكل زوار الموقع بالعربية والإنجليزية. تطبيق الهاتف لا يتأثر.', 'It reaches every visitor of the website, in Arabic and English. The phone app is not affected.')) ?></p>
       <?php if ($p['confirmation'] !== null): ?><form method="post" class="row" action="<?= e(siteLink(['record' => $p['id']])) ?>"><?php controls('site_publish'); ?><input type="hidden" name="record" value="<?= e($p['id']) ?>"><input type="hidden" name="mode" value="<?= e($p['mode']) ?>"><input type="hidden" name="m4_token" value="<?= e($p['confirmation']['token']) ?>">
         <button class="primary"><?= e($p['mode'] === 'withdraw' ? m2L('اسحبه من الموقع', 'Withdraw it') : m2L('انشر هذه النسخة', 'Publish this version')) ?></button> <a class="button quiet" href="<?= e(siteLink(['record' => $p['id']])) ?>"><?= e(m2L('ارجع بدون نشر', 'Go back without publishing')) ?></a></form><?php endif; ?></section>

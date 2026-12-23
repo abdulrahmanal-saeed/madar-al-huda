@@ -13,7 +13,7 @@ $public = dirname(__DIR__) . '/public-web';
 mkdir("$web/madar-public/src", 0700, true);
 // Line ends as the repository keeps them and as the server gets them, whatever this checkout has.
 $deploy = static fn (string $from, string $to): int|false => file_put_contents($to, str_replace("\r\n", "\n", (string) file_get_contents($from)));
-foreach (['index.php', 'site.css', ...array_map(static fn (string $f): string => 'src/' . basename($f), glob("$public/src/*.php"))] as $f) $deploy("$public/$f", "$web/madar-public/$f");
+foreach (['index.php', 'shell.php', 'site.css', ...array_map(static fn (string $f): string => 'src/' . basename($f), glob("$public/src/*.php"))] as $f) $deploy("$public/$f", "$web/madar-public/$f");
 
 $socket = stream_socket_server('tcp://127.0.0.1:0');
 $port = (int) substr(strrchr(stream_socket_get_name($socket, false), ':'), 1);
@@ -155,13 +155,38 @@ $before = $visit('/en/')[1];
 $stage = "{$site->tmp}/again";
 exec('python3 ' . escapeshellarg("$public/stage.py") . ' ' . escapeshellarg($stage) . ' 2>&1', $out, $code);
 sh($code === 0 && !is_file("$stage/.madar-site-on"), 'preparing the site does not turn it on or off: ' . implode("\n", $out));
-foreach (['index.php', 'site.css', ...array_map(static fn (string $f): string => 'src/' . basename($f), glob("$stage/madar-public/src/*.php"))] as $f) $deploy("$stage/madar-public/$f", "$web/madar-public/$f");
+foreach (['index.php', 'shell.php', 'site.css', ...array_map(static fn (string $f): string => 'src/' . basename($f), glob("$stage/madar-public/src/*.php"))] as $f) $deploy("$stage/madar-public/$f", "$web/madar-public/$f");
 foreach (glob("$stage/madar-web/*") ?: [] as $f) { @mkdir("$web/madar-web"); copy($f, "$web/madar-web/" . basename($f)); }
 sh($visit('/en/')[1] === $before && is_file("$web/.madar-site-on"), 'prepared twice, the same page');
+
+// ---- M6-02: the identity, from the same page to both fronts
+mkdir("$web/web-app");
+$app = dirname(__DIR__, 2) . '/apps/mobile/web';
+$deploy("$app/index.html", "$web/web-app/index.html");
+$deploy("$app/manifest.json", "$web/web-app/manifest.json");
+$open = $site->get('section=site&record=identity');
+sh($site->status === 200 && str_contains($open, 'value="site_identity_save"') && !str_contains($open, 'mode" value="withdraw'), 'the identity page: ' . $site->complaints());
+$site->send(...$fill($form($open, 'value="site_identity_save"'), ['theme' => 'javascript:1']));
+sh($site->status === 200 && str_contains($site->last, 'اللون غير صالح'), 'a colour is a colour');
+$site->send(...$fill($form($open, 'value="site_identity_save"'), ['theme' => '#0a7755', 'light_ink' => '#333333']));
+sh($site->status === 303, 'the identity is saved: ' . $site->complaints());
+sh(!str_contains($visit('/en/')[1], '#0A7755'), 'and visitors have nothing of it');
+$shown = $site->send(...$form($site->get('section=site&record=identity'), 'value="site_preview"'));
+preg_match('/site_view=([a-f0-9]{48})&amp;path=%2Fhome&amp;look=dark/', $shown, $m);
+sh(isset($m[1]) && str_contains($shown, 'site-whatsapp') && str_contains($shown, 'site-circle'), 'the preview has the loading screen, icons and cards: ' . $site->complaints());
+$loader = $site->get("site_view={$m[1]}&path=%2Fhome&look=dark");
+$headers = implode("\n", $site->headers);
+sh($site->status === 200 && str_contains($loader, '#0A7755') && str_contains($loader, 'madar-loading') && !str_contains($loader, '<script') && !str_contains($headers, 'script-src') && str_contains($headers, "default-src 'none'") && str_contains($headers, 'no-store'), 'the app’s own first page, running nothing');
+$site->send(...$form($shown, 'value="site_publish"'));
+sh($site->status === 303 && is_file("$web/.madar-identity-on") && str_contains($visit('/en/')[1], '<meta name="theme-color" content="#0A7755">'), 'published: ' . $site->complaints());
+sh(str_contains($site->get('section=site&record=identity'), 'name="mode" value="withdraw"'), 'and the way back is offered');
+$site->send(...$form($site->send(...$form($site->last, 'name="mode" value="withdraw"')), 'value="site_publish"'));
+clearstatcache();
+sh($site->status === 303 && !is_file("$web/.madar-identity-on") && !str_contains($visit('/en/')[1], '#0A7755'), 'the built identity again: ' . $site->complaints());
 
 // ---- Off again
 $site->send(...$form($site->send(...$form($site->get('section=site'), 'value="site_switch_preview"')), 'value="site_switch"'));
 sh($visit('/en/')[0] === 404 && $visit('/')[0] === 404 && $live() !== null, 'off, and nothing published was lost');
 sh((int) $db->query("SELECT COUNT(*) FROM audit WHERE action = 'site_publish'")->fetchColumn() >= 4, 'publications are in the log');
 sh($site->complaints() === '', 'no complaints from the server: ' . $site->complaints());
-echo "the website over HTTP: edit, preview, publish, visit, restore, prepare again and switch passed\n";
+echo "the website over HTTP: edit, preview, publish, visit, restore, prepare again, identity and switch passed\n";

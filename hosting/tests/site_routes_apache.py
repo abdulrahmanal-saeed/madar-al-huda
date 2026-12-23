@@ -29,16 +29,18 @@ def write(path: Path, text: str) -> None:
     path.write_text(text, encoding="utf8", newline="\n")
 
 
-def ask(port: int, path: str) -> str:
+def ask(port: int, path: str, raw: bool = False) -> str:
     with closing(HTTPConnection("127.0.0.1", port, timeout=20)) as c:
         c.request("GET", path, headers={"Host": "127.0.0.1"})
         r = c.getresponse()
         body = r.read().decode("utf8", "replace")
+    if raw:
+        return body
     if r.status in (301, 302, 308):
         return f"{r.status} {r.getheader('Location')}"
     if r.status != 200:
         return str(r.status)
-    return APP if "THE-APP-SHELL" in body else REAL if "REAL-FILE" in body or path.startswith("/madar-") else SITE if "abdulrahmanalsaeed.com" in body else "?" + body[:80]
+    return APP if "THE-APP-SHELL" in body else REAL if "REAL-FILE" in body or path.startswith("/madar-") or path == "/manifest.json" else SITE if "abdulrahmanalsaeed.com" in body else "?" + body[:80]
 
 
 def main() -> None:
@@ -52,7 +54,7 @@ def main() -> None:
         root = Path(temp) / "public_html"
         subprocess.run([sys.executable, str(HOSTING / "public-web/stage.py"), str(root)], check=True)
         for name in ("index.html", "main.dart.js", "manifest.json", "flutter_bootstrap.js"):
-            write(root / "web-app" / name, "THE-APP-SHELL" if name == "index.html" else "REAL-FILE")
+            write(root / "web-app" / name, "THE-APP-SHELL\n" + (HOSTING.parent / "apps/mobile/web/index.html").read_text(encoding="utf8") if name == "index.html" else (HOSTING.parent / "apps/mobile/web/manifest.json").read_text(encoding="utf8") if name == "manifest.json" else "REAL-FILE")
         shutil.copyfile(HOSTING / "web-app/app.htaccess", root / "web-app/.htaccess")
         for name in ("admin/index.html", "privacy/index.html", "app/index.html", "download/index.html", ".well-known/assetlinks.json", "uploads/m3/a.png"):
             write(root / name, "REAL-FILE")
@@ -95,6 +97,17 @@ def main() -> None:
                 states.append({p: ask(port, p) for p in ROUTES})
                 (root / ".madar-site-on").unlink()
                 back = {p: ask(port, p) for p in ROUTES}
+                # M6-02: the owner's identity goes into the app's first page and install file, at every address of the app and nowhere else.
+                built = {p: ask(port, p, True) for p in ("/", "/home", "/manifest.json", "/main.dart.js", "/admin/")}
+                colours = {"background": "#ABCDE1", "ink": "#010101"}
+                dressed = json.dumps({"schema": 1, "pages": {}, "menus": {}, "identity": {"theme": "#ABCDEF", "loader": {"light": colours, "dark": colours}}})
+                write(Path(temp) / ".madar-admin/site/live.json", json.dumps({"sha256": hashlib.sha256(dressed.encode()).hexdigest(), "body": dressed}))
+                quiet = {p: ask(port, p, True) for p in built}
+                (root / ".madar-identity-on").touch()
+                own = {p: ask(port, p, True) for p in [*built, "/index.html", "/quran/read?surah=2", "/?m3_preview=abc", "/web-app/index.html"]}
+                same = {p: ask(port, p) for p in ROUTES}
+                (root / ".madar-identity-on").unlink()
+                gone = {p: ask(port, p, True) for p in built}
             finally:
                 server.terminate()
         errors = (Path(temp) / "error.log").read_text(encoding="utf8", errors="replace")
@@ -108,8 +121,14 @@ def main() -> None:
     # Before M6 the two files of the package were not there: everything else must be what it was.
     changed = [f"{p}: was {states[0][p]!r}, is {off[p]!r} with the website off" for p in ROUTES if a.before and not p.startswith("/madar-public/") and states[0][p] != off[p]]
     assert not wrong and not changed and back == off, "\n".join(wrong + changed + ([] if back == off else ["turning it off did not bring everything back"]))
+    assert quiet == built and gone == built, "without its file the identity changes nothing"
+    for p in ("/", "/home", "/index.html", "/quran/read?surah=2", "/?m3_preview=abc"):
+        assert 'content="#ABCDEF"' in own[p] and "THE-APP-SHELL" in own[p], f"identity at {p}"
+    assert json.loads(own["/manifest.json"])["theme_color"] == "#ABCDEF" and json.loads(own["/manifest.json"])["start_url"] == "/home", "identity in the install file"
+    assert own["/main.dart.js"] == built["/main.dart.js"] and own["/admin/"] == built["/admin/"] and "#ABCDEF" not in own["/web-app/index.html"], "and nowhere else"
+    assert same == off, "every address still answers with the same thing"
     assert "PHP Fatal" not in errors, errors[-2000:]
-    print(f"{len(ROUTES)} addresses on Apache: as expected, and turning the website off brings every one back")
+    print(f"{len(ROUTES)} addresses on Apache: as expected, and turning the website off brings every one back; the identity reaches the app's page and install file only")
 
 
 if __name__ == "__main__":

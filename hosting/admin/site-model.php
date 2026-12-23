@@ -6,7 +6,9 @@ require_once __DIR__ . '/m4-targets.php';
 if (is_file(__DIR__ . '/site-engine.php')) require_once __DIR__ . '/site-engine.php';
 else { require_once __DIR__ . '/../public-web/src/bootstrap.php'; require_once __DIR__ . '/../public-web/src/Renderer.php'; }
 
-use Madar\PublicWeb\{Engine, Registry, Renderer, Seo, Shared, Site};
+require_once __DIR__ . '/site-identity.php';
+
+use Madar\PublicWeb\{Engine, Registry, Renderer, Seo, Shared, Site, Store};
 
 /*
  * M6: the website the owner edits. A record (the home page, the menus…) has one draft and any number of published versions. Publishing writes one file
@@ -76,8 +78,9 @@ function siteStart(string $id): array
         return ['header' => [$item('app:/quran'), $item('app:/worship/prayer-times'), $item('app:/academy'), $item('app:/library'), $item('app:/home', $t('افتح من المتصفح', 'Open in the browser'), 'button')],
             'footer' => [$item('site:/download/'), $item('app:/settings/feedback'), $item('site:/privacy/')]];
     }
+    if ($id === 'identity') return SITE_IDENTITY_START;
     $card = static fn (string $target, string $ar, string $en): array => ['id' => 'i-' . substr(hash('sha256', $target), 0, 8), 'title' => $t(...SITE_ROUTE_NAMES[$target]), 'text' => $t($ar, $en), 'image' => null, 'alt' => ['ar' => '', 'en' => ''], 'target' => 'app:' . $target];
-    return ['slug' => '', 'locales' => ['ar', 'en'], 'title' => $t('مدار الهدى', 'Madar Al-Huda'),
+    return ['slug' => '', 'locales' => ['ar', 'en'], 'share' => null, 'title' => $t('مدار الهدى', 'Madar Al-Huda'),
         'description' => $t('مدار الهدى منصة إسلامية مجانية بلا إعلانات لقراءة القرآن والاستماع إليه، ومتابعة الأذكار ومواقيت الصلاة.', 'Madar Al-Huda is a free, ad-free Islamic platform for reading and listening to the Quran, finding adhkar, and checking prayer times.'),
         'blocks' => [
             ['id' => 'start', 'type' => 'hero', 'hidden' => false, 'eyebrow' => $t('مجاني وبلا إعلانات', 'Free, with no ads'), 'title' => $t('القرآن والذكر في يومك', 'Quran and remembrance in your day'),
@@ -96,7 +99,7 @@ function siteStart(string $id): array
 
 function siteKind(string $id): string
 {
-    return ['home' => 'page', 'menus' => 'menus'][$id] ?? throw new InvalidArgumentException(m2L('هذا الجزء من الموقع غير موجود.', 'There is no such part of the website.'));
+    return ['home' => 'page', 'menus' => 'menus', 'identity' => 'identity'][$id] ?? throw new InvalidArgumentException(m2L('هذا الجزء من الموقع غير موجود.', 'There is no such part of the website.'));
 }
 
 /** @return array{id: string, kind: string, revision: int, draft: array, updated_at: ?int, updated_by: ?string} revision 0: only the proposal exists */
@@ -173,6 +176,7 @@ function siteShape(PDO $db, string $kind, array $doc): array
         $seen[$id] = true;
         return $id;
     };
+    if ($kind === 'identity') return siteIdentityShape($doc);
     $seen = [];
     if ($kind === 'menus') {
         $out = [];
@@ -191,7 +195,7 @@ function siteShape(PDO $db, string $kind, array $doc): array
     $blocks = is_array($doc['blocks'] ?? null) ? array_values($doc['blocks']) : [];
     if (count($blocks) > SITE_MAX_BLOCKS) throw new InvalidArgumentException(m2L('الصفحة فيها أكثر من ' . SITE_MAX_BLOCKS . ' قسمًا.', 'The page has more than ' . SITE_MAX_BLOCKS . ' sections.'));
     $locales = array_values(array_intersect(['ar', 'en'], is_array($doc['locales'] ?? null) ? $doc['locales'] : ['ar', 'en']));
-    $out = ['slug' => (string) ($doc['slug'] ?? ''), 'locales' => $locales, 'title' => siteText($doc['title'] ?? null, 80, m2L('عنوان الصفحة', 'Page title')), 'description' => siteText($doc['description'] ?? null, 300, m2L('وصف الصفحة', 'Page description')), 'blocks' => []];
+    $out = ['slug' => (string) ($doc['slug'] ?? ''), 'locales' => $locales, 'title' => siteText($doc['title'] ?? null, 80, m2L('عنوان الصفحة', 'Page title')), 'description' => siteText($doc['description'] ?? null, 300, m2L('وصف الصفحة', 'Page description')), 'share' => siteMade($doc['share'] ?? null, ['share']), 'blocks' => []];
     foreach ($blocks as $b) {
         $rule = SITE_BLOCKS[$b['type'] ?? ''] ?? throw new InvalidArgumentException(m2L('نوع القسم غير معروف.', 'Unknown kind of section.'));
         $one = ['id' => $key($b['id'] ?? null, 's', $seen), 'type' => $b['type'], 'hidden' => ($b['hidden'] ?? false) === true];
@@ -305,7 +309,7 @@ function siteProjection(PDO $db, array $change = [], ?int $now = null): array
     $shown = static fn (array $rows): array => array_values(array_map(static fn (array $r): array => array_diff_key($r, ['hidden' => 1]), array_filter($rows, static fn (array $r): bool => !($r['hidden'] ?? false))));
     $pages = [];
     foreach ($live as $id => $r) if (siteKind($id) === 'page') {
-        $pages[$id] = ['slug' => $r['body']['slug'], 'locales' => $r['body']['locales'], 'title' => $r['body']['title'], 'description' => $r['body']['description'], 'blocks' => $shown($r['body']['blocks']), 'publishedAt' => $r['first_at'], 'modifiedAt' => $r['at']];
+        $pages[$id] = ['slug' => $r['body']['slug'], 'locales' => $r['body']['locales'], 'title' => $r['body']['title'], 'description' => $r['body']['description'], 'share' => $r['body']['share']['made']['share'] ?? null, 'blocks' => $shown($r['body']['blocks']), 'publishedAt' => $r['first_at'], 'modifiedAt' => $r['at']];
     }
     $menus = [];
     foreach (isset($live['menus']) ? SITE_MENUS : [] as $menu => $_) {
@@ -315,7 +319,7 @@ function siteProjection(PDO $db, array $change = [], ?int $now = null): array
             return array_diff_key($item, ['id' => 1]);
         }, $shown($live['menus']['body'][$menu]));
     }
-    return ['schema' => Site::SCHEMA, 'pages' => $pages, 'menus' => $menus];
+    return ['schema' => Site::SCHEMA, 'pages' => $pages, 'menus' => $menus] + (isset($live['identity']) ? ['identity' => siteIdentityShown($live['identity']['body'])] : []);
 }
 
 function siteFolder(): string { return storage() . '/site'; }
@@ -328,30 +332,36 @@ function siteWrite(array $projection): void
     if (is_link($folder)) throw new RuntimeException('Website storage is invalid');
     $body = json_encode($projection, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
     $file = json_encode(['sha256' => hash('sha256', $body), 'body' => $body], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
+    // The app's first page asks for this file before it looks for an identity (root.htaccess). It comes before the identity and leaves after it.
+    $flag = siteIdentityFile();
+    $has = isset($projection['identity']);
+    if ($has && (is_link($flag) || (!is_file($flag) && (@file_put_contents($flag, '') === false || !@chmod($flag, 0644))))) throw new RuntimeException('The identity file was not written');
     $temp = $folder . '/next-' . bin2hex(random_bytes(6));
     try {
-        if (@file_put_contents($temp, $file, LOCK_EX) !== strlen($file) || Site::open($temp) === null) throw new RuntimeException('The website file was not written');
-        if (Site::open("$folder/live.json") !== null) {
+        if (@file_put_contents($temp, $file, LOCK_EX) !== strlen($file) || Store::open($temp) === null) throw new RuntimeException('The website file was not written');
+        if (Store::open("$folder/live.json") !== null) {
             // Copied, not moved: a visit at this moment still finds the live file.
             $keep = $temp . '-old';
             if (!@copy("$folder/live.json", $keep) || !@rename($keep, "$folder/previous.json")) throw new RuntimeException('The previous website file was not kept');
         }
         if (!@rename($temp, "$folder/live.json")) throw new RuntimeException('The website file was not replaced');
+        if (!$has && is_file($flag)) @unlink($flag);
     } finally {
         foreach ([$temp, $temp . '-old'] as $f) if (is_file($f)) @unlink($f);
     }
 }
 
 /** What the website's file holds now, or null. */
-function siteServed(): ?array { return Site::open(siteFolder() . '/live.json'); }
+function siteServed(): ?array { return Store::open(siteFolder() . '/live.json'); }
 
 /** Whether the file readers get is the one these records say. The times of a page are part of it, so any other edit shows too. */
 function siteServedRight(PDO $db): bool
 {
     $served = siteServed();
     $live = siteLive($db);
-    if ($live === []) return $served === null;
-    return $served !== null && hash_equals(hash('sha256', m4PreviewCanonical(siteProjection($db))), hash('sha256', m4PreviewCanonical($served)));
+    // Nothing published yet, or everything withdrawn.
+    if ($served === null) return $live === [];
+    return hash_equals(hash('sha256', m4PreviewCanonical(siteProjection($db))), hash('sha256', m4PreviewCanonical($served)));
 }
 
 // ---- Drawing a page ------------------------------------------------------------------------------------------------------------------------
@@ -372,18 +382,25 @@ function siteHtml(PDO $db, array $projection, string $path): ?string
 
 // ---- Publishing ----------------------------------------------------------------------------------------------------------------------------
 
-/** Every picture of a document. @return list<array{0: array, 1: array}> the picture and its description */
+/** Every picture of a document that readers get. @return list<array{0: array, 1: array}> the picture and its description */
 function sitePictures(array $doc): array
 {
     $out = [];
+    foreach (['logoLight', 'logoDark', 'icon', 'share'] as $k) foreach ($doc[$k]['made'] ?? [] as $image) $out[] = [$image, ['ar' => '', 'en' => '']];
     foreach ($doc['blocks'] ?? [] as $b) foreach ([$b, ...($b['items'] ?? [])] as $r) if (is_array($r['image'] ?? null)) $out[] = [$r['image'], $r['alt'] ?? ['ar' => '', 'en' => '']];
     return $out;
 }
+
+function sitePictureThere(array $image): bool { $file = ROOT . $image['path']; return is_file($file) && !is_link($file) && hash_equals($image['sha256'], (string) hash_file('sha256', $file)); }
 
 /** Why this document may not go to readers yet. */
 function siteProblems(PDO $db, string $id, array $doc): array
 {
     $why = [];
+    if (siteKind($id) === 'identity') {
+        foreach (sitePictures($doc) as [$image]) if (!sitePictureThere($image)) $why[] = m2L('صورة ناقصة أو تغيّرت: ', 'A picture is missing or changed: ') . basename($image['path']);
+        return [...array_values(array_unique($why)), ...($why === [] ? siteIdentityProblems($doc) : [])];
+    }
     $live = siteLive($db);
     $pages = siteProjection($db, siteKind($id) === 'page' ? [$id => $doc] : [])['pages'];
     $langs = ['ar' => m2L('العربية', 'Arabic'), 'en' => m2L('الإنجليزية', 'English')];
@@ -423,9 +440,8 @@ function siteProblems(PDO $db, string $id, array $doc): array
         foreach ($b['buttons'] ?? [] as $r) { $missing($r['label'], m2L('زر في ', 'a button in ') . $name); if ($r['target'] === '') $why[] = m2L('زر بلا وجهة: ', 'A button leads nowhere: ') . $name; $leads($r['target'], $name); }
         foreach ($b['items'] ?? [] as $r) { $missing($r['title'], m2L('عنصر في ', 'an item in ') . $name); $b['type'] === 'faq' ? $missing($r['text'], m2L('جواب في ', 'an answer in ') . $name) : $partial($r['text'], m2L('عنصر في ', 'an item in ') . $name); $leads($r['target'] ?? '', $name); }
     }
-    foreach (sitePictures(['blocks' => $shown]) as [$image, $alt]) {
-        $file = ROOT . $image['path'];
-        if (!is_file($file) || is_link($file) || !hash_equals($image['sha256'], (string) hash_file('sha256', $file))) $why[] = m2L('صورة ناقصة أو تغيّرت: ', 'A picture is missing or changed: ') . basename($image['path']);
+    foreach (sitePictures(['blocks' => $shown] + $doc) as [$image, $alt]) {
+        if (!sitePictureThere($image)) $why[] = m2L('صورة ناقصة أو تغيّرت: ', 'A picture is missing or changed: ') . basename($image['path']);
         $partial($alt, m2L('وصف الصورة', 'picture description'));
     }
     return array_values(array_unique($why));
@@ -468,14 +484,14 @@ function sitePlan(PDO $db, string $id, string $mode = 'publish'): array
     if ($mode === 'withdraw' && $before === null) $problems[] = m2L('هذا الجزء غير منشور.', 'This part is not published.');
     if ($mode === 'withdraw' && $id === 'home') $problems[] = m2L('الرئيسية لا تُسحب. أوقف الموقع كله، أو انشر نسخة سابقة.', 'Home cannot be withdrawn. Turn the website off, or publish an earlier version.');
     if ($mode === 'publish' && $before !== null && m4PreviewCanonical($before) === m4PreviewCanonical($after)) $problems[] = m2L('المسودة مثل المنشور تمامًا.', 'The draft is the same as what readers have.');
-    if ($id !== 'home' && !isset($live['home'])) $problems[] = m2L('انشر الرئيسية أولًا.', 'Publish Home first.');
+    if (!in_array($id, ['home', 'identity'], true) && !isset($live['home'])) $problems[] = m2L('انشر الرئيسية أولًا.', 'Publish Home first.');
     $public = ROOT . '/madar-public';
     if (is_dir($public) && !hash_equals(Engine::version($public), siteEngineVersion())) $problems[] = m2L('كود الموقع المنشور ليس بنفس نسخة لوحة التحكم، فالمعاينة قد تختلف عن الحقيقة. أكمل نشر الكود أولًا.', 'The website’s code is not the same version as the dashboard’s, so the preview could differ from the truth. Finish deploying first.');
     $now = siteProjection($db);
     $times = static function (array $p): array { foreach ($p['pages'] as &$page) unset($page['publishedAt'], $page['modifiedAt']); return $p; };
     $projection = siteProjection($db, [$id => $after]);
     $parts = ['revision' => ['record' => $id, 'mode' => $mode, 'revision' => $record['revision'], 'body' => hash('sha256', m4PreviewCanonical($after))], 'assets' => array_map(static fn (array $p): string => $p[0]['sha256'], $after === null ? [] : sitePictures($after)),
-        'dependencies' => ['screens' => hash('sha256', implode("\n", array_keys(m3RouteRegistry($db)))), 'names' => hash('sha256', m4PreviewCanonical([SITE_ROUTE_NAMES, SITE_FIXED_NAMES]))], 'liveBase' => $live === [] ? 'none' : hash('sha256', m4PreviewCanonical($times($now))),
+        'dependencies' => ['screens' => hash('sha256', implode("\n", array_keys(m3RouteRegistry($db)))), 'names' => hash('sha256', m4PreviewCanonical([SITE_ROUTE_NAMES, SITE_FIXED_NAMES])), 'app' => $record['kind'] === 'identity' ? hash('sha256', m4PreviewCanonical(siteAppFiles())) : null], 'liveBase' => $live === [] ? 'none' : hash('sha256', m4PreviewCanonical($times($now))),
         'renderer' => ['id' => SITE_RENDERER, 'engine' => siteEngineVersion(), 'visualChange' => $mode === 'publish'], 'audience' => ['target' => 'website', 'locales' => $after['locales'] ?? ['ar', 'en']], 'schedule' => null];
     return ['id' => $id, 'mode' => $mode, 'record' => $record, 'before' => $before, 'after' => $after, 'problems' => array_values(array_unique($problems)), 'projection' => $projection, 'now' => $now, 'parts' => $parts, 'diff' => siteDiff($before, $after)];
 }
@@ -525,27 +541,31 @@ function siteViewOpen(PDO $db, string $actor, array $projection, ?int $now = nul
 }
 
 /** The page behind a private address: the website's own HTML with its links kept inside the preview. */
-function siteViewHtml(PDO $db, array $user, string $token, string $path, ?int $now = null): ?string
+function siteViewHtml(PDO $db, array $user, string $token, string $path, ?int $now = null, bool $dark = false): ?string
 {
     $q = $db->prepare('SELECT body FROM site_views WHERE token_hash = ? AND actor = ? AND expires_at >= CAST(? AS INTEGER)');
     $q->execute([hash('sha256', $token), siteActor($user), $now ?? time()]);
     $body = $q->fetchColumn();
     if ($body === false) return null;
-    $html = siteHtml($db, json_decode((string) $body, true, 32, JSON_THROW_ON_ERROR), $path);
+    $projection = json_decode((string) $body, true, 32, JSON_THROW_ON_ERROR);
+    if ($path === '/home') return siteLoaderHtml($projection['identity'] ?? null, $dark);
+    $html = siteHtml($db, $projection, $path);
     if ($html === null) return null;
     $html = preg_replace('/<meta name="robots" content="[^"]*">/', '<meta name="robots" content="noindex,nofollow">', $html, 1);
     return preg_replace_callback('#<a([^>]*) href="(/(?:ar|en)/(?:[a-z0-9_-]+/)*)"#', static fn (array $m): string => '<a' . $m[1] . ' href="' . htmlspecialchars('./?site_view=' . $token . '&path=' . rawurlencode($m[2]), ENT_QUOTES) . '"', $html);
 }
 
-function siteServeView(PDO $db, array $user, string $token, string $path): never
+function siteServeView(PDO $db, array $user, string $token, string $path, bool $dark = false): never
 {
-    $html = siteEnabled() && preg_match('/^[a-f0-9]{48}$/D', $token) === 1 ? siteViewHtml($db, $user, $token, $path) : null;
+    $html = siteEnabled() && preg_match('/^[a-f0-9]{48}$/D', $token) === 1 ? siteViewHtml($db, $user, $token, $path, null, $dark) : null;
     header('Cache-Control: no-store, private');
     header('X-Robots-Tag: noindex, nofollow');
     header('Referrer-Policy: no-referrer');
     header('X-Content-Type-Options: nosniff');
     header('Content-Type: text/html; charset=utf-8');
-    header("Content-Security-Policy: default-src 'none'; style-src 'self'; img-src 'self'; font-src 'self'; base-uri 'none'; frame-ancestors 'self'; form-action 'none'");
+    // The app's first page carries its styles and its base inside it. Nothing runs in either.
+    $own = $path === '/home' ? "style-src 'self' 'unsafe-inline'; base-uri 'self'" : "style-src 'self'; base-uri 'none'";
+    header("Content-Security-Policy: default-src 'none'; $own; img-src 'self'; font-src 'self'; frame-ancestors 'self'; form-action 'none'");
     header('X-Frame-Options: SAMEORIGIN');
     http_response_code($html === null ? 404 : 200);
     echo $html ?? '<!doctype html><meta charset="utf-8"><title>404</title><p>' . htmlspecialchars(m2L('انتهت هذه المعاينة أو الصفحة غير موجودة فيها.', 'This preview has ended, or the page is not in it.')) . '</p>';
@@ -601,7 +621,7 @@ function siteMediaRefs(PDO $db): array
     if ($db->query("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'site_records'")->fetchColumn() === false) return [];
     $refs = [];
     $read = static function (string $json, string $state, string $id): array {
-        $label = $id === 'home' ? 'الموقع: الرئيسية' : 'الموقع: ' . $id;
+        $label = 'الموقع: ' . (['home' => 'الرئيسية', 'identity' => 'الهوية'][$id] ?? $id);
         return mediaUniqueRefs(mediaDocumentRefs(json_decode($json, true, 32, JSON_THROW_ON_ERROR), $state, static fn (array $p): array => ['site', $label, 'section=site&record=' . rawurlencode($id)]));
     };
     foreach ($db->query('SELECT id, draft FROM site_records')->fetchAll(PDO::FETCH_ASSOC) as $r) $refs = [...$refs, ...$read((string) $r['draft'], 'draft', $r['id'])];

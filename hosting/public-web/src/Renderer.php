@@ -76,10 +76,20 @@ final class Renderer
         $json = json_encode(['@context' => 'https://schema.org', '@graph' => $schema],
             JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG);
         $links = $page->path === $home && $page->blocks === [] ? $this->hubLinks($ar) : '';
-        $socialImage = $page->path === $home
-            ? '<meta property="og:image" content="' . Seo::ORIGIN . '/madar-web/mark.png">'
-                . '<meta name="twitter:image" content="' . Seo::ORIGIN . '/madar-web/mark.png">'
-            : '';
+        $identity = $this->site?->identity();
+        $share = $page->image ?? $identity['share'] ?? null;
+        $socialImage = '';
+        if ($share !== null || $page->path === $home) {
+            $url = Seo::ORIGIN . $escape($share['path'] ?? '/madar-web/mark.png');
+            $socialImage = '<meta property="og:image" content="' . $url . '">'
+                . ($share === null ? '' : '<meta property="og:image:width" content="' . (int) $share['width'] . '"><meta property="og:image:height" content="' . (int) $share['height'] . '">')
+                . '<meta name="twitter:image" content="' . $url . '">';
+        }
+        // A wide picture gets the wide card; a small mark stays beside the text.
+        $card = $share !== null && $share['width'] >= 600 ? 'summary_large_image' : 'summary';
+        $icon = $escape($identity['favicon']['path'] ?? '/madar-web/mark.png');
+        $theme = $identity === null ? '' : "\n  " . '<meta name="theme-color" content="' . $escape($identity['theme']) . '">';
+        $logo = self::logo($identity);
         $alternateHead = implode("\n  ", $alternates);
         $language = $escape($meta['language']);
         $direction = $escape($meta['direction']);
@@ -122,11 +132,11 @@ final class Renderer
   <meta property="og:description" content="$description">
   <meta property="og:url" content="$canonical">
   <meta property="og:site_name" content="$brand">
-  <meta name="twitter:card" content="summary">
+  <meta name="twitter:card" content="$card">
   <meta name="twitter:title" content="$title">
   <meta name="twitter:description" content="$description">
   $socialImage
-  <link rel="icon" href="/madar-web/mark.png">
+  <link rel="icon" href="$icon">$theme
   <link rel="stylesheet" href="/madar-web/brand.css">
   <link rel="stylesheet" href="/madar-public/site.css$version">
   <script type="application/ld+json">$json</script>
@@ -134,7 +144,7 @@ final class Renderer
 <body>
   <a class="skip" href="#main">$skip</a>
   <header class="site-header wrap">
-    <a class="brand" href="$home"><img src="/madar-web/mark.png" width="44" height="44" alt=""><span>$brand</span></a>
+    <a class="brand" href="$home">$logo<span>$brand</span></a>
     <nav aria-label="$navLabel">$menu$switcher</nav>
   </header>
   $content
@@ -142,6 +152,18 @@ final class Renderer
 </body>
 </html>
 HTML;
+    }
+
+    private static function logo(?array $identity): string
+    {
+        [$light, $dark] = [$identity['logoLight'] ?? null, $identity['logoDark'] ?? null];
+        if ($light === null && $dark === null) {
+            return '<img src="/madar-web/mark.png" width="44" height="44" alt="">';
+        }
+        $light ??= $dark;
+        $height = 44;
+        return '<picture>' . ($dark === null || $dark['path'] === $light['path'] ? '' : '<source media="(prefers-color-scheme: dark)" srcset="' . self::escape($dark['path']) . '">')
+            . '<img class="own" src="' . self::escape($light['path']) . '" width="' . max(1, (int) round($light['width'] * $height / $light['height'])) . '" height="' . $height . '" alt=""></picture>';
     }
 
     /** The links of one menu, or null when the owner's menus are not there. */

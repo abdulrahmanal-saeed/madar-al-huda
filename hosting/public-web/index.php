@@ -77,7 +77,7 @@ if ($path === '/' || $path === '/index.html') {
 try {
     $registry = new Registry();
     $private = dirname($root) . '/.madar-admin';
-    $site = Site::read($private . '/site', Shared::file($private . '/library.sqlite3'), Engine::version(__DIR__));
+    $site = Site::read($private . '/site', Shared::file($private . '/library.sqlite3'), Engine::version(__DIR__), $root);
     $site === null ? Hub::register($registry) : $site->register($registry);
     $seo = new Seo($registry);
     $sitemap = new Sitemap($registry, $seo);

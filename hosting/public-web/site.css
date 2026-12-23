@@ -125,3 +125,4 @@ figcaption { margin-block-start: .6rem; color: var(--muted); }
 @media (min-width: 48rem) {
   .block-hero > .wrap:has(img) { grid-template-columns: 1.1fr 1fr; }
 }
+.brand img.own { inline-size: auto; block-size: 2.75rem; max-inline-size: 10rem; object-fit: contain; background: none; border-radius: 0; padding: 0; }

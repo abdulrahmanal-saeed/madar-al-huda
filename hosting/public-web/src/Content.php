@@ -72,6 +72,8 @@ final class Page
         public readonly array $childPaths = [],
         public readonly bool $numberedVerses = false,
         public readonly ?string $openingBasmala = null,
+        /** @var ?array{path: string, width: int, height: int} The picture shown when the page is shared. */
+        public readonly ?array $image = null,
         /** @var list<array> Sections of a page made in the dashboard (Blocks). */
         public readonly array $blocks = [],
     ) {
