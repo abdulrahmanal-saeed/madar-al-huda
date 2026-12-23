@@ -202,13 +202,15 @@ class _NowHero extends StatelessWidget {
         spacing: 8,
         children: [
           Text(kicker, style: theme.textTheme.bodySmall?.copyWith(color: soft)),
-          Text(
-            title,
-            style: const TextStyle(
-              color: ink,
-              fontSize: 22,
-              height: 1.35,
-              fontWeight: FontWeight.w700,
+          FitLongestWord(
+            child: Text(
+              title,
+              style: const TextStyle(
+                color: ink,
+                fontSize: 22,
+                height: 1.35,
+                fontWeight: FontWeight.w700,
+              ),
             ),
           ),
           Text(
