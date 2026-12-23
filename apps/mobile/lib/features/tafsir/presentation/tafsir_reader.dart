@@ -26,7 +26,8 @@ class TafsirReader extends ConsumerStatefulWidget {
     required this.language,
     this.onAyahChanged,
     this.showManage = true,
-    this.onEntryChanged,
+    this.header,
+    this.lastAyah,
   });
 
   final int surah;
@@ -37,8 +38,11 @@ class TafsirReader extends ConsumerStatefulWidget {
   final ValueChanged<int>? onAyahChanged;
   final bool showManage;
 
-  /// The passage currently shown, so the host can share it with its source.
-  final ValueChanged<TafsirEntry?>? onEntryChanged;
+  /// Scrolls away above the tafsir, such as the verse itself.
+  final Widget? header;
+
+  /// The surah's last verse, where moving forward stops.
+  final int? lastAyah;
 
   @override
   ConsumerState<TafsirReader> createState() => _TafsirReaderState();
@@ -100,14 +104,19 @@ class _TafsirReaderState extends ConsumerState<TafsirReader> {
                     widget.language,
                   ));
     if (books.isEmpty) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(AppSpacing.lg),
-          child: Text(
-            manifest.isLoading ? l10n.readerTafsirLoading : l10n.tafsirNoBooks,
-            textAlign: TextAlign.center,
+      return ListView(
+        children: [
+          ?widget.header,
+          Padding(
+            padding: const EdgeInsets.all(AppSpacing.lg),
+            child: Text(
+              manifest.isLoading
+                  ? l10n.readerTafsirLoading
+                  : l10n.tafsirNoBooks,
+              textAlign: TextAlign.center,
+            ),
           ),
-        ),
+        ],
       );
     }
     final book = books.firstWhere(
@@ -119,9 +128,12 @@ class _TafsirReaderState extends ConsumerState<TafsirReader> {
         : books.where((item) => item.id == _compare).firstOrNull;
     final scale = ref.watch(tafsirTextScaleProvider);
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+    // Everything scrolls together: whatever the height left, the tafsir can
+    // always be read.
+    return ListView(
+      padding: const EdgeInsets.only(bottom: AppSpacing.lg),
       children: [
+        ?widget.header,
         _BookChips(
           books: books,
           selected: book.id,
@@ -142,7 +154,9 @@ class _TafsirReaderState extends ConsumerState<TafsirReader> {
               ),
               IconButton(
                 tooltip: l10n.tafsirNextVerse,
-                onPressed: () => _go(_current + 1),
+                onPressed: _current == widget.lastAyah
+                    ? null
+                    : () => _go(_current + 1),
                 icon: const Icon(Icons.keyboard_arrow_down),
               ),
               const SizedBox(width: 8),
@@ -200,31 +214,23 @@ class _TafsirReaderState extends ConsumerState<TafsirReader> {
             label: l10n.tafsirCompareWith,
             onSelected: (id) => setState(() => _compare = id),
           ),
-        Expanded(
-          child: ListView(
-            padding: const EdgeInsets.only(bottom: AppSpacing.lg),
-            children: [
-              _Passage(
-                book: book,
-                surah: widget.surah,
-                ayah: _current,
-                language: book.language,
-                scale: scale,
-                onEntry: widget.onEntryChanged,
-              ),
-              if (compareBook != null) ...[
-                const Divider(height: AppSpacing.xl),
-                _Passage(
-                  book: compareBook,
-                  surah: widget.surah,
-                  ayah: _current,
-                  language: compareBook.language,
-                  scale: scale,
-                ),
-              ],
-            ],
-          ),
+        _Passage(
+          book: book,
+          surah: widget.surah,
+          ayah: _current,
+          language: book.language,
+          scale: scale,
         ),
+        if (compareBook != null) ...[
+          const Divider(height: AppSpacing.xl),
+          _Passage(
+            book: compareBook,
+            surah: widget.surah,
+            ayah: _current,
+            language: compareBook.language,
+            scale: scale,
+          ),
+        ],
       ],
     );
   }
@@ -299,7 +305,6 @@ class _Passage extends ConsumerWidget {
     required this.ayah,
     required this.language,
     required this.scale,
-    this.onEntry,
   });
 
   final TafsirBook book;
@@ -307,7 +312,6 @@ class _Passage extends ConsumerWidget {
   final int ayah;
   final String language;
   final double scale;
-  final ValueChanged<TafsirEntry?>? onEntry;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -348,11 +352,6 @@ class _Passage extends ConsumerWidget {
             padding: const EdgeInsets.all(AppSpacing.md),
             child: Text(l10n.readerTafsirUnavailable),
           );
-        }
-        if (onEntry != null) {
-          WidgetsBinding.instance.addPostFrameCallback((_) {
-            if (context.mounted) onEntry!(value);
-          });
         }
         final covers = value.ayahs.length > 1;
         return Padding(

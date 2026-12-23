@@ -227,6 +227,7 @@ GoRouter buildAppRouter({
                     state.uri.queryParameters['ayah'] ?? '',
                   );
                   return MushafScreen(
+                    request: state.extra,
                     initialVerse:
                         surah != null &&
                             surah >= 1 &&

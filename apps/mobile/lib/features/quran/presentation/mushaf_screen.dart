@@ -6,7 +6,6 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:scrollable_positioned_list/scrollable_positioned_list.dart';
 
-import '../../../app/deep_links.dart';
 import '../../../core/audio/audio_playback.dart';
 import '../../../core/content/app_settings.dart';
 import '../../../core/content/feature_preview.dart';
@@ -19,11 +18,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/app_style.dart';
 import '../../../core/widgets/madar_loader.dart';
-import '../../../core/widgets/madar_surfaces.dart';
 import '../../../core/widgets/section_detail_scaffold.dart';
-import '../../tafsir/domain/tafsir_models.dart';
-import '../../tafsir/domain/tafsir_text.dart';
-import '../../tafsir/presentation/tafsir_reader.dart';
 import '../../tafsir_journey/data/journey_repository.dart';
 import '../../tafsir_journey/domain/journey_progress.dart';
 import '../../tafsir_journey/presentation/tafsir_journey_screen.dart';
@@ -33,7 +28,6 @@ import '../data/chapter_reciters.dart';
 import '../data/local_quran_bookmarks.dart';
 import '../data/mushaf_edition.dart';
 import '../data/mushaf_source.dart';
-import '../data/quran_enc.dart';
 import '../data/quran_services.dart';
 import '../data/verse_timings.dart';
 import '../domain/quran_storage_contracts.dart';
@@ -41,15 +35,17 @@ import 'mushaf_index.dart';
 import 'mushaf_page_view.dart';
 import 'page_flip_view.dart';
 import 'page_turn_input.dart';
-import 'quran_meaning_view.dart';
 import 'reading_settings_sheet.dart';
 import 'recitation_player.dart';
-import 'verse_image.dart';
+import 'verse_sheets.dart';
 
 class MushafScreen extends ConsumerWidget {
-  const MushafScreen({super.key, this.initialVerse});
+  const MushafScreen({super.key, this.initialVerse, this.request});
 
   final AyahRef? initialVerse;
+
+  /// Tells one opening of [initialVerse] from the next.
+  final Object? request;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -62,7 +58,7 @@ class MushafScreen extends ConsumerWidget {
       // Changing the edition keeps the open reader, and so its place.
       skipLoadingOnReload: true,
       data: (reading) => _Reader(
-        key: ValueKey(initialVerse),
+        key: ValueKey((initialVerse, request)),
         edition: reading.mushaf.edition,
         source: reading.mushaf.source,
         editionUnavailable: reading.mushaf.unavailable,
@@ -507,45 +503,60 @@ class _ReaderState extends ConsumerState<_Reader> {
       catalog?.ayatBySurah[surah] ==
       widget.edition.surahs[surah - 1].verses.length;
 
-  void _openTafsir(AyahRef verse, QuranCatalog? catalog) {
+  /// What the sheets about [ref] need, after making it the reading position.
+  VerseContext _open(AyahRef verse, QuranCatalog? catalog) {
     _settle?.cancel();
     setState(() {
       _current = verse;
       _selected = verse;
     });
     unawaited(_save(verse));
-    final resources = _matches(catalog, verse.surah)
-        ? catalog!.tafsirs
-        : const <QuranResource>[];
     final selection = ref.read(reciterSelectionProvider);
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      showDragHandle: true,
-      builder: (_) => FractionallySizedBox(
-        heightFactor: .72,
-        child: _TafsirSheet(
-          edition: widget.edition,
-          verse: verse,
-          verseText: widget.edition.verses[widget.edition.indexOf(verse)].text,
-          surahName: widget.edition.surahs[verse.surah - 1].name(
-            Localizations.localeOf(context).languageCode,
-          ),
-          resources: resources,
-          surah: widget.edition.surahs[verse.surah - 1],
-          reciters: chapterRecitersFor(
-            verse.surah,
-            _matches(catalog, verse.surah) ? catalog!.reciters : const [],
-            published: selection.active,
-            configured: selection.configured,
-            sources: ref.read(audioSourcesProvider),
-          ),
-          chapterCount: widget.edition.surahs[verse.surah - 1].verses.length,
-          language: Localizations.localeOf(context).languageCode,
-        ),
+    final surah = widget.edition.surahs[verse.surah - 1];
+    return VerseContext(
+      edition: widget.edition,
+      surah: surah,
+      ayah: verse.ayah,
+      reciters: chapterRecitersFor(
+        verse.surah,
+        _matches(catalog, verse.surah) ? catalog!.reciters : const [],
+        published: selection.active,
+        configured: selection.configured,
+        sources: ref.read(audioSourcesProvider),
       ),
+      listen: (reciter, from) {
+        if (!mounted) return;
+        unawaited(
+          playRecitation(
+            context,
+            ref,
+            edition: widget.edition,
+            surah: surah,
+            reader: reciter,
+            verse: from,
+          ),
+        );
+      },
     );
+  }
+
+  void _openTafsir(AyahRef verse, QuranCatalog? catalog) =>
+      unawaited(showVerseTafsir(context, _open(verse, catalog)));
+
+  void _verseTapped(
+    AyahRef verse,
+    Offset position,
+    QuranCatalog? catalog,
+    ReadingMode mode,
+    int items,
+  ) {
+    if (mode == ReadingMode.flip && position.isFinite) {
+      // Beside the page's edges a tap still turns it.
+      final x = position.dx / MediaQuery.sizeOf(context).width;
+      if (x < .18) return _turnPage(mode, 1, items);
+      if (x > .82) return _turnPage(mode, -1, items);
+    }
+    unawaited(showVerseMenu(context, _open(verse, catalog)));
   }
 
   @override
@@ -621,6 +632,8 @@ class _ReaderState extends ConsumerState<_Reader> {
         index: number,
         selected: _selected,
         onVerse: (verse) => _openTafsir(verse, data),
+        onVerseTap: (verse, position) =>
+            _verseTapped(verse, position, data, reading.mode, items),
         onChooseVerse: () => _choosePageVerse(number, data),
         preferences: reading,
         source: widget.source,
@@ -1057,293 +1070,6 @@ class _VerseDialogState extends State<_VerseDialog> {
         ),
         FilledButton(onPressed: _submit, child: Text(l10n.readerGo)),
       ],
-    );
-  }
-}
-
-class _TafsirSheet extends ConsumerStatefulWidget {
-  const _TafsirSheet({
-    required this.edition,
-    required this.verse,
-    required this.verseText,
-    required this.surahName,
-    required this.surah,
-    required this.reciters,
-    required this.resources,
-    required this.chapterCount,
-    required this.language,
-  });
-  final MushafEdition edition;
-  final AyahRef verse;
-  final String verseText;
-  final String surahName;
-  final MushafSurah surah;
-  final List<ChapterReciter> reciters;
-  final List<QuranResource> resources;
-  final int chapterCount;
-
-  /// The interface language, which decides what opens first.
-  final String language;
-
-  @override
-  ConsumerState<_TafsirSheet> createState() => _TafsirSheetState();
-}
-
-class _TafsirSheetState extends ConsumerState<_TafsirSheet> {
-  late int _ayah = widget.verse.ayah;
-  bool _showMeaning = false;
-  TafsirEntry? _entry;
-
-  Future<void> _copy() async {
-    await Clipboard.setData(ClipboardData(text: widget.verseText));
-    if (mounted) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(context.l10n.readerCopied)));
-    }
-  }
-
-  Future<void> _share() async {
-    final tafsir = _entry;
-    final passage = tafsir == null
-        ? ''
-        : tafsirPlainText(tafsir.text).replaceAll(RegExp(r'\s+'), ' ').trim();
-    final excerpt = passage.length > 4000
-        ? '${passage.substring(0, 4000)}…'
-        : passage;
-    final source = tafsir == null
-        ? ''
-        : [
-            tafsir.name(Localizations.localeOf(context).languageCode),
-            tafsir.author(Localizations.localeOf(context).languageCode),
-            tafsir.source.isEmpty ? '' : '(${tafsir.source})',
-          ].where((part) => part.isNotEmpty).join(context.labelSeparator);
-    try {
-      await const MethodChannel('madar/share').invokeMethod<void>(
-        'shareText',
-        [
-          widget.verseText,
-          '${widget.surahName} ${widget.verse.surah}:${widget.verse.ayah}',
-          if (excerpt.isNotEmpty) excerpt,
-          if (source.isNotEmpty) source,
-          appLinkFor(AppRoutes.verse(widget.verse.surah, widget.verse.ayah)),
-        ].join('\n\n'),
-      );
-    } on Exception {
-      if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(context.l10n.readerShareFailed)));
-      }
-    }
-  }
-
-  Future<void> _toggleBookmark(QuranBookmark? bookmark) async {
-    try {
-      final repository = ref.read(quranBookmarksProvider);
-      if (bookmark == null) {
-        await repository.add(widget.verse);
-      } else {
-        await repository.remove(bookmark.id);
-      }
-    } catch (_) {
-      if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(context.l10n.localSaveFailed)));
-      }
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final offered =
-        Localizations.localeOf(context).languageCode == 'en' &&
-        ref.watch(quranTranslationOfferProvider).on;
-    final showMeaning = _showMeaning && offered;
-    final l10n = context.l10n;
-    final bookmarks = ref.watch(quranBookmarkListProvider).asData?.value;
-    final bookmark = bookmarks
-        ?.where((item) => item.ref == widget.verse)
-        .firstOrNull;
-    final verse = widget.verse;
-    final reciter = selectedReciter(ref, widget.reciters);
-    return Padding(
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  '${widget.surahName}${context.labelSeparator}${l10n.readerTafsirFor(decimalFormat(Localizations.localeOf(context).languageCode).format(_ayah))}',
-                  style: Theme.of(context).textTheme.titleLarge,
-                ),
-              ),
-              if (offered)
-                IconButton(
-                  tooltip: showMeaning
-                      ? l10n.readerTafsirFor(
-                          decimalFormat(
-                            Localizations.localeOf(context).languageCode,
-                          ).format(verse.ayah),
-                        )
-                      : l10n.readerEnglishMeaning,
-                  onPressed: () => setState(() => _showMeaning = !_showMeaning),
-                  icon: const Icon(Icons.translate),
-                ),
-              const CloseButton(),
-            ],
-          ),
-          if (!showMeaning) ...[
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(12),
-                child: Text(
-                  _ayah == widget.verse.ayah
-                      ? widget.verseText
-                      : widget.surah.verses[_ayah - 1],
-                  maxLines: 3,
-                  overflow: TextOverflow.ellipsis,
-                  textDirection: TextDirection.rtl,
-                  style: const TextStyle(
-                    fontFamily: AppTheme.quranFontFamily,
-                    fontSize: 22,
-                    height: 1.75,
-                  ),
-                ),
-              ),
-            ),
-          ],
-          Expanded(
-            child: showMeaning
-                ? ListView(
-                    children: [
-                      QuranMeaningView(
-                        surah: verse.surah,
-                        first: _ayah,
-                        last: _ayah,
-                        count: widget.chapterCount,
-                      ),
-                    ],
-                  )
-                : TafsirReader(
-                    surah: verse.surah,
-                    ayah: _ayah,
-                    language: widget.language,
-                    onAyahChanged: (value) => setState(() => _ayah = value),
-                    onEntryChanged: (entry) => _entry = entry,
-                  ),
-          ),
-          // The board's verse actions: tinted tiles with their names.
-          Padding(
-            padding: const EdgeInsets.only(top: 8),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                if (reciter != null)
-                  _VerseAction(
-                    label: reciter.foundationId != null
-                        ? l10n.readerListenFromVerse
-                        : l10n.readerListenChapter,
-                    icon: Icons.play_arrow_rounded,
-                    onPressed: () => playRecitation(
-                      context,
-                      ref,
-                      edition: widget.edition,
-                      surah: widget.surah,
-                      reader: reciter,
-                      verse: reciter.foundationId == null ? null : verse,
-                    ),
-                  ),
-                _VerseAction(
-                  label: bookmark == null
-                      ? l10n.readerAddBookmark
-                      : l10n.readerRemoveBookmark,
-                  icon: bookmark == null
-                      ? Icons.bookmark_border
-                      : Icons.bookmark,
-                  onPressed: () => _toggleBookmark(bookmark),
-                ),
-                _VerseAction(
-                  label: l10n.readerCopy,
-                  icon: Icons.copy_outlined,
-                  onPressed: _copy,
-                ),
-                _VerseAction(
-                  label: l10n.readerShare,
-                  icon: Icons.share_outlined,
-                  onPressed: _share,
-                ),
-                _VerseAction(
-                  key: const ValueKey('verse-share-image'),
-                  label: l10n.readerShareImage,
-                  icon: Icons.image_outlined,
-                  onPressed: () => shareVerseImage(
-                    context,
-                    verseText: widget.verseText,
-                    surahName: widget.surahName,
-                    surah: widget.verse.surah,
-                    ayah: widget.verse.ayah,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// One verse action: a tinted tile with its name under it.
-class _VerseAction extends StatelessWidget {
-  const _VerseAction({
-    required this.label,
-    required this.icon,
-    required this.onPressed,
-    super.key,
-  });
-
-  final String label;
-  final IconData icon;
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final tint = MadarCategory.quran.colors(theme.brightness);
-    return Expanded(
-      child: Column(
-        children: [
-          IconButton(
-            tooltip: label,
-            onPressed: onPressed,
-            style: IconButton.styleFrom(
-              fixedSize: const Size.square(44),
-              backgroundColor: tint.background,
-              foregroundColor: tint.foreground,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
-              ),
-            ),
-            icon: Icon(icon),
-          ),
-          const SizedBox(height: 4),
-          ExcludeSemantics(
-            child: Text(
-              label,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              textAlign: TextAlign.center,
-              style: theme.textTheme.labelSmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-                fontSize: 11.5,
-              ),
-            ),
-          ),
-        ],
-      ),
     );
   }
 }

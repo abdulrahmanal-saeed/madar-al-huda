@@ -1160,6 +1160,12 @@ abstract class AppLocalizations {
   /// **'Go to verse'**
   String get readerGoToVerse;
 
+  /// Verse {verse}
+  ///
+  /// In en, this message translates to:
+  /// **'Verse {verse}'**
+  String readerVerseLabel(String verse);
+
   /// Verse number
   ///
   /// In en, this message translates to:
@@ -2126,6 +2132,30 @@ abstract class AppLocalizations {
   /// **'The five daily prayers'**
   String get remindersAdhanSubtitle;
 
+  /// Switch: the adhan of Dhuhr, Asr, Maghrib and Isha is heard on a silent phone.
+  ///
+  /// In en, this message translates to:
+  /// **'Adhan on a silent phone'**
+  String get remindersAdhanOverSilent;
+
+  /// Switch: the Fajr adhan is heard on a silent phone.
+  ///
+  /// In en, this message translates to:
+  /// **'Fajr adhan on a silent phone'**
+  String get remindersFajrOverSilent;
+
+  /// Subtitle of the silent phone switches when on.
+  ///
+  /// In en, this message translates to:
+  /// **'Heard at alarm volume, even when the phone is silent.'**
+  String get remindersOverSilentOn;
+
+  /// Subtitle of the silent phone switches when off.
+  ///
+  /// In en, this message translates to:
+  /// **'Follows the ringtone: same volume, and quiet when the phone is silent or on vibrate.'**
+  String get remindersOverSilentOff;
+
   /// Reminder toggle.
   ///
   /// In en, this message translates to:
@@ -2863,6 +2893,84 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Forward 10 seconds'**
   String get playerForward;
+
+  /// Share verses
+  ///
+  /// In en, this message translates to:
+  /// **'Share verses'**
+  String get verseShareTitle;
+
+  /// Picture
+  ///
+  /// In en, this message translates to:
+  /// **'Picture'**
+  String get verseSharePicture;
+
+  /// Page
+  ///
+  /// In en, this message translates to:
+  /// **'Page'**
+  String get verseSharePage;
+
+  /// Text
+  ///
+  /// In en, this message translates to:
+  /// **'Text'**
+  String get verseShareText;
+
+  /// From verse
+  ///
+  /// In en, this message translates to:
+  /// **'From verse'**
+  String get verseShareFrom;
+
+  /// To verse
+  ///
+  /// In en, this message translates to:
+  /// **'To verse'**
+  String get verseShareTo;
+
+  /// Card style
+  ///
+  /// In en, this message translates to:
+  /// **'Card style'**
+  String get verseShareLook;
+
+  /// Paper
+  ///
+  /// In en, this message translates to:
+  /// **'Paper'**
+  String get verseShareLight;
+
+  /// Violet
+  ///
+  /// In en, this message translates to:
+  /// **'Violet'**
+  String get verseShareBrand;
+
+  /// Night
+  ///
+  /// In en, this message translates to:
+  /// **'Night'**
+  String get verseShareNight;
+
+  /// Story size
+  ///
+  /// In en, this message translates to:
+  /// **'Story size'**
+  String get verseShareStory;
+
+  /// With the tafsir
+  ///
+  /// In en, this message translates to:
+  /// **'With the tafsir'**
+  String get verseShareTafsir;
+
+  /// Scan to open the verse
+  ///
+  /// In en, this message translates to:
+  /// **'Scan to open the verse'**
+  String get verseShareScan;
 
   /// Shares the verse as a picture.
   ///
@@ -6829,6 +6937,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Previous verse'**
   String get tafsirPreviousVerse;
+
+  /// Share the tafsir
+  ///
+  /// In en, this message translates to:
+  /// **'Share the tafsir'**
+  String get tafsirShare;
 
   /// Move to the next verse in the tafsir sheet.
   ///

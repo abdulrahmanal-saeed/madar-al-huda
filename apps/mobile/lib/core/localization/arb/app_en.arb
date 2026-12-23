@@ -452,6 +452,15 @@
   "@readerGoToVerse": {
     "description": "Go to verse"
   },
+  "readerVerseLabel": "Verse {verse}",
+  "@readerVerseLabel": {
+    "description": "Verse {verse}",
+    "placeholders": {
+      "verse": {
+        "type": "String"
+      }
+    }
+  },
   "readerVerseNumber": "Verse number",
   "@readerVerseNumber": {
     "description": "Verse number"
@@ -1187,6 +1196,14 @@
   "@remindersAdhan": {"description":"Reminder toggle."},
   "remindersAdhanSubtitle": "The five daily prayers",
   "@remindersAdhanSubtitle": {"description":"Reminder toggle subtitle."},
+  "remindersAdhanOverSilent": "Adhan on a silent phone",
+  "@remindersAdhanOverSilent": {"description":"Switch: the adhan of Dhuhr, Asr, Maghrib and Isha is heard on a silent phone."},
+  "remindersFajrOverSilent": "Fajr adhan on a silent phone",
+  "@remindersFajrOverSilent": {"description":"Switch: the Fajr adhan is heard on a silent phone."},
+  "remindersOverSilentOn": "Heard at alarm volume, even when the phone is silent.",
+  "@remindersOverSilentOn": {"description":"Subtitle of the silent phone switches when on."},
+  "remindersOverSilentOff": "Follows the ringtone: same volume, and quiet when the phone is silent or on vibrate.",
+  "@remindersOverSilentOff": {"description":"Subtitle of the silent phone switches when off."},
   "remindersBeforePrayer": "Before the prayer",
   "@remindersBeforePrayer": {"description":"Reminder toggle."},
   "remindersBeforePrayerSubtitle": "{minutes} minutes before",
@@ -1433,6 +1450,58 @@
   "@playerBack": {"description":"Seek back."},
   "playerForward": "Forward 10 seconds",
   "@playerForward": {"description":"Seek forward."},
+  "verseShareTitle": "Share verses",
+  "@verseShareTitle": {
+    "description": "Share verses"
+  },
+  "verseSharePicture": "Picture",
+  "@verseSharePicture": {
+    "description": "Picture"
+  },
+  "verseSharePage": "Page",
+  "@verseSharePage": {
+    "description": "Page"
+  },
+  "verseShareText": "Text",
+  "@verseShareText": {
+    "description": "Text"
+  },
+  "verseShareFrom": "From verse",
+  "@verseShareFrom": {
+    "description": "From verse"
+  },
+  "verseShareTo": "To verse",
+  "@verseShareTo": {
+    "description": "To verse"
+  },
+  "verseShareLook": "Card style",
+  "@verseShareLook": {
+    "description": "Card style"
+  },
+  "verseShareLight": "Paper",
+  "@verseShareLight": {
+    "description": "Paper"
+  },
+  "verseShareBrand": "Violet",
+  "@verseShareBrand": {
+    "description": "Violet"
+  },
+  "verseShareNight": "Night",
+  "@verseShareNight": {
+    "description": "Night"
+  },
+  "verseShareStory": "Story size",
+  "@verseShareStory": {
+    "description": "Story size"
+  },
+  "verseShareTafsir": "With the tafsir",
+  "@verseShareTafsir": {
+    "description": "With the tafsir"
+  },
+  "verseShareScan": "Scan to open the verse",
+  "@verseShareScan": {
+    "description": "Scan to open the verse"
+  },
   "readerShareImage": "Share as image",
   "@readerShareImage": {"description":"Shares the verse as a picture."},
   "locationChange": "Change",
@@ -2821,6 +2890,10 @@
   "@tafsirSource": {"description":"Attribution line.","placeholders":{"source":{"type":"String"}}},
   "tafsirPreviousVerse": "Previous verse",
   "@tafsirPreviousVerse": {"description":"Move to the previous verse in the tafsir sheet."},
+  "tafsirShare": "Share the tafsir",
+  "@tafsirShare": {
+    "description": "Share the tafsir"
+  },
   "tafsirNextVerse": "Next verse",
   "@tafsirNextVerse": {"description":"Move to the next verse in the tafsir sheet."},
   "tafsirSearch": "Search in this tafsir",

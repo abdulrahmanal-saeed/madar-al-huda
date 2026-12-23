@@ -11,6 +11,7 @@ import '../../../core/theme/app_theme.dart';
 import '../data/mushaf_edition.dart';
 import '../data/mushaf_source.dart';
 import '../domain/quran_storage_contracts.dart';
+import 'verse_recognizer.dart';
 
 /// The printed lines of a page with the surah headings and basmalas in their
 /// places. Editions that list them are used as they are; for the installed
@@ -169,6 +170,7 @@ class MushafFixedPage extends StatefulWidget {
     required this.selected,
     required this.onVerse,
     required this.onChooseVerse,
+    this.onVerseTap,
     this.onZoom,
     this.bare = false,
     this.cornerRoom = 0,
@@ -194,6 +196,9 @@ class MushafFixedPage extends StatefulWidget {
   final Color highlight;
   final AyahRef? selected;
   final ValueChanged<AyahRef> onVerse;
+
+  /// A single tap on a verse, and where on the screen it was.
+  final void Function(AyahRef verse, Offset position)? onVerseTap;
   final VoidCallback onChooseVerse;
 
   /// Told when the reader's fingers are on the zoom, so the pages behind it
@@ -205,7 +210,7 @@ class MushafFixedPage extends StatefulWidget {
 }
 
 class _MushafFixedPageState extends State<MushafFixedPage> {
-  final _recognizers = <AyahRef, LongPressGestureRecognizer>{};
+  final _recognizers = <AyahRef, VerseRecognizer>{};
   final _zoom = TransformationController();
   Timer? _patience;
   bool _waitedEnough = false;
@@ -287,9 +292,14 @@ class _MushafFixedPageState extends State<MushafFixedPage> {
     child: child,
   );
 
-  LongPressGestureRecognizer _recognizer(AyahRef ref) =>
-      _recognizers.putIfAbsent(ref, LongPressGestureRecognizer.new)
-        ..onLongPress = () => widget.onVerse(ref);
+  VerseRecognizer _recognizer(AyahRef ref) =>
+      _recognizers.putIfAbsent(ref, VerseRecognizer.new)
+        ..onLongPress = (() => widget.onVerse(ref))
+        // On an enlarged page a double tap brings the whole page back.
+        ..takesTap = (() => !_zoomed)
+        ..onTap = widget.onVerseTap == null
+            ? null
+            : (position) => widget.onVerseTap?.call(ref, position);
 
   AyahRef _ref(String key) {
     final [surah, ayah] = key.split(':').map(int.parse).toList();
@@ -565,6 +575,9 @@ class _MushafFixedPageState extends State<MushafFixedPage> {
                       '${_spoken(ref)} \u06dd${decimalFormat('ar').format(ref.ayah)}',
                   textDirection: TextDirection.rtl,
                   selected: ref == widget.selected,
+                  onTap: widget.onVerseTap == null
+                      ? null
+                      : () => widget.onVerseTap?.call(ref, Offset.infinite),
                   onLongPress: () => widget.onVerse(ref),
                   child: const SizedBox.expand(),
                 ),

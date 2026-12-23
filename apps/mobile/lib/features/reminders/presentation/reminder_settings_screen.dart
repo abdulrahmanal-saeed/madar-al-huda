@@ -118,8 +118,8 @@ class _ReminderSettingsScreenState
                   _Notice(
                     icon: Icons.volume_up_outlined,
                     text: Localizations.localeOf(context).languageCode == 'ar'
-                        ? 'التذكيرات تستخدم مستوى صوت المنبّه وتحترم إعدادات عدم الإزعاج. السماح بالمنبّهات الدقيقة مطلوب لبدء التسجيل الكامل في الخلفية.'
-                        : 'Reminders use alarm volume and follow Do Not Disturb settings. Exact alarm access lets full recordings start in the background.',
+                        ? 'التذكيرات تستخدم مستوى صوت المنبّه، والأذان حسب اختيارك في «الأذان والهاتف صامت». وكلها تحترم إعدادات عدم الإزعاج. السماح بالمنبّهات الدقيقة مطلوب لبدء التسجيل الكامل في الخلفية.'
+                        : 'Reminders use alarm volume, and the adhan follows your choice for a silent phone. All follow Do Not Disturb settings. Exact alarm access lets full recordings start in the background.',
                   ),
                 ReminderSettingsSections(
                   settings: settings,
