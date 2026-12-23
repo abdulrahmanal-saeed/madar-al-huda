@@ -7,7 +7,7 @@ require_once __DIR__ . '/publication-jobs.php';
 
 const PUBLICATION_ACTIONS = ['pub_preview', 'pub_schedule', 'pub_cancel', 'pub_stop_preview', 'pub_stop', 'pub_reuse'];
 const PUBLICATION_KIND_NAMES = ['article' => ['مقال', 'Article'], 'announcement' => ['إعلان الرئيسية', 'Home announcement'], 'card' => ['بطاقة أو بنر المكتبة', 'Library card or banner'],
-    'dua' => ['دعاء اليوم', 'Daily supplication'], 'release' => ['إصدار تصميم موقّع', 'Signed design release']];
+    'dua' => ['دعاء اليوم', 'Daily supplication'], 'release' => ['إصدار تصميم موقّع', 'Signed design release'], 'site' => ['صفحة في الموقع', 'Website page']];
 const PUBLICATION_STATUS_NAMES = ['scheduled' => ['في الانتظار', 'Waiting'], 'live' => ['يُعرض الآن', 'Showing now'], 'done' => ['نُشر', 'Published'], 'ended' => ['انتهى', 'Ended'],
     'cancelled' => ['أُلغي', 'Cancelled'], 'blocked' => ['توقف', 'Stopped'], 'missed' => ['فات موعده', 'Missed']];
 
@@ -77,6 +77,7 @@ function publicationItemView(?array $item, string $kind): void
         'article' => [$line($item['title'] ?? ''), $line($item['description'] ?? ''), $line($item['body'] ?? '')],
         'dua' => [$line($item['title'] ?? ''), $line($item['wording'] ?? ''), $line($item['source'] ?? '')],
         'release' => [['Gen ' . ($item['generation'] ?? ''), '']],
+        'site' => [$line($item['title'] ?? ''), $line($item['description'] ?? ''), ...array_map(static fn (array $b): array => $line($b['title'] ?? ''), $item['blocks'] ?? [])],
         default => [[(string) ($item['ar'] ?? ''), (string) ($item['en'] ?? '')], [(string) ($item['subtitle_ar'] ?? ''), (string) ($item['subtitle_en'] ?? '')]],
     };
     foreach ($lines as [$ar, $en]) {
@@ -229,10 +230,11 @@ function publicationList(PDO $db, array $filter): void
             <?php if ($j['applied_at'] !== null): ?> · <?= e(m2L('نُفذ', 'Ran')) ?> <?= e(publicationWhen((int) $j['applied_at'])) ?><?php endif; ?><?php if ((int) $j['attempts'] > 0): ?> · <?= e(m2L('محاولات فاشلة', 'Failed tries')) ?> <?= e((string) $j['attempts']) ?><?php endif; ?></p>
           <?php if (!in_array($j['result'], ['', 'cancelled'], true)): ?><p<?= in_array($j['status'], ['blocked', 'missed'], true) ? ' class="alert warn"' : '' ?>><?= e($j['result'] === 'replaced' ? m2L('استُبدل بموعد آخر.', 'Replaced by another time.') : $j['result']) ?></p><?php endif; ?></div>
         <div class="pub-buttons">
-          <?php if ($j['status'] === 'scheduled'): ?><a class="button quiet" href="<?= e(publicationLink(['move' => $j['id']])) ?>#pub-new"><?= e(m2L('غيّر الموعد', 'Change the time')) ?></a>
+          <?php if ($j['kind'] === 'site'): ?><a class="button quiet" href="./?section=site&amp;record=<?= e(rawurlencode($j['subject'])) ?>"><?= e(m2L('افتح الصفحة', 'Open the page')) ?></a><?php endif; ?>
+          <?php if ($j['status'] === 'scheduled'): if ($j['kind'] !== 'site'): ?><a class="button quiet" href="<?= e(publicationLink(['move' => $j['id']])) ?>#pub-new"><?= e(m2L('غيّر الموعد', 'Change the time')) ?></a><?php endif; ?>
             <form method="post" action="<?= e(publicationLink()) ?>"><?php controls('pub_cancel'); ?><input type="hidden" name="id" value="<?= e($j['id']) ?>"><button class="quiet"><?= e(m2L('ألغِ', 'Cancel it')) ?></button></form>
           <?php elseif ($j['status'] === 'live'): ?><form method="post" action="<?= e(publicationLink()) ?>#confirm-action"><?php controls('pub_stop_preview'); ?><input type="hidden" name="id" value="<?= e($j['id']) ?>"><button class="quiet"><?= e(m2L('أوقف الآن', 'Stop now')) ?></button></form>
-          <?php elseif ($j['kind'] !== 'release' && $j['status'] !== 'done'): ?><form method="post" action="<?= e(publicationLink()) ?>"><?php controls('pub_reuse'); ?><input type="hidden" name="id" value="<?= e($j['id']) ?>"><button class="quiet"><?= e(m2L('استخدمه من جديد', 'Use it again')) ?></button></form><?php endif; ?></div>
+          <?php elseif (!in_array($j['kind'], ['release', 'site'], true) && $j['status'] !== 'done'): ?><form method="post" action="<?= e(publicationLink()) ?>"><?php controls('pub_reuse'); ?><input type="hidden" name="id" value="<?= e($j['id']) ?>"><button class="quiet"><?= e(m2L('استخدمه من جديد', 'Use it again')) ?></button></form><?php endif; ?></div>
       </li><?php endforeach; ?></ul>
     </section>
     <?php

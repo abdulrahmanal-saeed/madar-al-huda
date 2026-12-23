@@ -82,6 +82,21 @@ try {
     $seo = new Seo($registry);
     $sitemap = new Sitemap($registry, $seo);
 
+    // The old download address leads to the page of that name once there is one. Until then it stays the page it was.
+    if ($path === '/download' || $path === '/download/') {
+        header('Vary: Accept-Language');
+        $language = siteLanguage((string) ($_SERVER['HTTP_ACCEPT_LANGUAGE'] ?? ''));
+        foreach ([$language, $language === 'ar' ? 'en' : 'ar'] as $locale) {
+            $to = $site?->href('site:/download/', $locale);
+            if ($to !== null && $to !== '/download/') {
+                header('Location: ' . $to, true, 302);
+                exit;
+            }
+        }
+        $old = is_file($root . '/download/index.html') ? file_get_contents($root . '/download/index.html') : false;
+        $old === false ? respondError(404, true) : respond(200, 'text/html', $old);
+    }
+
     if ($path === '/robots.txt') {
         $body = "User-agent: *\nDisallow:\n";
         foreach (['MADAR_GPTBOT' => 'GPTBot', 'MADAR_GOOGLE_EXTENDED' => 'Google-Extended'] as $setting => $agent) {
@@ -101,6 +116,11 @@ try {
 
     $resolved = $seo->resolve($path);
     if ($resolved === null) {
+        $moved = $site?->redirect($path);
+        if ($moved !== null) {
+            header('Location: ' . $moved, true, 301);
+            exit;
+        }
         respondError(404, $arabic);
     }
     if ($path !== $resolved->page->path || $query !== null) {

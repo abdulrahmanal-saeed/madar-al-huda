@@ -51,6 +51,8 @@ final class Blocks
             'faq' => $title . $text . self::questions($b, $locale),
             'buttons' => $title . $text . $buttons,
             'shared' => self::shared($b, $site, $locale, $title),
+            'academy' => self::academy($b, $site, $locale, $title . $text),
+            'download' => $title . $text . self::downloads($site, $locale),
             default => '',
         };
         if ($body === '' || $body === $title) {
@@ -100,6 +102,29 @@ final class Blocks
             $html .= '<li><h3>' . ($row['href'] === null ? $name : '<a href="' . self::e($row['href']) . '">' . $name . '</a>') . '</h3>' . self::paragraphs($row['text']) . '</li>';
         }
         return $html === '' ? '' : $title . '<ul class="cards" role="list">' . $html . '</ul>';
+    }
+
+    /** The academy's published levels and subjects. Without its source the section is left out, like any other. */
+    private static function academy(array $b, Site $site, string $locale, string $intro): string
+    {
+        $html = '';
+        foreach ($site->shared?->academy($locale) ?? [] as $level) {
+            $subjects = ($b['subjects'] ?? true) === true ? implode('', array_map(static fn (string $s): string => '<li>' . self::e($s) . '</li>', $level['subjects'])) : '';
+            $html .= '<li><h3>' . self::e($level['title']) . '</h3>' . self::paragraphs($level['text']) . ($subjects === '' ? '' : '<ul class="subjects">' . $subjects . '</ul>') . '</li>';
+        }
+        return $html === '' ? '' : $intro . '<ul class="cards levels" role="list">' . $html . '</ul>';
+    }
+
+    /** The ways to get the app that are open to everyone. A test version is never one of them: the projection cannot even name it. */
+    private static function downloads(Site $site, string $locale): string
+    {
+        $ar = $locale === 'ar';
+        $play = $site->play();
+        return '<ul class="cards downloads" role="list"><li><h3>' . ($ar ? 'أندرويد' : 'Android') . '</h3>'
+            . ($play === null ? '<p>' . ($ar ? 'قريبًا على Google Play' : 'Soon on Google Play') . '</p>'
+                : '<p class="actions"><a class="button button-main" href="' . self::e($play) . '">' . ($ar ? 'نزّله من Google Play' : 'Get it on Google Play') . '</a></p>')
+            . '</li><li><h3>' . ($ar ? 'من المتصفح' : 'In the browser') . '</h3><p>' . ($ar ? 'على الهاتف أو الكمبيوتر، بلا تنزيل.' : 'On a phone or a computer, with nothing to download.') . '</p><p class="actions"><a class="button'
+            . ($play === null ? ' button-main' : '') . '" href="/home">' . ($ar ? 'افتح من المتصفح' : 'Open in the browser') . '</a></p></li></ul>';
     }
 
     private static function buttons(array $buttons, Site $site, string $locale): string

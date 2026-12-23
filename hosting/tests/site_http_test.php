@@ -184,6 +184,69 @@ $site->send(...$form($site->send(...$form($site->last, 'name="mode" value="withd
 clearstatcache();
 sh($site->status === 303 && !is_file("$web/.madar-identity-on") && !str_contains($visit('/en/')[1], '#0A7755'), 'the built identity again: ' . $site->complaints());
 
+// ---- M6-03: a page of the owner's own, from its first draft to its old address
+mkdir("$web/download");
+file_put_contents("$web/download/index.html", '<h1 id="hero-title">OLD-DOWNLOAD</h1>');
+$pages = $site->get('section=site&record=pages');
+sh($site->status === 200 && str_contains($pages, 'value="site_page_new"') && $site->complaints() === '', 'the list of pages: ' . $site->complaints());
+$new = $form($pages, 'value="site_page_new"');
+$site->send(...$fill($new, ['template' => 'academy', 'slug' => 'quran']));
+sh($site->status === 200 && str_contains($site->last, 'محجوز') && str_contains($site->last, 'value="quran"'), 'an address of the app is refused, and kept to be corrected');
+$make = static function (string $template, string $slug) use ($site, $form, $fill): string {
+    $site->send(...$fill($form($site->get('section=site&record=pages'), 'value="site_page_new"'), ['template' => $template, 'slug' => $slug]));
+    sh($site->status === 303 && preg_match('/record=(p-[a-f0-9]{8})/', $site->target(), $m) === 1, "the page $slug is made: " . $site->complaints());
+    return $m[1];
+};
+$go = static function (string $record, string $mode = 'publish') use ($site, $form): string {
+    $shown = $site->send(...$form($site->get("section=site&record=$record"), 'value="site_preview"', ...($mode === 'withdraw' ? ['name="mode" value="withdraw"'] : [])));
+    $site->send(...$form($shown, 'value="site_publish"'));
+    sh($site->status === 303, "$mode $record: " . $site->complaints());
+    return $shown;
+};
+$academy = $make('academy', 'academy');
+sh($visit('/ar/academy/')[0] === 404, 'a draft is nobody’s page');
+$open = $site->get("section=site&record=$academy&block=levels");
+sh(str_contains($open, 'name="subjects"') && str_contains($open, 'name="locale_en"') && str_contains($open, 'name="slug"') && $site->complaints() === '', 'its editor: ' . $site->complaints());
+$shown = $go($academy);
+sh(str_contains($shown, 'path=%2Far%2Facademy%2F') && str_contains($shown, 'path=%2Fen%2Facademy%2F'), 'the preview is of the page itself');
+[$status, $html] = $visit('/ar/academy/');
+sh($status === 200 && str_contains($html, 'href="/academy">ابدأ التعلم</a>') && str_contains($html, '<summary>هل أحتاج إلى حساب؟') && !str_contains($html, '<script src'), 'whole, with no script');
+sh(str_contains($visit('/sitemap-site.pages.xml')[1], '/en/academy/</loc>'), 'and in the sitemap');
+$site->send(...$fill($form($site->get("section=site&record=$academy"), 'value="site_page_save"'), ['slug' => 'Learn']));
+sh($site->status === 303, 'another address: ' . $site->complaints());
+$go($academy);
+[$status, , $headers] = $visit('/ar/academy/');
+sh($status === 301 && preg_match('#^Location: /ar/learn/$#mi', $headers) === 1 && $visit('/en/learn/')[0] === 200 && $visit('/ar/nothing/')[0] === 404, "the old address leads there: $headers");
+[$status, $html] = $visit('/download/');
+sh($status === 200 && str_contains($html, 'OLD-DOWNLOAD'), 'the old download page until there is a new one');
+$download = $make('download', 'download');
+$go($download);
+[$status, , $headers] = $visit('/download/', 'en');
+sh($status === 302 && preg_match('#^Location: /en/download/$#mi', $headers) === 1 && str_contains($visit('/en/download/')[1], 'Soon on Google Play') && !str_contains($visit('/en/download/')[1], 'play.google.com'), "then the new one: $headers");
+$open = $site->get('section=site&record=downloads');
+sh(str_contains($open, 'لا تظهر أبدًا') && !str_contains($open, 'type="url"'), 'the channels, with no place for a link');
+$send = $fill($form($open, 'value="site_downloads_save"'), []);
+$send[1] = [...array_filter($send[1], static fn (array $f): bool => $f[0] !== 'play'), ['play', '1'], ['url', 'https://example.org/dev.apk'], ['channel', 'dev']];
+$site->send($send[0], array_values($send[1]));
+$shown = $go('downloads');
+sh(str_contains($shown, 'path=%2Fen%2Fdownload%2F') && str_contains($visit('/en/download/')[1], 'play.google.com/store/apps/details?id=com.abdulrahmanalsaeed.madaralhuda"') && !str_contains($visit('/en/download/')[1], 'example.org/dev'), 'open to everyone: Google Play, and never the posted link');
+$shown = $go($academy, 'withdraw');
+sh($visit('/ar/learn/')[0] === 404 && $visit('/ar/academy/')[0] === 404 && !str_contains($visit('/sitemap-site.pages.xml')[1], '/learn/'), 'withdrawn from every address');
+$open = $site->get("section=site&record=$academy");
+sh(str_contains($open, 'name="start"') && !str_contains($open, 'value="withdraw"'), 'and can be scheduled');
+$start = (new DateTimeImmutable('+2 days', new DateTimeZone('Africa/Cairo')))->format('Y-m-d\TH:i');
+$shown = $site->send(...$fill($form($open, 'value="site_preview"', 'name="timed"'), ['start' => $start, 'end' => '']));
+$site->send(...$form($shown, 'value="site_publish"'));
+sh($site->status === 303 && $visit('/ar/learn/')[0] === 404, 'a time, and nothing now: ' . $site->complaints());
+$list = $site->get('section=publication');
+sh(str_contains($list, 'صفحة في الموقع') && str_contains($list, "record=$academy") && $site->complaints() === '', 'it is with the other schedules: ' . $site->complaints());
+sh(str_contains($site->get("section=site&record=$academy"), 'تُنشر في موعد'), 'and said on its page');
+$site->send(...$form($site->get('section=publication'), 'value="pub_cancel"'));
+sh((string) $db->query("SELECT status FROM publication_jobs WHERE kind = 'site'")->fetchColumn() === 'cancelled', 'and cancelled from there');
+$draft = $make('blank', 'nobody');
+$site->send(...$form($site->get('section=site&record=pages'), 'value="site_page_delete"', 'value="' . $draft . '"'));
+sh($site->status === 303 && !str_contains($site->get('section=site&record=pages'), $draft), 'a draft nobody saw is deleted: ' . $site->complaints());
+
 // ---- Off again
 $site->send(...$form($site->send(...$form($site->get('section=site'), 'value="site_switch_preview"')), 'value="site_switch"'));
 sh($visit('/en/')[0] === 404 && $visit('/')[0] === 404 && $live() !== null, 'off, and nothing published was lost');

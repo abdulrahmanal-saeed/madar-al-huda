@@ -32,6 +32,8 @@ const SITE_BLOCKS = [
     'faq' => ['name' => ['أسئلة وأجوبة', 'Questions and answers'], 'fields' => ['title' => 120, 'text' => 600], 'items' => ['title' => 200, 'text' => 2000], 'needs' => ['items']],
     'buttons' => ['name' => ['دعوة وزر', 'Call and button'], 'fields' => ['title' => 120, 'text' => 600], 'buttons' => true, 'needs' => ['title', 'buttons']],
     'shared' => ['name' => ['من محتوى التطبيق', 'From the app’s content'], 'fields' => ['title' => 120], 'needs' => ['title']],
+    'academy' => ['name' => ['مستويات الأكاديمية وموادها', 'Academy levels and subjects'], 'fields' => ['title' => 120, 'text' => 600], 'needs' => ['title']],
+    'download' => ['name' => ['طرق الحصول على التطبيق', 'Ways to get the app'], 'fields' => ['title' => 120, 'text' => 600], 'needs' => ['title']],
 ];
 const SITE_SHARED = ['library-cards' => ['بطاقات المكتبة التي صنعتها', 'The library cards you made'], 'announcement' => ['إعلان الرئيسية', 'The Home announcement']];
 const SITE_MENUS = ['header' => ['قائمة أعلى الصفحة', 'Top menu'], 'footer' => ['قائمة أسفل الصفحة', 'Bottom menu']];
@@ -46,6 +48,10 @@ const SITE_ROUTE_NAMES = [
     '/library/articles' => ['المقالات', 'Articles'], '/library/names' => ['أسماء الله الحسنى', 'Names of Allah'], '/library/lessons' => ['الدروس', 'Lessons'], '/library/prophet-stories' => ['قصص الأنبياء', 'Stories of the prophets'],
     '/journeys' => ['الرحلات الإيمانية', 'Faith journeys'], '/search' => ['البحث', 'Search'], '/memorize' => ['الحفظ', 'Memorise'], '/zakat' => ['حاسبة الزكاة', 'Zakat calculator'], '/settings/feedback' => ['أرسل ملاحظة', 'Send feedback'],
 ];
+
+const SITE_MAX_PAGES = 60;
+/** What a new page may begin as. The texts are proposals the owner reads and changes; nothing is published by making a page. */
+const SITE_TEMPLATES = ['blank' => ['صفحة فارغة', 'Empty page'], 'academy' => ['تعريف الأكاديمية', 'About the Academy'], 'download' => ['تحميل التطبيق', 'Get the app'], 'about' => ['تعريف قصير', 'Short introduction']];
 
 function siteEnabled(): bool { return getenv('MADAR_M6') === '1'; }
 
@@ -79,6 +85,7 @@ function siteStart(string $id): array
             'footer' => [$item('site:/download/'), $item('app:/settings/feedback'), $item('site:/privacy/')]];
     }
     if ($id === 'identity') return SITE_IDENTITY_START;
+    if ($id === 'downloads') return ['play' => false];
     $card = static fn (string $target, string $ar, string $en): array => ['id' => 'i-' . substr(hash('sha256', $target), 0, 8), 'title' => $t(...SITE_ROUTE_NAMES[$target]), 'text' => $t($ar, $en), 'image' => null, 'alt' => ['ar' => '', 'en' => ''], 'target' => 'app:' . $target];
     return ['slug' => '', 'locales' => ['ar', 'en'], 'share' => null, 'title' => $t('مدار الهدى', 'Madar Al-Huda'),
         'description' => $t('مدار الهدى منصة إسلامية مجانية بلا إعلانات لقراءة القرآن والاستماع إليه، ومتابعة الأذكار ومواقيت الصلاة.', 'Madar Al-Huda is a free, ad-free Islamic platform for reading and listening to the Quran, finding adhkar, and checking prayer times.'),
@@ -99,7 +106,8 @@ function siteStart(string $id): array
 
 function siteKind(string $id): string
 {
-    return ['home' => 'page', 'menus' => 'menus', 'identity' => 'identity'][$id] ?? throw new InvalidArgumentException(m2L('هذا الجزء من الموقع غير موجود.', 'There is no such part of the website.'));
+    if (preg_match('/^p-[a-f0-9]{8}$/D', $id) === 1) return 'page';
+    return ['home' => 'page', 'menus' => 'menus', 'identity' => 'identity', 'downloads' => 'downloads'][$id] ?? throw new InvalidArgumentException(m2L('هذا الجزء من الموقع غير موجود.', 'There is no such part of the website.'));
 }
 
 /** @return array{id: string, kind: string, revision: int, draft: array, updated_at: ?int, updated_by: ?string} revision 0: only the proposal exists */
@@ -109,6 +117,7 @@ function siteRecord(PDO $db, string $id): array
     $q = $db->prepare('SELECT * FROM site_records WHERE id = ?');
     $q->execute([$id]);
     $row = $q->fetch(PDO::FETCH_ASSOC);
+    if ($row === false && str_starts_with($id, 'p-')) throw new InvalidArgumentException(m2L('هذه الصفحة غير موجودة. ربما حُذفت مسودتها.', 'There is no such page. Its draft may have been deleted.'));
     if ($row === false) return ['id' => $id, 'kind' => $kind, 'revision' => 0, 'draft' => siteStart($id), 'updated_at' => null, 'updated_by' => null];
     return ['id' => $id, 'kind' => $kind, 'revision' => (int) $row['revision'], 'draft' => json_decode((string) $row['draft'], true, 32, JSON_THROW_ON_ERROR), 'updated_at' => (int) $row['updated_at'], 'updated_by' => (string) $row['updated_by']];
 }
@@ -177,6 +186,7 @@ function siteShape(PDO $db, string $kind, array $doc): array
         return $id;
     };
     if ($kind === 'identity') return siteIdentityShape($doc);
+    if ($kind === 'downloads') return ['play' => ($doc['play'] ?? false) === true];
     $seen = [];
     if ($kind === 'menus') {
         $out = [];
@@ -220,6 +230,7 @@ function siteShape(PDO $db, string $kind, array $doc): array
                 $one['items'][] = $item;
             }
         }
+        if ($b['type'] === 'academy') $one['subjects'] = ($b['subjects'] ?? true) === true;
         if ($b['type'] === 'shared') {
             if (!isset(SITE_SHARED[$b['source'] ?? ''])) throw new InvalidArgumentException(m2L('اختر ما يُعرض من التطبيق.', 'Choose what to show from the app.'));
             $one += ['source' => $b['source'], 'limit' => max(1, min(12, (int) ($b['limit'] ?? 6)))];
@@ -239,9 +250,98 @@ function siteEdit(PDO $db, array $user, string $id, int $revision, callable $wor
         $now = siteRecord($db, $id);
         if ($now['revision'] !== $revision) throw new InvalidArgumentException(m2L('تغيّرت المسودة منذ فتحت الصفحة، في تبويب آخر أو من شخص آخر. راجعها ثم أعد الحفظ.', 'The draft changed since you opened this page, in another tab or by someone else. Look again, then save.'));
         $doc = siteShape($db, $now['kind'], $work($now['draft']));
+        if ($now['kind'] === 'page' && ($why = siteSlugProblem($db, $id, $doc['slug'])) !== null) throw new InvalidArgumentException($why);
         $db->prepare('INSERT INTO site_records(id, kind, revision, draft, updated_at, updated_by) VALUES(?, ?, 1, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET revision = site_records.revision + 1, draft = excluded.draft, updated_at = excluded.updated_at, updated_by = excluded.updated_by')
             ->execute([$id, $now['kind'], m4PreviewCanonical($doc), time(), $actor]);
         return siteRecord($db, $id);
+    });
+}
+
+/** Every address a page is known by: the one of its draft, and each one it was ever published under. @return array<string, string> address => page */
+function siteSlugs(PDO $db): array
+{
+    $out = [];
+    foreach ($db->query("SELECT record, json_extract(body, '$.slug') AS slug FROM site_versions WHERE record LIKE 'p-%' GROUP BY record, slug
+        UNION SELECT id, json_extract(draft, '$.slug') FROM site_records WHERE id LIKE 'p-%'")->fetchAll(PDO::FETCH_NUM) as [$id, $slug]) if ((string) $slug !== '') $out[(string) $slug] = (string) $id;
+    return $out;
+}
+
+/** Why [$id] may not be at [$slug]. An address that led to one page never starts to lead to another. An empty one may wait in a draft. */
+function siteSlugProblem(PDO $db, string $id, string $slug): ?string
+{
+    if ($id === 'home') return $slug === '' ? null : m2L('الرئيسية ليس لها عنوان خاص.', 'Home has no address of its own.');
+    if ($slug === '') return null;
+    if (strlen($slug) > 60 || preg_match('/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/D', $slug) !== 1) return m2L('عنوان الصفحة بحروف إنجليزية صغيرة وأرقام وشرطة، مثل: academy أو ramadan-plan.', 'The address uses small English letters, digits and dashes, such as: academy or ramadan-plan.');
+    if (in_array($slug, Site::RESERVED, true)) return m2L("العنوان «{$slug}» محجوز لقسم من التطبيق أو لصفحة ثابتة. اختر غيره.", "“{$slug}” is kept for a part of the app or a fixed page. Choose another.");
+    $other = siteSlugs($db)[$slug] ?? $id;
+    return $other === $id ? null : m2L("العنوان «{$slug}» لصفحة أخرى، حاليًا أو من قبل: ", "“{$slug}” belongs to another page, now or in the past: ") . (siteRecord($db, $other)['draft']['title'][m2L('ar', 'en')] ?: $other);
+}
+
+/** @return array<string, array> the pages the owner made, newest first */
+function sitePages(PDO $db): array
+{
+    $out = [];
+    foreach ($db->query("SELECT id FROM site_records WHERE id LIKE 'p-%' ORDER BY updated_at DESC, id")->fetchAll(PDO::FETCH_COLUMN) as $id) $out[$id] = siteRecord($db, $id);
+    return $out;
+}
+
+/** The first draft of a new page. */
+function siteTemplate(string $template): array
+{
+    $t = static fn (string $ar, string $en): array => ['ar' => $ar, 'en' => $en];
+    $none = $t('', '');
+    $block = static fn (string $id, string $type, array $title, array $more = []): array => ['id' => $id, 'type' => $type, 'hidden' => false, 'title' => $title] + $more + ['text' => $none];
+    $item = static fn (string $id, array $title, array $text): array => ['id' => $id, 'title' => $title, 'text' => $text];
+    $open = static fn (string $target, array $label): array => ['buttons' => [['label' => $label, 'target' => $target]]];
+    return match ($template) {
+        'blank' => ['title' => $none, 'description' => $none, 'blocks' => []],
+        'academy' => ['title' => $t('أكاديمية مدار الهدى', 'Madar Al-Huda Academy'), 'description' => $t('دروس إسلامية مجانية مرتبة في مستويات ومواد، مع اختبارات قصيرة ومتابعة لما أتممته.', 'Free Islamic lessons arranged in levels and subjects, with short quizzes and a record of what you finished.'), 'blocks' => [
+            $block('start', 'hero', $t('أكاديمية مدار الهدى', 'Madar Al-Huda Academy'), ['text' => $t('تعلّم دينك خطوة بخطوة، في الوقت الذي يناسبك، وبلا اشتراك.', 'Learn step by step, at a time that suits you, with no subscription.')] + $open('app:/academy', $t('ابدأ التعلم', 'Start learning'))),
+            $block('about', 'text', $t('نبذة عن الأكاديمية', 'About the Academy'), ['text' => $t('كل مستوى مقسّم إلى مواد، وكل مادة إلى دروس قصيرة يتبعها اختبار. تبدأ من المستوى الأول، أو من المادة التي تحتاجها.', 'Each level is divided into subjects, and each subject into short lessons followed by a quiz. Begin with the first level, or with the subject you need.')]),
+            $block('levels', 'academy', $t('المستويات والمواد', 'Levels and subjects'), ['subjects' => true]),
+            $block('features', 'features', $t('المميزات', 'What you get'), ['items' => [
+                $item('i-free', $t('مجانية بالكامل', 'Free of charge'), $t('بلا رسوم وبلا إعلانات.', 'No fees and no ads.')), $item('i-pace', $t('على مهلك', 'At your own pace'), $t('أكمل الدرس متى شئت، ومن حيث توقفت.', 'Continue a lesson when you like, from where you stopped.')),
+                $item('i-quiz', $t('اختبار بعد الدرس', 'A quiz after the lesson'), $t('يراجع ما فهمته قبل أن تنتقل.', 'It checks what you understood before you move on.'))]]),
+            $block('questions', 'faq', $t('أسئلة شائعة', 'Common questions'), ['items' => [
+                $item('i-account', $t('هل أحتاج إلى حساب؟', 'Do I need an account?'), $t('لا. الحساب اختياري، وفائدته حفظ تقدمك ونقله بين أجهزتك.', 'No. An account is optional; it keeps your progress and moves it between your devices.')),
+                $item('i-where', $t('أين أتعلم؟', 'Where do I learn?'), $t('من المتصفح مباشرة، على الهاتف أو الكمبيوتر.', 'In the browser, on a phone or a computer.'))]]),
+            $block('go', 'buttons', $t('ابدأ أول درس الآن', 'Take your first lesson now'), $open('app:/academy', $t('ابدأ التعلم', 'Start learning')))]],
+        'download' => ['title' => $t('تحميل مدار الهدى', 'Get Madar Al-Huda'), 'description' => $t('افتح مدار الهدى من المتصفح على الهاتف أو الكمبيوتر، أو ثبّت تطبيق أندرويد عند إتاحته للجميع.', 'Open Madar Al-Huda in the browser on a phone or a computer, or install the Android app when it is open to everyone.'), 'blocks' => [
+            $block('start', 'hero', $t('مدار الهدى معك', 'Madar Al-Huda with you'), ['text' => $t('القرآن والأذكار ومواقيت الصلاة والمكتبة، مجانًا وبلا إعلانات.', 'The Quran, adhkar, prayer times and the library, free and with no ads.')]),
+            $block('get', 'download', $t('اختر طريقتك', 'Choose your way'))]],
+        'about' => ['title' => $t('عن مدار الهدى', 'About Madar Al-Huda'), 'description' => $none, 'blocks' => [$block('start', 'text', $t('عن مدار الهدى', 'About Madar Al-Huda'))]],
+        default => throw new InvalidArgumentException(m2L('اختر بداية للصفحة.', 'Choose how the page begins.')),
+    };
+}
+
+/** Makes a page that only the owner sees, from a proposal or from another page's draft. */
+function siteCreate(PDO $db, array $user, string $slug, string $template, string $copy = ''): array
+{
+    $actor = siteActor($user);
+    return locked($db, static function () use ($db, $actor, $slug, $template, $copy): array {
+        if ((int) $db->query("SELECT COUNT(*) FROM site_records WHERE id LIKE 'p-%'")->fetchColumn() >= SITE_MAX_PAGES) throw new InvalidArgumentException(m2L('الموقع فيه ' . SITE_MAX_PAGES . ' صفحة. احذف مسودة لا تحتاجها أولًا.', 'The website has ' . SITE_MAX_PAGES . ' pages. Delete a draft you do not need first.'));
+        if ($copy !== '' && siteKind($copy) !== 'page') throw new InvalidArgumentException(m2L('هذا الجزء لا يُنسخ.', 'This part cannot be copied.'));
+        $doc = $copy === '' ? siteTemplate($template) : siteRecord($db, $copy)['draft'];
+        if ($copy !== '') foreach (['ar' => ' — نسخة', 'en' => ' — copy'] as $l => $mark) if ($doc['title'][$l] !== '') $doc['title'][$l] = mb_substr($doc['title'][$l], 0, 72) . $mark;
+        $id = 'p-' . bin2hex(random_bytes(4));
+        if ($slug === '') throw new InvalidArgumentException(m2L('اكتب عنوانًا للصفحة، مثل: academy.', 'Write an address for the page, such as: academy.'));
+        $doc = siteShape($db, 'page', ['slug' => $slug] + $doc);
+        if (($why = siteSlugProblem($db, $id, $slug)) !== null) throw new InvalidArgumentException($why);
+        $db->prepare("INSERT INTO site_records(id, kind, revision, draft, updated_at, updated_by) VALUES(?, 'page', 1, ?, ?, ?)")->execute([$id, m4PreviewCanonical($doc), time(), $actor]);
+        return siteRecord($db, $id);
+    });
+}
+
+/** Deletes a page nobody but the owner ever saw. One that was published is withdrawn instead: its versions and its address are kept. */
+function siteDiscard(PDO $db, array $user, string $id, int $revision): void
+{
+    siteActor($user);
+    locked($db, static function () use ($db, $id, $revision): void {
+        $now = siteRecord($db, $id);
+        if (!str_starts_with($id, 'p-')) throw new InvalidArgumentException(m2L('هذا الجزء لا يُحذف.', 'This part cannot be deleted.'));
+        if ($now['revision'] !== $revision) throw new InvalidArgumentException(m2L('تغيّرت المسودة منذ فتحت الصفحة. راجعها أولًا.', 'The draft changed since you opened this page. Look at it first.'));
+        if (siteVersions($db, $id, 1) !== []) throw new InvalidArgumentException(m2L('الصفحة نُشرت من قبل، فلا تُحذف. اسحبها من الموقع بدلًا من ذلك.', 'This page was published before, so it is not deleted. Withdraw it instead.'));
+        $db->prepare('DELETE FROM site_records WHERE id = ?')->execute([$id]);
     });
 }
 
@@ -319,7 +419,10 @@ function siteProjection(PDO $db, array $change = [], ?int $now = null): array
             return array_diff_key($item, ['id' => 1]);
         }, $shown($live['menus']['body'][$menu]));
     }
-    return ['schema' => Site::SCHEMA, 'pages' => $pages, 'menus' => $menus] + (isset($live['identity']) ? ['identity' => siteIdentityShown($live['identity']['body'])] : []);
+    // Every earlier address of a published page still leads to it.
+    $redirects = [];
+    foreach ($db->query("SELECT record, json_extract(body, '$.slug') AS slug FROM site_versions WHERE record LIKE 'p-%' GROUP BY record, slug ORDER BY slug")->fetchAll(PDO::FETCH_NUM) as [$id, $slug]) if (isset($pages[$id]) && $pages[$id]['slug'] !== $slug) $redirects[(string) $slug] = (string) $id;
+    return ['schema' => Site::SCHEMA, 'pages' => $pages, 'menus' => $menus] + ($redirects === [] ? [] : ['redirects' => $redirects]) + (isset($live['downloads']) ? ['downloads' => $live['downloads']['body']] : []) + (isset($live['identity']) ? ['identity' => siteIdentityShown($live['identity']['body'])] : []);
 }
 
 function siteFolder(): string { return storage() . '/site'; }
@@ -401,11 +504,13 @@ function siteProblems(PDO $db, string $id, array $doc): array
         foreach (sitePictures($doc) as [$image]) if (!sitePictureThere($image)) $why[] = m2L('صورة ناقصة أو تغيّرت: ', 'A picture is missing or changed: ') . basename($image['path']);
         return [...array_values(array_unique($why)), ...($why === [] ? siteIdentityProblems($doc) : [])];
     }
+    if (siteKind($id) === 'downloads') return [];
     $live = siteLive($db);
     $pages = siteProjection($db, siteKind($id) === 'page' ? [$id => $doc] : [])['pages'];
     $langs = ['ar' => m2L('العربية', 'Arabic'), 'en' => m2L('الإنجليزية', 'English')];
     $locales = siteKind($id) === 'page' ? $doc['locales'] : ['ar', 'en'];
     if ($locales === []) $why[] = m2L('اختر لغة واحدة على الأقل للصفحة.', 'Choose at least one language for the page.');
+    if ($id !== 'home' && siteKind($id) === 'page') $why[] = $doc['slug'] === '' ? m2L('اكتب عنوان الصفحة في الرابط.', 'Write the page’s address.') : siteSlugProblem($db, $id, $doc['slug']);
     if ($id === 'home' && count($locales) < 2) $why[] = m2L('الرئيسية تُنشر باللغتين معًا.', 'Home is published in both languages together.');
     $missing = static function (array $text, string $what) use (&$why, $locales, $langs): void {
         foreach ($locales as $l) if ($text[$l] === '') $why[] = m2L("ناقص بلغة {$langs[$l]}: ", "Missing in {$langs[$l]}: ") . $what;
@@ -444,7 +549,15 @@ function siteProblems(PDO $db, string $id, array $doc): array
         if (!sitePictureThere($image)) $why[] = m2L('صورة ناقصة أو تغيّرت: ', 'A picture is missing or changed: ') . basename($image['path']);
         $partial($alt, m2L('وصف الصورة', 'picture description'));
     }
-    return array_values(array_unique($why));
+    return array_values(array_unique(array_filter($why)));
+}
+
+/** Published pages and menus that lead to [$id]. When it is withdrawn, their links to it are left out by themselves. @return list<string> records */
+function siteLinkedFrom(PDO $db, string $id): array
+{
+    $out = [];
+    foreach (siteLive($db) as $from => $r) if ($from !== $id && str_contains(m4PreviewCanonical($r['body']), '"page:' . $id . '"')) $out[] = $from;
+    return $out;
 }
 
 /** Differences the owner reads before confirming, in words. @return list<array{what: string, before: string, after: string}> */
@@ -471,8 +584,37 @@ function siteDiff(?array $before, ?array $after): array
     return $out;
 }
 
-/** Everything one publication depends on. Computed for the preview, and again inside the transaction that publishes. */
-function sitePlan(PDO $db, string $id, string $mode = 'publish'): array
+/** Why [$doc] may not be what visitors get of [$id] at this moment: asked at the preview, at the confirmation, and by the worker at a scheduled time. */
+function siteReadiness(PDO $db, string $id, array $doc): array
+{
+    $why = siteProblems($db, $id, $doc);
+    if (!in_array($id, ['home', 'identity'], true) && !isset(siteLive($db)['home'])) $why[] = m2L('انشر الرئيسية أولًا.', 'Publish Home first.');
+    return [...$why, ...siteCodeProblems()];
+}
+
+function siteCodeProblems(): array
+{
+    $public = ROOT . '/madar-public';
+    return is_dir($public) && !hash_equals(Engine::version($public), siteEngineVersion()) ? [m2L('كود الموقع المنشور ليس بنفس نسخة لوحة التحكم، فالمعاينة قد تختلف عن الحقيقة. أكمل نشر الكود أولًا.', 'The website’s code is not the same version as the dashboard’s, so the preview could differ from the truth. Finish deploying first.')] : [];
+}
+
+/** The open schedule of a part of the website, or null. While there is one, the part is not published by hand. */
+function siteJob(PDO $db, string $id): ?array { require_once __DIR__ . '/publication-jobs.php'; return publicationOpenJobs($db, 'site', $id)[0] ?? null; }
+
+/** The start and the end the owner chose, as the scheduled items of the app read them. @return array{start: array, end: ?array} */
+function siteWhen(array $when, int $now, int $tolerance): array
+{
+    $local = ($when['start'] ?? '') === '' ? publicationLocal($now - $now % 60 + 60) : $when['start'];
+    $start = ['local' => $local] + publicationMoment($local);
+    $end = ($when['end'] ?? '') === '' ? null : ['local' => $when['end']] + publicationMoment($when['end']);
+    if ($start['at'] < $now - $tolerance) throw new InvalidArgumentException(m2L('وقت البداية فات.', 'The start time has passed.'));
+    if ($start['at'] > $now + PUBLICATION_MAX_AHEAD) throw new InvalidArgumentException(m2L('أبعد موعد بعد 400 يوم.', 'The furthest time is 400 days ahead.'));
+    if ($end !== null && $end['at'] < $start['at'] + 300) throw new InvalidArgumentException(m2L('النهاية بعد البداية بخمس دقائق على الأقل.', 'The end is at least five minutes after the start.'));
+    return ['start' => $start, 'end' => $end];
+}
+
+/** Everything one publication depends on. Computed for the preview, and again inside the transaction that publishes. [$when]: at a time, instead of now. */
+function sitePlan(PDO $db, string $id, string $mode = 'publish', ?array $when = null, ?int $now = null, int $tolerance = 0): array
 {
     if (!siteEnabled()) throw new InvalidArgumentException(m2L('تحرير الموقع غير مفعّل على هذا الخادم.', 'Website editing is not turned on on this server.'));
     if (!in_array($mode, ['publish', 'withdraw'], true)) throw new InvalidArgumentException('Unknown mode');
@@ -480,52 +622,111 @@ function sitePlan(PDO $db, string $id, string $mode = 'publish'): array
     $live = siteLive($db);
     $before = $live[$id]['body'] ?? null;
     $after = $mode === 'withdraw' ? null : $record['draft'];
-    $problems = $mode === 'publish' ? siteProblems($db, $id, $after) : [];
+    $problems = $mode === 'publish' ? siteReadiness($db, $id, $after) : siteCodeProblems();
+    if (siteJob($db, $id) !== null) $problems[] = m2L('لهذا الجزء موعد نشر مفتوح. ألغه أو أوقفه من صفحة «مواعيد النشر» أولًا.', 'This part has an open schedule. Cancel or stop it on the schedules page first.');
+    if ($when !== null) {
+        if ($mode !== 'publish' || $record['kind'] !== 'page') throw new InvalidArgumentException(m2L('المواعيد لصفحات الموقع فقط.', 'Only pages of the website are scheduled.'));
+        $when = siteWhen($when, $now ?? time(), $tolerance);
+        if ($id === 'home' && $before === null && $when['end'] !== null) $problems[] = m2L('الرئيسية لم تُنشر من قبل، فلا شيء يعود بعد النهاية. انشرها مرة أولًا، أو اترك النهاية فارغة.', 'Home was never published, so there is nothing to go back to at the end. Publish it once first, or leave the end empty.');
+    }
     if ($mode === 'withdraw' && $before === null) $problems[] = m2L('هذا الجزء غير منشور.', 'This part is not published.');
     if ($mode === 'withdraw' && $id === 'home') $problems[] = m2L('الرئيسية لا تُسحب. أوقف الموقع كله، أو انشر نسخة سابقة.', 'Home cannot be withdrawn. Turn the website off, or publish an earlier version.');
     if ($mode === 'publish' && $before !== null && m4PreviewCanonical($before) === m4PreviewCanonical($after)) $problems[] = m2L('المسودة مثل المنشور تمامًا.', 'The draft is the same as what readers have.');
-    if (!in_array($id, ['home', 'identity'], true) && !isset($live['home'])) $problems[] = m2L('انشر الرئيسية أولًا.', 'Publish Home first.');
-    $public = ROOT . '/madar-public';
-    if (is_dir($public) && !hash_equals(Engine::version($public), siteEngineVersion())) $problems[] = m2L('كود الموقع المنشور ليس بنفس نسخة لوحة التحكم، فالمعاينة قد تختلف عن الحقيقة. أكمل نشر الكود أولًا.', 'The website’s code is not the same version as the dashboard’s, so the preview could differ from the truth. Finish deploying first.');
-    $now = siteProjection($db);
+    $current = siteProjection($db);
     $times = static function (array $p): array { foreach ($p['pages'] as &$page) unset($page['publishedAt'], $page['modifiedAt']); return $p; };
     $projection = siteProjection($db, [$id => $after]);
     $parts = ['revision' => ['record' => $id, 'mode' => $mode, 'revision' => $record['revision'], 'body' => hash('sha256', m4PreviewCanonical($after))], 'assets' => array_map(static fn (array $p): string => $p[0]['sha256'], $after === null ? [] : sitePictures($after)),
-        'dependencies' => ['screens' => hash('sha256', implode("\n", array_keys(m3RouteRegistry($db)))), 'names' => hash('sha256', m4PreviewCanonical([SITE_ROUTE_NAMES, SITE_FIXED_NAMES])), 'app' => $record['kind'] === 'identity' ? hash('sha256', m4PreviewCanonical(siteAppFiles())) : null], 'liveBase' => $live === [] ? 'none' : hash('sha256', m4PreviewCanonical($times($now))),
-        'renderer' => ['id' => SITE_RENDERER, 'engine' => siteEngineVersion(), 'visualChange' => $mode === 'publish'], 'audience' => ['target' => 'website', 'locales' => $after['locales'] ?? ['ar', 'en']], 'schedule' => null];
-    return ['id' => $id, 'mode' => $mode, 'record' => $record, 'before' => $before, 'after' => $after, 'problems' => array_values(array_unique($problems)), 'projection' => $projection, 'now' => $now, 'parts' => $parts, 'diff' => siteDiff($before, $after)];
+        'dependencies' => ['screens' => hash('sha256', implode("\n", array_keys(m3RouteRegistry($db)))), 'names' => hash('sha256', m4PreviewCanonical([SITE_ROUTE_NAMES, SITE_FIXED_NAMES])), 'app' => $record['kind'] === 'identity' ? hash('sha256', m4PreviewCanonical(siteAppFiles())) : null], 'liveBase' => $live === [] ? 'none' : hash('sha256', m4PreviewCanonical($times($current))),
+        'renderer' => ['id' => SITE_RENDERER, 'engine' => siteEngineVersion(), 'visualChange' => $mode === 'publish'], 'audience' => ['target' => 'website', 'locales' => $after['locales'] ?? ['ar', 'en']], 'schedule' => $when === null ? null : ['start' => $when['start']['at'], 'end' => $when['end']['at'] ?? null, 'zone' => PUBLICATION_ZONE]];
+    return ['id' => $id, 'mode' => $mode, 'record' => $record, 'before' => $before, 'after' => $after, 'problems' => array_values(array_unique($problems)), 'projection' => $projection, 'now' => $current, 'when' => $when, 'parts' => $parts, 'diff' => siteDiff($before, $after), 'linked' => $mode === 'withdraw' ? siteLinkedFrom($db, $id) : []];
 }
 
 /** The page in front of a publication. @return array the plan, its verdict, its confirmation and the private links that draw it */
-function sitePreview(PDO $db, array $user, string $id, string $mode = 'publish', ?int $now = null): array
+function sitePreview(PDO $db, array $user, string $id, string $mode = 'publish', ?int $now = null, ?array $when = null): array
 {
     $actor = siteActor($user);
-    $plan = sitePlan($db, $id, $mode);
+    $plan = sitePlan($db, $id, $mode, $when, $now);
     $verdict = m4PreviewVerdict($db, $actor, SITE_DOMAIN, $id, $mode, $plan['parts'], $now);
     $issued = $plan['problems'] === [] && $verdict['allowed'] ? m4PreviewIssue($db, $actor, SITE_DOMAIN, $id, $mode, $plan['parts'], $now) : null;
-    return $plan + ['publication' => $verdict, 'confirmation' => $issued, 'views' => ['after' => siteViewOpen($db, $actor, $plan['projection'], $now), 'before' => $plan['before'] === null ? null : siteViewOpen($db, $actor, $plan['now'], $now)]];
+    return $plan + ['quiet' => $mode === 'publish' && $plan['record']['kind'] === 'page' ? siteQuietBlocks($db, $plan) : [], 'publication' => $verdict, 'confirmation' => $issued, 'views' => ['after' => siteViewOpen($db, $actor, $plan['projection'], $now), 'before' => $plan['before'] === null ? null : siteViewOpen($db, $actor, $plan['now'], $now)]];
 }
 
-/** Publishes, or withdraws, exactly what the confirmation describes. */
-function siteConfirm(PDO $db, array $user, string $id, string $mode, string $token, ?int $now = null): array
+/** Sections the page has that show nothing at this moment, because their source has nothing published. They appear by themselves when it does. @return list<array{ar: string, en: string}> */
+function siteQuietBlocks(PDO $db, array $plan): array
+{
+    $site = new Site($plan['projection'], siteShared($db));
+    $out = [];
+    foreach ($plan['after']['blocks'] as $b) if (!$b['hidden']) foreach ($plan['after']['locales'] as $l) if (Madar\PublicWeb\Blocks::html([$b], $site, $l, '') === Madar\PublicWeb\Blocks::html([], $site, $l, '')) { $out[] = $b['title']; break; }
+    return $out;
+}
+
+/** Makes [$body] what visitors get of [$id] (null: nothing), and writes the website's file. The caller holds the lock; a refused write takes the records back with it. */
+function sitePut(PDO $db, string $id, ?array $body, string $actor, int $now, int $revision): void
+{
+    if ($body === null) $db->prepare('DELETE FROM site_live WHERE record = ?')->execute([$id]);
+    else {
+        $json = m4PreviewCanonical($body);
+        $db->prepare('INSERT INTO site_versions(record, body, sha, revision, actor, created_at) VALUES(?, ?, ?, ?, ?, ?)')->execute([$id, $json, hash('sha256', $json), $revision, $actor, $now]);
+        $db->prepare('INSERT INTO site_live(record, version, first_at, at) VALUES(?, ?, ?, ?) ON CONFLICT(record) DO UPDATE SET version = excluded.version, at = excluded.at')->execute([$id, (int) $db->lastInsertId(), $now, $now]);
+    }
+    siteWrite(siteProjection($db));
+}
+
+/** Publishes, withdraws or schedules exactly what the confirmation describes. */
+function siteConfirm(PDO $db, array $user, string $id, string $mode, string $token, ?int $now = null, ?array $when = null): array
 {
     $actor = siteActor($user);
     $now ??= time();
-    return locked($db, static function () use ($db, $actor, $id, $mode, $token, $now): array {
-        $plan = sitePlan($db, $id, $mode);
+    if ($when !== null) { require_once __DIR__ . '/publication-jobs.php'; publicationTables($db); }
+    return locked($db, static function () use ($db, $user, $actor, $id, $mode, $token, $now, $when): array {
+        $plan = sitePlan($db, $id, $mode, $when, $now, $when === null ? 0 : PUBLICATION_LATE);
         if ($plan['problems'] !== []) throw new InvalidArgumentException(implode(' ', $plan['problems']));
         m4PreviewConsume($db, $actor, $token, SITE_DOMAIN, $id, $mode, $plan['parts'], $now);
-        if ($mode === 'withdraw') $db->prepare('DELETE FROM site_live WHERE record = ?')->execute([$id]);
+        if ($plan['after'] !== null && $plan['record']['revision'] === 0) $db->prepare('INSERT INTO site_records(id, kind, revision, draft, updated_at, updated_by) VALUES(?, ?, 1, ?, ?, ?)')->execute([$id, $plan['record']['kind'], m4PreviewCanonical($plan['after']), $now, $actor]);
+        if ($plan['when'] === null) sitePut($db, $id, $plan['after'], $actor, $now, $plan['record']['revision']);
         else {
-            $body = m4PreviewCanonical($plan['after']);
-            if ($plan['record']['revision'] === 0) $db->prepare('INSERT INTO site_records(id, kind, revision, draft, updated_at, updated_by) VALUES(?, ?, 1, ?, ?, ?)')->execute([$id, $plan['record']['kind'], $body, $now, $actor]);
-            $db->prepare('INSERT INTO site_versions(record, body, sha, revision, actor, created_at) VALUES(?, ?, ?, ?, ?, ?)')->execute([$id, $body, hash('sha256', $body), $plan['record']['revision'], $actor, $now]);
-            $db->prepare('INSERT INTO site_live(record, version, first_at, at) VALUES(?, ?, ?, ?) ON CONFLICT(record) DO UPDATE SET version = excluded.version, at = excluded.at')->execute([$id, (int) $db->lastInsertId(), $now, $now]);
+            // The page as it was previewed waits here. Later edits of the draft do not enter it, and visitors see nothing before its time.
+            $job = 'pj-' . bin2hex(random_bytes(8));
+            $label = mb_strimwidth($plan['after']['title']['ar'] ?: $plan['after']['title']['en'], 0, 90, '…');
+            $db->prepare("INSERT INTO publication_jobs(id, kind, subject, label, item_json, item_sha, base_sha, start_at, end_at, start_local, end_local, zone, priority, status, actor, fingerprint, created_at, updated_at) VALUES(?,'site',?,?,?,?,?,?,?,?,?,?,10,'scheduled',?,?,?,?)")
+                ->execute([$job, $id, $label, encode($plan['after']), publicationSha($plan['after']), publicationSha($plan['before']), $plan['when']['start']['at'], $plan['when']['end']['at'] ?? null, $plan['when']['start']['local'], $plan['when']['end']['local'] ?? '', PUBLICATION_ZONE, (int) $user['id'],
+                    m4PreviewFingerprint(SITE_DOMAIN, $id, $mode, $plan['parts']), $now, $now]);
+            publicationNote($db, $job, $now, 'approved', $label);
+            $plan['job'] = $job;
         }
-        // Last, so that a refused write takes the records back with it.
-        siteWrite(siteProjection($db));
         return $plan;
     });
+}
+
+/** Brings one page to what its schedule says at [$now]. Called by the worker, or by the owner stopping it; the caller holds the lock. One page has one open schedule at a time. */
+function siteReconcile(PDO $db, string $id, int $now): void
+{
+    foreach (publicationOpenJobs($db, 'site', $id) as $j) {
+        $live = siteLive($db)[$id]['body'] ?? null;
+        $over = $j['end_at'] !== null && (int) $j['end_at'] <= $now;
+        if ($j['status'] === 'live') {
+            if (!$over) continue;
+            $slot = publicationSlot($db, 'site', $id);
+            $db->prepare("DELETE FROM publication_slots WHERE kind = 'site' AND subject = ?")->execute([$id]);
+            $same = $slot !== null && $slot['applied'] === publicationSha($live);
+            if ($same) sitePut($db, $id, $slot['base'], 'user:' . (int) $j['actor'], $now, 0);
+            publicationFinish($db, $j, 'ended', $same ? m2L('انتهى وعاد ما قبله.', 'Ended; what was before is back.') : m2L('تغيّرت الصفحة أثناء العرض، فتُركت كما هي.', 'The page changed while it ran, so it was left as it is.'), $now);
+            continue;
+        }
+        if ((int) $j['start_at'] > $now) continue;
+        $item = json_decode($j['item_json'], true, 64, JSON_THROW_ON_ERROR);
+        $why = match (true) {
+            $over => m2L('مرّ الموعد كله والعامل متوقف، فلم يُنشر.', 'The whole window passed while the worker was not running, so it was not published.'),
+            publicationSha($item) !== $j['item_sha'] => m2L('النسخة المعتمدة تالفة.', 'The approved copy is damaged.'),
+            publicationSha($live) !== $j['base_sha'] => m2L('تغيّر المنشور منذ المعاينة. راجع الصفحة وحدد موعدًا جديدًا.', 'What visitors have changed since the preview. Review the page and choose a new time.'),
+            publicationActor($db, (int) $j['actor']) === null => m2L('الحساب الذي اعتمد الموعد لم يعد مالكًا نشطًا.', 'The account that approved this is no longer an active owner.'),
+            default => implode(' ', siteReadiness($db, $id, $item)),
+        };
+        if ($why !== '') { publicationFinish($db, $j, $over ? 'missed' : 'blocked', $why, $now); continue; }
+        if ($j['end_at'] !== null) $db->prepare("INSERT OR REPLACE INTO publication_slots(kind, subject, base_json, applied_sha) VALUES('site', ?, ?, ?)")->execute([$id, json_encode($live, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR), publicationSha($item)]);
+        sitePut($db, $id, $item, 'user:' . (int) $j['actor'], $now, 0);
+        publicationFinish($db, $j, $j['end_at'] === null ? 'done' : 'live', m2L('نُشر.', 'Published.'), $now);
+    }
 }
 
 // ---- Looking at a draft --------------------------------------------------------------------------------------------------------------------
@@ -621,8 +822,9 @@ function siteMediaRefs(PDO $db): array
     if ($db->query("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'site_records'")->fetchColumn() === false) return [];
     $refs = [];
     $read = static function (string $json, string $state, string $id): array {
-        $label = 'الموقع: ' . (['home' => 'الرئيسية', 'identity' => 'الهوية'][$id] ?? $id);
-        return mediaUniqueRefs(mediaDocumentRefs(json_decode($json, true, 32, JSON_THROW_ON_ERROR), $state, static fn (array $p): array => ['site', $label, 'section=site&record=' . rawurlencode($id)]));
+        $doc = json_decode($json, true, 32, JSON_THROW_ON_ERROR);
+        $label = 'الموقع: ' . (['home' => 'الرئيسية', 'identity' => 'الهوية'][$id] ?? (($doc['title']['ar'] ?? '') ?: $id));
+        return mediaUniqueRefs(mediaDocumentRefs($doc, $state, static fn (array $p): array => ['site', $label, 'section=site&record=' . rawurlencode($id)]));
     };
     foreach ($db->query('SELECT id, draft FROM site_records')->fetchAll(PDO::FETCH_ASSOC) as $r) $refs = [...$refs, ...$read((string) $r['draft'], 'draft', $r['id'])];
     foreach ($db->query('SELECT v.record, v.body, l.version IS NOT NULL AS live FROM site_versions v LEFT JOIN site_live l ON l.version = v.id')->fetchAll(PDO::FETCH_ASSOC) as $r) $refs = [...$refs, ...$read((string) $r['body'], $r['live'] ? 'published' : 'retained', $r['record'])];

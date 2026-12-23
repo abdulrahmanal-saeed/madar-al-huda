@@ -126,3 +126,9 @@ figcaption { margin-block-start: .6rem; color: var(--muted); }
   .block-hero > .wrap:has(img) { grid-template-columns: 1.1fr 1fr; }
 }
 .brand img.own { inline-size: auto; block-size: 2.75rem; max-inline-size: 10rem; object-fit: contain; background: none; border-radius: 0; padding: 0; }
+.subjects { display: flex; flex-wrap: wrap; gap: .25rem 1rem; margin: .6rem 0 0; padding: 0; list-style: none; color: var(--muted); }
+.subjects li { position: static; }
+.subjects li:not(:last-child)::after { content: "·"; margin-inline-start: 1rem; }
+.breadcrumbs a { display: inline-block; padding-block: .25rem; }
+.block-academy { background: var(--panel); border-block: 1px solid var(--line); }
+.downloads .actions { margin-block: .75rem 0; }

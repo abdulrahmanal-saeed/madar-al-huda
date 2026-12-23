@@ -6,7 +6,7 @@ require_once __DIR__ . '/campaign-admin.php';
 
 /* M6-01: the page «الموقع». It works without scripts: every step is a form or a link. site-model.php does the work. */
 
-const SITE_ACTIONS = ['site_page_save', 'site_block_add', 'site_block_save', 'site_block_do', 'site_menu_save', 'site_identity_save', 'site_restore', 'site_preview', 'site_publish', 'site_switch_preview', 'site_switch', 'site_rewrite'];
+const SITE_ACTIONS = ['site_page_new', 'site_page_delete', 'site_downloads_save', 'site_page_save', 'site_block_add', 'site_block_save', 'site_block_do', 'site_menu_save', 'site_identity_save', 'site_restore', 'site_preview', 'site_publish', 'site_switch_preview', 'site_switch', 'site_rewrite'];
 
 function siteHandles(string $action): bool { return in_array($action, SITE_ACTIONS, true); }
 
@@ -15,7 +15,12 @@ function siteLink(array $query = []): string
     return './?' . http_build_query(['section' => 'site'] + array_filter($query, static fn (mixed $v): bool => $v !== '' && $v !== null));
 }
 
-function siteRecordName(string $id): string { return ['home' => m2L('الرئيسية', 'Home'), 'menus' => m2L('القوائم', 'Menus'), 'identity' => m2L('الهوية', 'Identity')][$id] ?? $id; }
+function siteRecordName(string $id, array $doc = []): string
+{
+    return ['home' => m2L('الرئيسية', 'Home'), 'menus' => m2L('القوائم', 'Menus'), 'identity' => m2L('الهوية', 'Identity'), 'downloads' => m2L('التحميل', 'Downloads')][$id] ?? siteTitle($doc['title'] ?? []) ?: m2L('صفحة بلا عنوان', 'Untitled page');
+}
+
+function siteTitle(array $title): string { return m2L(($title['ar'] ?? '') ?: ($title['en'] ?? ''), ($title['en'] ?? '') ?: ($title['ar'] ?? '')); }
 
 function sitePair(string $name): array { return ['ar' => field($name . '_ar'), 'en' => field($name . '_en')]; }
 
@@ -29,11 +34,20 @@ function siteAction(PDO $db, array $user, string $action): array
     $block = field('block');
     $saved = m2L('حُفظت المسودة. لم يتغير شيء عند الزوار.', 'Draft saved. Nothing changed for visitors.');
     switch ($action) {
+        case 'site_page_new':
+            $new = siteCreate($db, $user, strtolower(field('slug')), field('template'), field('copy'));
+            return ['notice' => m2L('أُنشئت مسودة الصفحة. لا يراها أحد غيرك حتى تنشرها.', 'The page’s draft was made. Nobody else sees it until you publish it.'), 'to' => ['record' => $new['id']]];
+        case 'site_page_delete':
+            siteDiscard($db, $user, $id, $revision());
+            return ['notice' => m2L('حُذفت المسودة.', 'The draft was deleted.'), 'to' => ['record' => 'pages']];
+        case 'site_downloads_save':
+            siteEdit($db, $user, 'downloads', $revision(), static fn (): array => ['play' => field('play') !== '']);
+            return ['notice' => $saved, 'to' => ['record' => 'downloads']];
         case 'site_page_save':
             $doc = siteRecord($db, $id)['draft'];
             $source = sitePictureFrom($db, field('share'), sitePictureChoices($db, $doc));
             $share = $source === ($doc['share']['source'] ?? null) ? $doc['share'] ?? null : siteMakeShare($source);
-            siteEdit($db, $user, $id, $revision(), static fn (array $doc): array => ['title' => sitePair('title'), 'description' => sitePair('description'), 'share' => $share] + $doc);
+            siteEdit($db, $user, $id, $revision(), static fn (array $doc): array => ['title' => sitePair('title'), 'description' => sitePair('description'), 'share' => $share] + ($id === 'home' ? [] : ['slug' => strtolower(field('slug')), 'locales' => array_values(array_filter(['ar', 'en'], static fn (string $l): bool => field('locale_' . $l) !== ''))]) + $doc);
             return ['notice' => $saved, 'to' => ['record' => $id]];
         case 'site_block_add':
             $new = siteBlockNew(field('type'));
@@ -61,10 +75,11 @@ function siteAction(PDO $db, array $user, string $action): array
         case 'site_restore':
             siteRestore($db, $user, $id, $revision(), integer(field('version'), 1, 2100000000));
             return ['notice' => m2L('عادت النسخة إلى المسودة. عاينها ثم انشرها ليراها الزوار.', 'The version is back in the draft. Preview it, then publish it for visitors.'), 'to' => ['record' => $id]];
-        case 'site_preview': return ['preview' => sitePreview($db, $user, $id, field('mode') === 'withdraw' ? 'withdraw' : 'publish')];
+        case 'site_preview': return ['preview' => sitePreview($db, $user, $id, field('mode') === 'withdraw' ? 'withdraw' : 'publish', null, siteWhenPosted())];
         case 'site_publish':
             $mode = field('mode') === 'withdraw' ? 'withdraw' : 'publish';
-            siteConfirm($db, $user, $id, $mode, field('m4_token'));
+            $done = siteConfirm($db, $user, $id, $mode, field('m4_token'), null, siteWhenPosted());
+            if (isset($done['job'])) return ['notice' => m2L('حُدد الموعد: ', 'Scheduled: ') . publicationWhen($done['when']['start']['at']) . '. ' . m2L('لم يتغير شيء عند الزوار الآن.', 'Nothing changed for visitors now.'), 'to' => ['record' => $id]];
             return ['notice' => $mode === 'withdraw' ? m2L('سُحب من الموقع. النسخ محفوظة.', 'Withdrawn from the website. Its versions are kept.') : m2L('نُشر. يظهر للزائر عند أول زيارة أو تحديث للصفحة.', 'Published. A visitor sees it at the next visit or refresh.')
                 . (siteIsOn() ? '' : ' ' . m2L('الموقع نفسه ما زال متوقفًا.', 'The website itself is still off.')), 'to' => ['record' => $id]];
         case 'site_switch_preview': return ['switch' => siteSwitchPreview($db, $user, field('on') === '1')];
@@ -77,6 +92,9 @@ function siteAction(PDO $db, array $user, string $action): array
             return ['notice' => m2L('كُتب ملف الموقع من النسخ المنشورة نفسها.', 'The website’s file was written again from the same published versions.')];
     }
 }
+
+/** The time the page was asked to go out at, or null: now. */
+function siteWhenPosted(): ?array { return field('timed') === '' ? null : ['start' => field('start'), 'end' => field('end')]; }
 
 /** The posted form on top of the saved section. siteShape checks every rule again when the draft is saved. */
 function siteBlockPosted(PDO $db, array $b, array $doc): array
@@ -106,6 +124,7 @@ function siteBlockPosted(PDO $db, array $b, array $doc): array
         usort($items, static fn (array $a, array $c): int => $a['order'] <=> $c['order']);
         $b['items'] = array_column($items, 'row');
     }
+    if ($b['type'] === 'academy') $b['subjects'] = field('subjects') !== '';
     if ($b['type'] === 'shared') { $b['source'] = field('source'); $b['limit'] = (int) field('limit'); }
     return $b;
 }
@@ -177,7 +196,9 @@ function siteTargetFields(PDO $db, string $name, string $now): void
     $groups = [m2L('شاشات التطبيق', 'Screens of the app') => [], m2L('الموقع', 'The website') => []];
     foreach (SITE_ROUTE_NAMES as $route => $n) $groups[m2L('شاشات التطبيق', 'Screens of the app')]['app:' . $route] = m2L(...$n);
     foreach (SITE_FIXED_NAMES as $path => $n) $groups[m2L('الموقع', 'The website')]['site:' . $path] = m2L(...$n);
-    foreach (siteLive($db) as $id => $r) if (siteKind($id) === 'page') $groups[m2L('الموقع', 'The website')]['page:' . $id] = m2L($r['body']['title']['ar'], $r['body']['title']['en'] ?: $r['body']['title']['ar']) . ($id === 'home' ? ' (' . siteRecordName('home') . ')' : '');
+    $live = array_filter(siteLive($db), static fn (string $id): bool => siteKind($id) === 'page', ARRAY_FILTER_USE_KEY);
+    foreach ($live as $id => $r) $groups[m2L('الموقع', 'The website')]['page:' . $id] = siteTitle($r['body']['title']) . ($id === 'home' ? ' (' . siteRecordName('home') . ')' : '');
+    foreach (sitePages($db) as $id => $r) if (!isset($live[$id])) $groups[m2L('الموقع', 'The website')]['page:' . $id] = siteRecordName($id, $r['draft']) . ' — ' . m2L('غير منشورة', 'not published');
     $known = array_merge(...array_values($groups));
     ?><label><?= e(m2L('يفتح', 'Opens')) ?> <select name="<?= e($name) ?>[target]"><option value=""><?= e(m2L('— لا شيء —', '— nothing —')) ?></option>
       <?php if ($now !== '' && $own === '' && !isset($known[$now])): ?><option value="<?= e($now) ?>" selected><?= e($now) ?></option><?php endif; ?>
@@ -187,7 +208,7 @@ function siteTargetFields(PDO $db, string $name, string $now): void
 
 function siteBlockLabel(array $b): string
 {
-    $title = m2L($b['title']['ar'], $b['title']['en'] !== '' ? $b['title']['en'] : $b['title']['ar']);
+    $title = siteTitle($b['title']);
     return m2L(...SITE_BLOCKS[$b['type']]['name']) . ($title === '' ? '' : ': ' . $title);
 }
 
@@ -199,7 +220,8 @@ function siteAdminView(PDO $db, array $user, ?array $result = null): void
     siteTables($db);
     $get = static fn (string $name): string => is_string($_GET[$name] ?? null) ? substr($_GET[$name], 0, 60) : '';
     $id = $get('record') === '' ? 'home' : $get('record');
-    try { siteKind($id); } catch (InvalidArgumentException) { $id = 'home'; }
+    $list = $id === 'pages';
+    if (!$list) try { siteRecord($db, $id); } catch (InvalidArgumentException) { $id = 'home'; }
     if (isset($result['switch'])) siteSwitchView($result['switch']);
     if (isset($result['preview'])) sitePreviewView($result['preview']);
     $live = siteLive($db);
@@ -207,12 +229,16 @@ function siteAdminView(PDO $db, array $user, ?array $result = null): void
     <p class="<?= siteIsOn() ? 'muted' : 'alert warn' ?>" role="status"><?= e(siteIsOn() ? m2L('الموقع يعمل: ', 'The website is on: ') : m2L('الموقع متوقف: الزوار يفتحون التطبيق مباشرة من كل العناوين، وما تنشره هنا ينتظر التشغيل.', 'The website is off: visitors open the app at every address, and what you publish here waits for it to be turned on.')) ?>
       <?php if (siteIsOn()): ?><a href="/ar/" target="_blank" rel="noopener">/ar/</a> · <a href="/en/" target="_blank" rel="noopener">/en/</a><?php endif; ?></p>
     <?php if (!siteServedRight($db)): ?><form method="post" class="alert warn" action="<?= e(siteLink()) ?>"><?php controls('site_rewrite'); ?><p><?= e(m2L('الملف الذي يقرؤه الموقع لا يطابق آخر نشر.', 'The file the website reads does not match the last publication.')) ?></p><button><?= e(m2L('أعد كتابة ملف الموقع', 'Write the website’s file again')) ?></button></form><?php endif; ?>
-    <nav class="site-tabs" aria-label="<?= e(m2L('أجزاء الموقع', 'Parts of the website')) ?>"><?php foreach (['home', 'menus', 'identity'] as $r): $rec = siteRecord($db, $r); $state = siteState($rec, $live[$r] ?? null); ?>
-      <a href="<?= e(siteLink(['record' => $r])) ?>" <?= $r === $id ? 'aria-current="page"' : '' ?>><?= e(siteRecordName($r)) ?> <?= siteBadge($state) ?></a><?php endforeach; ?></nav>
+    <nav class="site-tabs" aria-label="<?= e(m2L('أجزاء الموقع', 'Parts of the website')) ?>"><?php foreach (['home', 'menus'] as $r): $rec = siteRecord($db, $r); $state = siteState($rec, $live[$r] ?? null); ?>
+      <a href="<?= e(siteLink(['record' => $r])) ?>" <?= $r === $id ? 'aria-current="page"' : '' ?>><?= e(siteRecordName($r)) ?> <?= siteBadge($state) ?></a><?php endforeach; ?>
+      <a href="<?= e(siteLink(['record' => 'pages'])) ?>" <?= $list ? 'aria-current="page"' : (str_starts_with($id, 'p-') ? 'aria-current="true"' : '') ?>><?= e(m2L('الصفحات', 'Pages')) ?> <span class="badge"><?= count(sitePages($db)) ?></span></a>
+      <?php foreach (['downloads', 'identity'] as $r): $rec = siteRecord($db, $r); ?><a href="<?= e(siteLink(['record' => $r])) ?>" <?= $r === $id ? 'aria-current="page"' : '' ?>><?= e(siteRecordName($r)) ?> <?= siteBadge(siteState($rec, $live[$r] ?? null)) ?></a><?php endforeach; ?></nav>
     <?php
+    if ($list) { sitePagesView($db, $live); siteSwitchPanel($live); return; }
     $record = siteRecord($db, $id);
-    sitePublishPanel($record, $live[$id] ?? null);
-    match ($record['kind']) { 'menus' => siteMenusView($db, $record), 'identity' => siteIdentityView($db, $record), default => sitePageView($db, $record, $get('block')) };
+    if (str_starts_with($id, 'p-')) { ?><h2><bdi><?= e(siteRecordName($id, $record['draft'])) ?></bdi></h2><?php }
+    sitePublishPanel($db, $record, $live[$id] ?? null);
+    match ($record['kind']) { 'menus' => siteMenusView($db, $record), 'downloads' => siteDownloadsView($db, $record), 'identity' => siteIdentityView($db, $record), default => sitePageView($db, $record, $get('block')) };
     siteHistoryView($db, $record, $live[$id] ?? null);
     siteSwitchPanel($live);
 }
@@ -226,12 +252,73 @@ function siteBadge(string $state): string
     return '<span class="badge ' . $tone . '">' . e(m2L($ar, $en)) . '</span>';
 }
 
-function sitePublishPanel(array $record, ?array $live): void
+function sitePublishPanel(PDO $db, array $record, ?array $live): void
 {
     $state = siteState($record, $live);
+    $job = siteJob($db, $record['id']);
+    $timed = field('timed') !== '';
     ?><section class="panel site-publish"><p><?= siteBadge($state) ?> <?= e($live === null ? m2L('لم يُنشر بعد. ما تراه هنا اقتراح للبداية، عدّله كما تريد.', 'Not published yet. What you see is a starting proposal; change it as you like.') : m2L('آخر نشر: ', 'Last published: ') . publicationWhen($live['at'])) ?></p>
-      <?php if ($state !== 'live'): ?><form method="post" action="<?= e(siteLink(['record' => $record['id']])) ?>#confirm-action"><?php controls('site_preview'); ?><input type="hidden" name="record" value="<?= e($record['id']) ?>"><button class="primary"><?= e(m2L('عاين قبل النشر', 'Preview before publishing')) ?></button></form><?php endif; ?>
-      <?php if ($live !== null && $record['kind'] === 'identity'): ?><form method="post" action="<?= e(siteLink(['record' => $record['id']])) ?>#confirm-action"><?php controls('site_preview'); ?><input type="hidden" name="record" value="<?= e($record['id']) ?>"><input type="hidden" name="mode" value="withdraw"><button class="quiet"><?= e(m2L('ارجع إلى الهوية الأصلية', 'Go back to the built identity')) ?></button></form><?php endif; ?></section><?php
+      <?php if ($live !== null && $record['kind'] === 'page'): foreach ($live['body']['locales'] as $l): $path = Madar\PublicWeb\Site::path($live['body']['slug'], $l); ?><p><?php if (siteIsOn()): ?><a href="<?= e($path) ?>" target="_blank" rel="noopener"><bdi dir="ltr"><?= e($path) ?></bdi></a><?php else: ?><bdi dir="ltr"><?= e($path) ?></bdi><?php endif; ?></p><?php endforeach; endif; ?>
+      <?php if ($job !== null): ?><p class="alert warn"><?= e(($job['status'] === 'live' ? m2L('تُعرض الآن بموعد ينتهي: ', 'Showing on a schedule that ends: ') . publicationWhen((int) $job['end_at']) : m2L('تُنشر في موعد: ', 'Goes out on a schedule: ') . publicationWhen((int) $job['start_at']))) ?> <a href="./?section=publication#<?= e($job['id']) ?>"><?= e(m2L('مواعيد النشر', 'Schedules')) ?></a></p><?php endif; ?>
+      <?php if ($state !== 'live' && $job === null): ?><form method="post" action="<?= e(siteLink(['record' => $record['id']])) ?>#confirm-action"><?php controls('site_preview'); ?><input type="hidden" name="record" value="<?= e($record['id']) ?>"><button class="primary"><?= e(m2L('عاين قبل النشر', 'Preview before publishing')) ?></button></form>
+      <?php if ($record['kind'] === 'page'): ?><details<?= $timed ? ' open' : '' ?>><summary><?= e(m2L('انشر في موعد', 'Publish at a time')) ?></summary><form method="post" class="pub-form" action="<?= e(siteLink(['record' => $record['id']])) ?>#confirm-action"><?php controls('site_preview'); ?><input type="hidden" name="record" value="<?= e($record['id']) ?>"><input type="hidden" name="timed" value="1">
+        <label><?= e(m2L('البداية بتوقيت القاهرة', 'Start, Cairo time')) ?> <input type="datetime-local" name="start" value="<?= e(field('start')) ?>" min="<?= e(publicationLocal(time())) ?>" required></label>
+        <label><?= e(m2L('النهاية بتوقيت القاهرة', 'End, Cairo time')) ?> <input type="datetime-local" name="end" value="<?= e(field('end')) ?>"> <small><?= e(m2L('فارغ: تبقى منشورة. عند النهاية يعود ما كان قبلها.', 'Empty: it stays published. At the end, what was there before comes back.')) ?></small></label>
+        <button><?= e(m2L('عاين الموعد', 'Preview the schedule')) ?></button></form></details><?php endif; endif; ?>
+      <?php if ($live !== null && $record['kind'] === 'identity'): ?><form method="post" action="<?= e(siteLink(['record' => $record['id']])) ?>#confirm-action"><?php controls('site_preview'); ?><input type="hidden" name="record" value="<?= e($record['id']) ?>"><input type="hidden" name="mode" value="withdraw"><button class="quiet"><?= e(m2L('ارجع إلى الهوية الأصلية', 'Go back to the built identity')) ?></button></form><?php endif; ?>
+      <?php if ($live !== null && $job === null && str_starts_with($record['id'], 'p-')): ?><form method="post" action="<?= e(siteLink(['record' => $record['id']])) ?>#confirm-action"><?php controls('site_preview'); ?><input type="hidden" name="record" value="<?= e($record['id']) ?>"><input type="hidden" name="mode" value="withdraw"><button class="quiet"><?= e(m2L('راجع سحبها من الموقع', 'Review withdrawing it')) ?></button></form><?php endif; ?></section><?php
+}
+
+/** Every page the owner made, and the way to begin another. */
+function sitePagesView(PDO $db, array $live): void
+{
+    $pages = sitePages($db);
+    $typed = field('action') === 'site_page_new';
+    ?>
+    <section class="panel"><h2><?= e(m2L('صفحات الموقع', 'Pages of the website')) ?></h2>
+      <?php if ($pages === []): ?><p class="muted"><?= e(m2L('لا توجد صفحات غير الرئيسية بعد. ابدأ واحدة من الأسفل.', 'There are no pages besides Home yet. Begin one below.')) ?></p><?php endif; ?>
+      <ul class="pub-list"><?php foreach ($pages as $id => $r): $slug = $r['draft']['slug']; ?><li><div><p><a href="<?= e(siteLink(['record' => $id])) ?>"><strong><bdi><?= e(siteRecordName($id, $r['draft'])) ?></bdi></strong></a> <?= siteBadge(siteState($r, $live[$id] ?? null)) ?></p>
+          <p class="muted"><bdi dir="ltr"><?= e($slug === '' ? '—' : implode(' · ', array_map(static fn (string $l): string => Madar\PublicWeb\Site::path($slug, $l), $r['draft']['locales']))) ?></bdi></p></div>
+        <div class="pub-buttons"><a class="button quiet" href="<?= e(siteLink(['record' => $id])) ?>"><?= e(m2L('افتح', 'Open')) ?></a>
+          <?php if (siteVersions($db, $id, 1) === []): ?><form method="post" action="<?= e(siteLink(['record' => 'pages'])) ?>"><?php controls('site_page_delete'); ?><input type="hidden" name="record" value="<?= e($id) ?>"><input type="hidden" name="rev" value="<?= $r['revision'] ?>"><button class="quiet"><?= e(m2L('احذف المسودة', 'Delete the draft')) ?></button></form><?php endif; ?></div></li><?php endforeach; ?></ul></section>
+    <section class="panel"><h2><?= e(m2L('صفحة جديدة', 'New page')) ?></h2>
+      <form method="post" class="pub-form" action="<?= e(siteLink(['record' => 'pages'])) ?>"><?php controls('site_page_new'); ?>
+        <label><?= e(m2L('تبدأ من', 'Begins as')) ?> <select name="template"><?php foreach (SITE_TEMPLATES as $t => $n): ?><option value="<?= e($t) ?>" <?= field('template') === $t ? 'selected' : '' ?>><?= e(m2L(...$n)) ?></option><?php endforeach; ?></select></label>
+        <label><?= e(m2L('أو نسخة من', 'Or a copy of')) ?> <select name="copy"><option value=""><?= e(m2L('— لا شيء —', '— nothing —')) ?></option><option value="home" <?= field('copy') === 'home' ? 'selected' : '' ?>><?= e(siteRecordName('home')) ?></option><?php foreach ($pages as $id => $r): ?><option value="<?= e($id) ?>" <?= field('copy') === $id ? 'selected' : '' ?>><?= e(siteRecordName($id, $r['draft'])) ?></option><?php endforeach; ?></select></label>
+        <?php siteSlugField($typed ? field('slug') : ''); ?>
+        <button class="primary"><?= e(m2L('أنشئ المسودة', 'Make the draft')) ?></button></form></section>
+    <?php
+}
+
+function siteSlugField(string $now): void
+{
+    ?><label><?= e(m2L('عنوان الصفحة في الرابط', 'The page’s address')) ?> <input name="slug" value="<?= e($now) ?>" dir="ltr" maxlength="60" pattern="[A-Za-z][A-Za-z0-9]*(-[A-Za-z0-9]+)*" autocapitalize="none" spellcheck="false" placeholder="academy"> <small><?= e(m2L('حروف إنجليزية وأرقام وشرطة. العنوان academy يفتح على /ar/academy/ و/en/academy/. لو غيّرته بعد النشر، القديم يحوّل إلى الجديد وحده.', 'English letters, digits and dashes. The address academy opens at /ar/academy/ and /en/academy/. If you change it after publishing, the old one leads to the new one by itself.')) ?></small></label><?php
+}
+
+/** Where people may get the app. Only the public page on Google Play can be turned on; the test versions are listed so that it is clear they are not offered. */
+function siteDownloadsView(PDO $db, array $record): void
+{
+    $dev = null;
+    if ($db->query("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'app_releases'")->fetchColumn() !== false) {
+        $dev = $db->query("SELECT name FROM app_releases WHERE channel = 'dev' AND published = 1 ORDER BY code DESC LIMIT 1")->fetchColumn();
+    }
+    $web = @json_decode((string) @file_get_contents(ROOT . '/web-app/version.json'), true)['version'] ?? null;
+    $play = field('action') === 'site_downloads_save' ? field('play') !== '' : $record['draft']['play'];
+    $link = Madar\PublicWeb\Site::PLAY;
+    $rows = [
+        [m2L('Google Play للجميع', 'Google Play, for everyone'), 'Android', m2L('يعرضه Google Play نفسه', 'Shown by Google Play itself'), $record['draft']['play'] ? m2L('زر التنزيل، بعد نشر هذه المسودة', 'The download button, once this draft is published') : m2L('«قريبًا على Google Play»', '“Soon on Google Play”')],
+        [m2L('من المتصفح', 'In the browser'), m2L('كل الأجهزة', 'Every device'), $web ?? m2L('غير معروف', 'Unknown'), m2L('زر «افتح من المتصفح» دائمًا', 'The “Open in the browser” button, always')],
+        [m2L('الاختبار المغلق على Play', 'Closed testing on Play'), 'Android', m2L('من Play Console', 'In the Play Console'), m2L('لا يظهر أبدًا', 'Never shown')],
+        [m2L('نسخة Dev', 'The Dev version'), 'Android', $dev === null || $dev === false ? m2L('غير معروف', 'Unknown') : (string) $dev, m2L('لا تظهر أبدًا', 'Never shown')],
+    ];
+    ?>
+    <section class="panel"><h2><?= e(m2L('من أين يحصل الناس على التطبيق؟', 'Where do people get the app?')) ?></h2>
+      <div class="table-wrap site-table"><table><thead><tr><th><?= e(m2L('القناة', 'Channel')) ?></th><th><?= e(m2L('المنصة', 'Platform')) ?></th><th><?= e(m2L('الإصدار', 'Version')) ?></th><th><?= e(m2L('ما يراه الزائر', 'What visitors see')) ?></th></tr></thead><tbody><?php foreach ($rows as $r): ?><tr><?php foreach ($r as $c): ?><td><bdi><?= e($c) ?></bdi></td><?php endforeach; ?></tr><?php endforeach; ?></tbody></table></div>
+      <form method="post" class="pub-form" action="<?= e(siteLink(['record' => 'downloads'])) ?>"><?php controls('site_downloads_save'); ?><input type="hidden" name="record" value="downloads"><input type="hidden" name="rev" value="<?= $record['revision'] ?>">
+        <label class="check alone"><input type="checkbox" name="play" value="1" <?= $play ? 'checked' : '' ?>> <?= e(m2L('التطبيق مفتوح للجميع على Google Play', 'The app is open to everyone on Google Play')) ?></label>
+        <p class="muted alone"><?= e(m2L('قبل أن تختارها، افتح هذا الرابط من هاتف غير مشترك في الاختبار، وتأكد أن زر التثبيت يظهر. لوحة التحكم لا تستطيع التأكد بدلًا منك: ', 'Before you choose it, open this link on a phone that is not in the test, and see that the install button is there. The dashboard cannot check it for you: ')) ?><a href="<?= e($link) ?>" target="_blank" rel="noopener noreferrer"><bdi dir="ltr"><?= e($link) ?></bdi></a></p>
+        <button><?= e(m2L('احفظ المسودة', 'Save the draft')) ?></button></form></section>
+    <?php
 }
 
 function sitePageView(PDO $db, array $record, string $block): void
@@ -243,6 +330,7 @@ function sitePageView(PDO $db, array $record, string $block): void
     ?>
     <section class="panel"><h2><?= e(m2L('الصفحة في المتصفح والبحث', 'The page in the browser and in search')) ?></h2>
       <form method="post" class="pub-form" action="<?= e($action) ?>"><?php controls('site_page_save'); $hidden(); ?>
+        <?php if ($record['id'] !== 'home'): siteSlugField($posted ? field('slug') : $doc['slug']); ?><fieldset><legend><?= e(m2L('لغات الصفحة', 'The page’s languages')) ?></legend><?php foreach (['ar' => m2L('العربية', 'Arabic'), 'en' => m2L('الإنجليزية', 'English')] as $l => $n): ?><label class="check"><input type="checkbox" name="locale_<?= $l ?>" value="1" <?= ($posted ? field('locale_' . $l) !== '' : in_array($l, $doc['locales'], true)) ? 'checked' : '' ?>> <?= e($n) ?></label> <?php endforeach; ?></fieldset><?php endif; ?>
         <?php sitePairFields('title', m2L('العنوان', 'Title'), $posted ? sitePair('title') : $doc['title'], 80); sitePairFields('description', m2L('الوصف', 'Description'), $posted ? sitePair('description') : $doc['description'], 300, true); ?>
         <label class="alone"><?= e(m2L('صورة المشاركة لهذه الصفحة', 'Share picture for this page')) ?> <?php campaignPictureSelect('share', sitePictureRef($doc['share']['source'] ?? null), sitePictureChoices($db, $doc), m2L('الصورة العامة من صفحة الهوية', 'The general one, from the Identity page')); ?> <small><?= e(m2L('تظهر عند إرسال الرابط في واتساب أو فيسبوك. تُقص إلى 1200×630.', 'Shown when the link is sent in WhatsApp or Facebook. Cut to 1200×630.')) ?></small></label>
         <button><?= e(m2L('احفظ المسودة', 'Save the draft')) ?></button></form></section>
@@ -277,6 +365,8 @@ function siteBlockView(PDO $db, array $record, array $b): void
         <div class="pub-form"><?php
         $names = ['eyebrow' => m2L('سطر صغير فوق العنوان', 'Small line above the title'), 'title' => m2L('العنوان', 'Title'), 'text' => m2L('النص', 'Text')];
         foreach ($rule['fields'] as $f => $max) sitePairFields($f, $names[$f], $b[$f], $max, $f === 'text', $f === 'text' && $max > 1000 ? m2L('سطر فارغ يبدأ فقرة جديدة.', 'An empty line starts a new paragraph.') : '');
+        if ($b['type'] === 'academy'): ?><label class="check alone"><input type="checkbox" name="subjects" value="1" <?= $b['subjects'] ? 'checked' : '' ?>> <?= e(m2L('اعرض مواد كل مستوى', 'Show each level’s subjects')) ?></label><p class="muted alone"><?= e(m2L('الأسماء والترتيب تُقرأ من الأكاديمية المنشورة عند كل زيارة. غيّرها هناك فتتغير هنا.', 'The names and their order are read from the published academy at each visit. Change them there and they change here.')) ?> <a href="./?section=academy"><?= e(m2L('الأكاديمية', 'Academy')) ?></a></p><?php endif;
+        if ($b['type'] === 'download'): ?><p class="muted alone"><?= e(m2L('يعرض Google Play والمتصفح حسب ', 'Shows Google Play and the browser as set in ')) ?><a href="<?= e(siteLink(['record' => 'downloads'])) ?>"><?= e(siteRecordName('downloads')) ?></a>.</p><?php endif;
         if ($b['type'] === 'shared'): ?>
           <label><?= e(m2L('ما يُعرض', 'What is shown')) ?> <select name="source"><?php foreach (SITE_SHARED as $k => $n): ?><option value="<?= e($k) ?>" <?= $b['source'] === $k ? 'selected' : '' ?>><?= e(m2L(...$n)) ?></option><?php endforeach; ?></select> <small><?= e(m2L('يُقرأ من المنشور في التطبيق وقت الزيارة. تغييره من صفحته يغيّره هنا وفي التطبيق معًا، والقسم يختفي عندما لا يوجد ما يُعرض.', 'Read from what the app has at the moment of the visit. Changing it on its own page changes it here and in the app together, and the section disappears when there is nothing to show.')) ?></small></label>
           <label><?= e(m2L('أقصى عدد', 'At most')) ?> <input type="number" name="limit" min="1" max="12" value="<?= (int) $b['limit'] ?>"></label><?php endif;
@@ -399,10 +489,13 @@ function siteSwitchPanel(array $live): void
 }
 
 /** The draft as visitors would get it: the website's own HTML on a phone and on a computer. */
-function siteFrames(string $token, string $path = '/ar/'): void
+function siteFrames(string $token, string $slug = '', array $locales = ['ar', 'en']): void
 {
+    $paths = array_map(static fn (string $l): string => Madar\PublicWeb\Site::path($slug, $l), array_combine($locales, $locales));
+    $path = $paths['ar'] ?? $paths['en'];
+    $shown = array_filter([isset($paths['ar']) ? ['phone', 390, 'هاتف — عربي', 'Phone — Arabic', $paths['ar']] : null, isset($paths['en']) ? ['phone', 390, 'هاتف — إنجليزي', 'Phone — English', $paths['en']] : null, ['wide', 1280, 'كمبيوتر', 'Computer', $path]]);
     $src = static fn (string $p): string => './?site_view=' . $token . '&path=' . rawurlencode($p);
-    ?><div class="site-frames"><?php foreach ([['phone', 390, 'هاتف — عربي', 'Phone — Arabic', $path], ['phone', 390, 'هاتف — إنجليزي', 'Phone — English', '/en' . substr($path, 3)], ['wide', 1280, 'كمبيوتر', 'Computer', $path]] as [$class, $width, $ar, $en, $p]): ?>
+    ?><div class="site-frames"><?php foreach ($shown as [$class, $width, $ar, $en, $p]): ?>
       <figure class="site-frame site-<?= $class ?>"><figcaption><?= e(m2L($ar, $en)) ?> · <a href="<?= e($src($p)) ?>" target="_blank" rel="noopener"><?= e(m2L('افتحها كاملة', 'Open it full size')) ?></a></figcaption><div><iframe src="<?= e($src($p)) ?>" width="<?= $width ?>" height="<?= $class === 'wide' ? 1600 : 780 ?>" title="<?= e(m2L($ar, $en)) ?>" sandbox="allow-same-origin"></iframe></div></figure><?php endforeach; ?></div><?php
 }
 
@@ -412,7 +505,7 @@ function siteWhat(string $path): string
     static $words = ['title' => ['العنوان', 'title'], 'text' => ['النص', 'text'], 'description' => ['الوصف', 'description'], 'eyebrow' => ['السطر الصغير', 'small line'], 'blocks' => ['الأقسام', 'sections'], 'items' => ['العناصر', 'items'], 'buttons' => ['الأزرار', 'buttons'],
         'label' => ['الاسم', 'name'], 'target' => ['الوجهة', 'destination'], 'image' => ['الصورة', 'picture'], 'alt' => ['وصف الصورة', 'picture description'], 'hidden' => ['مخفي', 'hidden'], 'share' => ['صورة المشاركة', 'share picture'], 'header' => ['أعلى الصفحة', 'top menu'], 'footer' => ['أسفل الصفحة', 'bottom menu'],
         'theme' => ['لون شريط المتصفح', 'browser bar colour'], 'loader' => ['شاشة التحميل', 'loading screen'], 'light' => ['الفاتح', 'light'], 'dark' => ['الداكن', 'dark'], 'background' => ['الخلفية', 'background'], 'ink' => ['الكلام', 'text'], 'logoLight' => ['الشعار الفاتح', 'light logo'], 'logoDark' => ['الشعار الداكن', 'dark logo'],
-        'logo' => ['الشعار', 'logo'], 'icon' => ['الأيقونة', 'icon'], 'iconBackground' => ['خلفية الأيقونة', 'icon background'], 'iconFull' => ['تملأ الأيقونة', 'fills the icon'], 'source' => ['الأصل', 'original'], 'made' => ['المقاس', 'size'], 'type' => ['النوع', 'kind'], 'style' => ['الشكل', 'style'], 'limit' => ['العدد', 'count'], 'ar' => ['عربي', 'Arabic'], 'en' => ['إنجليزي', 'English']];
+        'logo' => ['الشعار', 'logo'], 'icon' => ['الأيقونة', 'icon'], 'iconBackground' => ['خلفية الأيقونة', 'icon background'], 'iconFull' => ['تملأ الأيقونة', 'fills the icon'], 'source' => ['الأصل', 'original'], 'made' => ['المقاس', 'size'], 'type' => ['النوع', 'kind'], 'slug' => ['العنوان في الرابط', 'address'], 'locales' => ['اللغات', 'languages'], 'subjects' => ['المواد', 'subjects'], 'play' => ['مفتوح على Google Play', 'open on Google Play'], 'style' => ['الشكل', 'style'], 'limit' => ['العدد', 'count'], 'ar' => ['عربي', 'Arabic'], 'en' => ['إنجليزي', 'English']];
     return implode(' › ', array_map(static fn (string $p): string => isset($words[$p]) ? m2L(...$words[$p]) : $p, explode(' › ', $path)));
 }
 
@@ -421,18 +514,29 @@ function siteProblemList(array $problems): void
     ?><div class="alert warn" role="alert"><p><?= e(m2L('لا يمكن النشر الآن:', 'It cannot be published now:')) ?></p><ul><?php foreach ($problems as $p): ?><li><?= e($p) ?></li><?php endforeach; ?></ul></div><?php
 }
 
+/** The page that shows a change best: the page itself, the download page for its channels, and Home for the rest. @return array{0: string, 1: list<string>} */
+function sitePreviewPlace(array $p, string $in): array
+{
+    $pages = $p[$in]['pages'];
+    $page = $p['record']['kind'] === 'downloads' ? (array_values(array_filter($pages, static fn (array $x): bool => in_array('download', array_column($x['blocks'], 'type'), true)))[0] ?? null) : ($pages[$p['id']] ?? null);
+    return $page === null ? ['', ['ar', 'en']] : [$page['slug'], $page['locales'] === [] ? ['ar', 'en'] : $page['locales']];
+}
+
 function sitePreviewView(array $p): void
 {
     ?>
-    <section class="panel" id="confirm-action" tabindex="-1"><h2><?= e(($p['mode'] === 'withdraw' ? m2L('مراجعة السحب: ', 'Review withdrawing: ') : m2L('معاينة قبل النشر: ', 'Preview before publishing: ')) . siteRecordName($p['id'])) ?></h2>
+    <section class="panel" id="confirm-action" tabindex="-1"><h2><?= e(($p['mode'] === 'withdraw' ? m2L('مراجعة السحب: ', 'Review withdrawing: ') : m2L('معاينة قبل النشر: ', 'Preview before publishing: ')) . siteRecordName($p['id'], $p['record']['draft'])) ?></h2>
+      <?php if ($p['when'] !== null): ?><ul class="pub-facts"><li><strong><?= e(m2L('يبدأ', 'Starts')) ?></strong> <?= e(publicationWhen($p['when']['start']['at'])) ?></li><li><strong><?= e(m2L('ينتهي', 'Ends')) ?></strong> <?= e($p['when']['end'] === null ? m2L('لا ينتهي وحده', 'Does not end by itself') : publicationWhen($p['when']['end']['at']) . ' — ' . ($p['before'] === null ? m2L('ثم تُسحب الصفحة', 'then the page is withdrawn') : m2L('ثم يعود ما كان قبلها', 'then what was before comes back'))) ?></li></ul><?php endif; ?>
+      <?php if ($p['quiet'] !== []): ?><p class="alert warn"><?= e(m2L('هذا القسم لا يظهر الآن لأن مصدره لا يحتوي شيئًا منشورًا، ويظهر وحده عند النشر هناك: ', 'This section shows nothing now, because its source has nothing published. It appears by itself once it does: ') . implode('، ', array_map(siteTitle(...), $p['quiet']))) ?></p><?php endif; ?>
+      <?php if ($p['linked'] !== []): ?><p class="alert warn"><?= e(m2L('روابط هذه الصفحة تختفي وحدها من: ', 'Links to this page disappear by themselves from: ')) ?><?= e(implode('، ', array_map(static fn (string $r): string => siteRecordName($r, $p['projection']['pages'][$r] ?? []), $p['linked']))) ?></p><?php endif; ?>
       <?php if ($p['problems'] !== []) siteProblemList($p['problems']); m4PreviewBlockedNotice($p['publication']); ?>
       <h3><?= e(m2L('بعد النشر', 'After publishing')) ?></h3><p class="muted"><?= e(m2L('هذه صفحة الموقع نفسها بنفس الكود، وليست صورة لها. الرابط خاص بك وينتهي بعد 15 دقيقة.', 'This is the website’s own page, drawn by the same code, not a picture of it. The link is yours only and ends in 15 minutes.')) ?></p>
-      <?php $p['record']['kind'] === 'identity' ? siteIdentityFrames($p, true) : siteFrames($p['views']['after']); if ($p['record']['kind'] === 'page' && $p['after'] !== null) siteShareCards($p['projection'], $p['id']); ?>
-      <?php if ($p['views']['before'] !== null): ?><details><summary><?= e(m2L('ما يراه الزوار الآن', 'What visitors see now')) ?></summary><?php $p['record']['kind'] === 'identity' ? siteIdentityFrames($p, false) : siteFrames($p['views']['before']); ?></details><?php endif; ?>
+      <?php $p['record']['kind'] === 'identity' ? siteIdentityFrames($p, true) : siteFrames($p['views']['after'], ...sitePreviewPlace($p, 'projection')); if ($p['record']['kind'] === 'page' && $p['after'] !== null) siteShareCards($p['projection'], $p['id']); ?>
+      <?php if ($p['views']['before'] !== null): ?><details><summary><?= e(m2L('ما يراه الزوار الآن', 'What visitors see now')) ?></summary><?php $p['record']['kind'] === 'identity' ? siteIdentityFrames($p, false) : siteFrames($p['views']['before'], ...sitePreviewPlace($p, 'now')); ?></details><?php endif; ?>
       <?php if ($p['before'] !== null && $p['diff'] !== []): ?><details open><summary><?= e(m2L('ما سيتغير', 'What changes')) ?> (<?= count($p['diff']) ?>)</summary><div class="table-wrap site-table"><table><thead><tr><th><?= e(m2L('المكان', 'Place')) ?></th><th><?= e(m2L('الآن', 'Now')) ?></th><th><?= e(m2L('بعد النشر', 'After')) ?></th></tr></thead><tbody><?php foreach (array_slice($p['diff'], 0, 60) as $d): ?><tr><td><bdi><?= e(siteWhat($d['what'])) ?></bdi></td><td><?= e(mb_strimwidth($d['before'], 0, 160, '…')) ?></td><td><?= e(mb_strimwidth($d['after'], 0, 160, '…')) ?></td></tr><?php endforeach; ?></tbody></table></div></details><?php endif; ?>
       <p class="muted"><?= e(m2L('يصل لكل زوار الموقع بالعربية والإنجليزية. تطبيق الهاتف لا يتأثر.', 'It reaches every visitor of the website, in Arabic and English. The phone app is not affected.')) ?></p>
-      <?php if ($p['confirmation'] !== null): ?><form method="post" class="row" action="<?= e(siteLink(['record' => $p['id']])) ?>"><?php controls('site_publish'); ?><input type="hidden" name="record" value="<?= e($p['id']) ?>"><input type="hidden" name="mode" value="<?= e($p['mode']) ?>"><input type="hidden" name="m4_token" value="<?= e($p['confirmation']['token']) ?>">
-        <button class="primary"><?= e($p['mode'] === 'withdraw' ? m2L('اسحبه من الموقع', 'Withdraw it') : m2L('انشر هذه النسخة', 'Publish this version')) ?></button> <a class="button quiet" href="<?= e(siteLink(['record' => $p['id']])) ?>"><?= e(m2L('ارجع بدون نشر', 'Go back without publishing')) ?></a></form><?php endif; ?></section>
+      <?php if ($p['confirmation'] !== null): ?><form method="post" class="row" action="<?= e(siteLink(['record' => $p['id']])) ?>"><?php controls('site_publish'); ?><input type="hidden" name="record" value="<?= e($p['id']) ?>"><input type="hidden" name="mode" value="<?= e($p['mode']) ?>"><?php if ($p['when'] !== null): ?><input type="hidden" name="timed" value="1"><input type="hidden" name="start" value="<?= e($p['when']['start']['local']) ?>"><input type="hidden" name="end" value="<?= e($p['when']['end']['local'] ?? '') ?>"><?php endif; ?><input type="hidden" name="m4_token" value="<?= e($p['confirmation']['token']) ?>">
+        <button class="primary"><?= e($p['mode'] === 'withdraw' ? m2L('اسحبه من الموقع', 'Withdraw it') : ($p['when'] !== null ? m2L('أكّد الموعد', 'Confirm the time') : m2L('انشر هذه النسخة', 'Publish this version'))) ?></button> <a class="button quiet" href="<?= e(siteLink(['record' => $p['id']])) ?>"><?= e(m2L('ارجع بدون نشر', 'Go back without publishing')) ?></a></form><?php endif; ?></section>
     <?php
 }
 
