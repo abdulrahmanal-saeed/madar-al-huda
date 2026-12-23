@@ -6,6 +6,7 @@ import 'package:madar_al_huda/core/storage/key_value_store.dart';
 import 'package:madar_al_huda/features/journeys/application/journeys_catalog.dart';
 import 'package:madar_al_huda/features/journeys/data/journey_offline_files.dart';
 import 'package:madar_al_huda/features/journeys/data/journeys_store.dart';
+import 'package:madar_al_huda/features/journeys/data/remote_journeys.dart';
 import 'package:madar_al_huda/features/journeys/domain/journey_definition.dart';
 import 'package:madar_al_huda/features/journeys/domain/journey_enrollment.dart';
 import 'package:madar_al_huda/features/journeys/presentation/journeys_screens.dart';
@@ -550,7 +551,14 @@ void main() {
   });
 
   testWidgets('an unknown journey id shows a plain message', (tester) async {
-    await pumpMadarApp(tester, initialLocation: AppRoutes.journey('nope'));
+    await pumpMadarApp(
+      tester,
+      initialLocation: AppRoutes.journey('nope'),
+      additionalOverrides: [
+        // Read, and nothing in them. Until then the page waits.
+        remoteJourneysProvider.overrideWith((_) async => const []),
+      ],
+    );
     expect(find.byKey(const ValueKey('journey-missing')), findsOneWidget);
   });
 

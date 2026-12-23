@@ -211,7 +211,7 @@ class _AcademyLessonScreenState extends ConsumerState<AcademyLessonScreen> {
         appBar: AppBar(),
         body: Padding(
           padding: const EdgeInsets.all(AppSpacing.gutter),
-          child: Center(child: Text(l10n.academyLessonUnavailable)),
+          child: Center(child: AcademyLessonGone(widget.lessonId)),
         ),
       );
     }

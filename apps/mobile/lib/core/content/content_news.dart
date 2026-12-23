@@ -27,9 +27,52 @@ class ContentNewsPreference extends Notifier<bool> {
   }
 }
 
-class ContentNewsSync extends ConsumerStatefulWidget {
-  const ContentNewsSync({required this.child, super.key});
+/// The kinds of news a user may turn off one by one, as the dashboard names
+/// them (NOTIFY_CATEGORIES in hosting/admin/news-campaigns.php).
+const contentNewsCategories = {
+  'academy': (ar: 'الأكاديمية والدروس', en: 'Academy and lessons'),
+  'library': (ar: 'المكتبة والمقالات', en: 'Library and articles'),
+  'worship': (ar: 'العبادة والمواسم', en: 'Worship and seasons'),
+  'app': (ar: 'جديد التطبيق', en: 'New in the app'),
+};
 
+/// The kinds this user turned off.
+final contentNewsMutedProvider =
+    NotifierProvider<ContentNewsMuted, Set<String>>(ContentNewsMuted.new);
+
+class ContentNewsMuted extends Notifier<Set<String>> {
+  static const key = 'contentNews.muted';
+  Future<void> _writes = Future.value();
+
+  @override
+  Set<String> build() => {
+    ...?ref
+        .watch(keyValueStoreProvider)
+        .getString(key)
+        ?.split(',')
+        .where(contentNewsCategories.containsKey),
+  };
+
+  Future<void> set(String category, {required bool muted}) {
+    state = {
+      for (final id in contentNewsCategories.keys)
+        if (id == category ? muted : state.contains(id)) id,
+    };
+    final value = state.join(',');
+    final store = ref.read(keyValueStoreProvider);
+    final write = _writes.then((_) => store.setString(key, value));
+    _writes = write.then<void>((_) {}, onError: (Object _, StackTrace _) {});
+    return write;
+  }
+}
+
+/// Minutes after midnight between which no news is shown; it waits.
+typedef QuietHours = ({int start, int end});
+
+class ContentNewsSync extends ConsumerStatefulWidget {
+  const ContentNewsSync({required this.quiet, required this.child, super.key});
+
+  final QuietHours quiet;
   final Widget child;
 
   @override
@@ -38,16 +81,14 @@ class ContentNewsSync extends ConsumerStatefulWidget {
 
 class _ContentNewsSyncState extends ConsumerState<ContentNewsSync> {
   late final AppLifecycleListener _lifecycle;
-  (bool, String)? _configuration;
+  (bool, String, String, QuietHours)? _configuration;
 
   @override
   void initState() {
     super.initState();
     _lifecycle = AppLifecycleListener(
       onResume: () {
-        if (_configuration case (final enabled, final language)) {
-          _sync(enabled, language);
-        }
+        if (_configuration case final configuration?) _sync(configuration);
       },
     );
   }
@@ -58,12 +99,16 @@ class _ContentNewsSyncState extends ConsumerState<ContentNewsSync> {
     super.dispose();
   }
 
-  Future<void> _sync(bool enabled, String language) async {
+  Future<void> _sync((bool, String, String, QuietHours) configuration) async {
+    final (enabled, language, muted, quiet) = configuration;
     if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
     try {
       await _channel.invokeMethod<void>('configure', {
         'enabled': enabled,
         'language': language,
+        'muted': [...muted.split(',').where((id) => id.isNotEmpty)],
+        'quietStart': quiet.start,
+        'quietEnd': quiet.end,
       });
     } on PlatformException {
       // The Android service will be retried on resume.
@@ -74,11 +119,15 @@ class _ContentNewsSyncState extends ConsumerState<ContentNewsSync> {
 
   @override
   Widget build(BuildContext context) {
-    final enabled = ref.watch(contentNewsProvider);
-    final language = Localizations.localeOf(context).languageCode;
-    if (_configuration != (enabled, language)) {
-      _configuration = (enabled, language);
-      _sync(enabled, language);
+    final configuration = (
+      ref.watch(contentNewsProvider),
+      Localizations.localeOf(context).languageCode,
+      ref.watch(contentNewsMutedProvider).join(','),
+      widget.quiet,
+    );
+    if (_configuration != configuration) {
+      _configuration = configuration;
+      _sync(configuration);
     }
     return widget.child;
   }
@@ -90,14 +139,16 @@ class ContentNewsTile extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final ar = Localizations.localeOf(context).languageCode == 'ar';
-    return SwitchListTile(
+    final enabled = ref.watch(contentNewsProvider);
+    final muted = ref.watch(contentNewsMutedProvider);
+    final main = SwitchListTile(
       title: Text(ar ? 'أخبار المحتوى' : 'Content news'),
       subtitle: Text(
         ar
             ? 'إشعارات المواسم والحلقات والميزات الجديدة'
             : 'Notifications for new seasons, episodes and features',
       ),
-      value: ref.watch(contentNewsProvider),
+      value: enabled,
       onChanged: (enabled) async {
         try {
           if (enabled &&
@@ -112,6 +163,26 @@ class ContentNewsTile extends ConsumerWidget {
           await ref.read(contentNewsProvider.notifier).set(enabled);
         }
       },
+    );
+    if (!enabled) return main;
+    return Column(
+      children: [
+        main,
+        for (final MapEntry(key: id, value: name)
+            in contentNewsCategories.entries)
+          SwitchListTile(
+            key: ValueKey('content-news-$id'),
+            dense: true,
+            contentPadding: const EdgeInsetsDirectional.only(
+              start: 32,
+              end: 16,
+            ),
+            title: Text(ar ? name.ar : name.en),
+            value: !muted.contains(id),
+            onChanged: (on) =>
+                ref.read(contentNewsMutedProvider.notifier).set(id, muted: !on),
+          ),
+      ],
     );
   }
 }

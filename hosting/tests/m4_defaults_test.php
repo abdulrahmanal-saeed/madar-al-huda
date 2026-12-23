@@ -182,7 +182,7 @@ $t = defaultsPublic($tampered);
 md(!isset($t['reading']) && !isset($t['qibla']) && !isset($t['calendar']) && !isset($t['prayer']), 'a stored value that fails the lists is dropped, not repaired');
 md(count(defaultsProblems($tampered)) >= 4, 'and the problems are all named for the owner');
 md(defaultsProject($base)['library']['defaults'] === $public && !isset(defaultsProject(['library' => ['defaults' => ['reading' => ['fontSize' => 999]]]])['library']), 'the feed projection');
-md(array_keys(defaultsStoreOf($base)) === ['reading', 'memorize', 'playback', 'prayer', 'qibla', 'calendar'], 'the store has no theme and no notification field at all');
+md(array_keys(defaultsStoreOf($base)) === ['reading', 'memorize', 'playback', 'prayer', 'qibla', 'reminders', 'calendar'], 'the store has no theme and no notification consent');
 
 // 9. The preview facts --------------------------------------------------------------------------------------------------------------------------
 $draft = defaultsCalendarSet($base, ['hijriAdjust' => '1', 'hidden' => [], 'overrides' => []]);
@@ -209,4 +209,21 @@ md($after['appearance'] === $withTheme['appearance'] && $after['notifications'] 
 $themeOnly = $after;
 $themeOnly['appearance']['theme'] = 'regular';
 md(defaultsStoreOf($themeOnly) === defaultsStoreOf($after) && defaultsPublic($themeOnly) === defaultsPublic($after), 'a theme change leaves the calendar defaults as they were');
+// ---- M6-06: where reminders on the phone begin (REQ-056) -------------------------------------------------------------------------------
+$set = static fn (array $in): array => defaultsSetSimple($base, 'reminders', defaultsRemindersValidate($in));
+$r = $set(['times' => ['wirdMinutes' => '20:15', 'beforePrayerMinutes' => '15', 'bedtimeMinutes' => ''], 'texts' => ['adhkar' => ['ar' => 'أذكارك بانتظارك', 'en' => 'Your adhkar are waiting']]]);
+md(defaultsPublic($r)['reminders'] === ['times' => ['wirdMinutes' => 1215], 'texts' => ['adhkar' => ['ar' => 'أذكارك بانتظارك', 'en' => 'Your adhkar are waiting']]], 'a time and a line reach readers; the app\'s own value is not stored');
+foreach ([['times' => ['adhan' => '1']], ['times' => ['wird' => 'true']], ['enabled' => true], ['texts' => ['dua' => ['ar' => 'x', 'en' => 'x']]]] as $i => $bad) mdrefused(fn () => defaultsRemindersValidate($bad), 'المدعومة');
+foreach ([['times' => ['wirdMinutes' => '24:00']], ['times' => ['wirdMinutes' => '1440']], ['times' => ['beforePrayerMinutes' => '90']]] as $i => $bad) { $no = false; try { defaultsRemindersValidate($bad); } catch (InvalidArgumentException) { $no = true; } md($no, "a time outside its range is refused ($i)"); }
+mdrefused(fn () => defaultsRemindersValidate(['texts' => ['kahf' => ['ar' => 'نص', 'en' => '']]]), 'معًا');
+mdrefused(fn () => defaultsRemindersValidate(['texts' => ['kahf' => ['ar' => 'https://x.y', 'en' => 'x']]]), 'روابط');
+$bad = $r;
+$bad['library']['defaults']['reminders']['times']['adhan'] = true;
+md(!isset(defaultsPublic($bad)['reminders']), 'a stored switch is dropped with the whole part, never passed on');
+md(defaultsM4Needs($r, $base) === ['reminder-defaults'], 'the preview says a newer app is needed');
+$dart = (string) file_get_contents(__DIR__ . '/../../apps/mobile/lib/features/reminders/domain/reminder_settings.dart');
+md(array_column(DEFAULTS_REMINDER_TIMES, 'default') === [15, 22 * 60 + 30, 21 * 60, 20 * 60, 23 * 60, 6 * 60], 'the shipped times');
+md(str_contains($dart, 'defaultWirdMinutes = 21 * 60') && str_contains($dart, 'defaultJourneyMinutes = 20 * 60') && str_contains((string) file_get_contents(__DIR__ . '/../../apps/mobile/lib/features/worship/domain/worship_moment.dart'), 'defaultBedtimeMinutes = 22 * 60 + 30'), 'the times shown as the app\'s are the app\'s');
+foreach (['ar' => 0, 'en' => 1] as $l => $i) { $arb = json_decode((string) file_get_contents(__DIR__ . "/../../apps/mobile/lib/core/localization/arb/app_$l.arb"), true);
+    md(array_column(DEFAULTS_REMINDER_TEXTS, $i) === [$arb['reminderPrayerBody'], $arb['reminderIqamaBody'], $arb['reminderAfterBody'], $arb['reminderAdhkarBody'], $arb['reminderKahfBody']], "and so are the lines ($l)"); }
 echo "m4 defaults (REQ-017/018/021/023/024/052): all checks passed\n";

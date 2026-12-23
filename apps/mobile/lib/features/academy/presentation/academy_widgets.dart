@@ -5,12 +5,15 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/localization/l10n_extension.dart';
+import '../../../core/routing/app_routes.dart';
+import '../../../core/routing/app_sections.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/app_style.dart';
 import '../../../core/widgets/icon_badge.dart';
 import '../../../core/widgets/madar_loader.dart';
 import '../../../core/widgets/responsive_content.dart';
 import '../data/academy_data.dart';
+import '../data/academy_made_data.dart';
 import '../domain/academy_models.dart';
 
 /// Page frame shared by the Academy's browsing screens: loads the catalog and
@@ -90,6 +93,50 @@ class AcademyRetry extends ConsumerWidget {
       retryKey: const ValueKey('academy-retry'),
       onRetry: onRetry ?? () => ref.invalidate(academyCatalogProvider),
     ),
+  );
+}
+
+/// The lessons already looked for again in this run of the app.
+final _askedAgainProvider = Provider<Set<String>>((_) => {});
+
+/// In place of a lesson that is not there: withdrawn, or newer than the copy
+/// on this phone, as when a notification announces it. The catalog is asked
+/// for once more; the Academy itself stays one tap away.
+class AcademyLessonGone extends ConsumerStatefulWidget {
+  const AcademyLessonGone(this.lessonId, {super.key});
+
+  final String lessonId;
+
+  @override
+  ConsumerState<AcademyLessonGone> createState() => _AcademyLessonGoneState();
+}
+
+class _AcademyLessonGoneState extends ConsumerState<AcademyLessonGone> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !ref.read(_askedAgainProvider).add(widget.lessonId)) {
+        return;
+      }
+      ref
+        ..invalidate(academyCatalogProvider)
+        ..invalidate(academyMadeProvider);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => Column(
+    key: const ValueKey('academy-lesson-gone'),
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Text(context.l10n.academyLessonUnavailable, textAlign: TextAlign.center),
+      const SizedBox(height: AppSpacing.lg),
+      FilledButton(
+        onPressed: () => context.go(AppRoutes.academy),
+        child: Text(AppSection.academy.title(context.l10n)),
+      ),
+    ],
   );
 }
 

@@ -65,6 +65,8 @@ function m4PreviewTargets(): array
             'proof' => ['data' => ['hosting/tests/campaigns_test.php'], 'behaviour' => $dart('test/core/config/campaign_runtime_test.dart')]],
         'screen-layout/1' => ['surface' => 'The arrangement of a screen or of the main tabs inside the signed design release, shown by the app itself in its private preview', 'claims' => ['data' => 'proven', 'wording' => $none, 'behaviour' => 'partial', 'layout' => $none],
             'proof' => ['data' => ['hosting/tests/screens_test.php'], 'behaviour' => $dart('test/core/config/screen_layout_test.dart')]],
+        'news-campaign/1' => ['surface' => 'A notification: its text in both languages, picture, destination, audience and every time it goes out', 'claims' => ['data' => 'proven', 'wording' => $none, 'behaviour' => $none, 'layout' => $none],
+            'proof' => ['data' => ['hosting/tests/news_campaigns_test.php']]],
         'content-news/1' => ['surface' => 'Content notification text, destination and audience', 'claims' => ['data' => 'proven', 'wording' => $none, 'behaviour' => $none, 'layout' => $none],
             'proof' => ['data' => ['hosting/tests/m1_publish_gate_test.php']]],
     ];
@@ -155,6 +157,7 @@ function m4PreviewPolicy(): array
         // M5-06: seen in the same private preview.
         'screen|publish' => $row('screen-layout/1', $simulation, 'ترتيب شاشة واحدة أو التبويبات فوق المنشور الآن، كما يعرضه التطبيق في معاينته الخاصة', ['data'], 'declared', false, $layout),
         'screen|withdraw' => $row('screen-layout/1', $simulation, 'الترتيب الأصلي الموجود في التطبيق', ['data'], 'never', true, $layout),
+        'news.campaign|publish' => $row('news-campaign/1', $simulation, 'نص الإشعار وصورته ووجهته وجمهوره وكل مواعيده كما ستُرسل', ['data'], 'declared', false, 'شكل الإشعار على كل هاتف؛ وما خرج لا يمكن سحبه'),
         'content.news|publish' => $row('content-news/1', $simulation, 'نص الإشعار ووجهته وجمهوره كما سيُرسل', ['data'], 'never', false, 'شكل الإشعار على الجهاز؛ والإشعار المرسل لا يمكن سحبه'),
     ];
 }
@@ -325,6 +328,8 @@ function m4ReleaseNeeds(): array
             'needs' => 'قارئ يقرأ library.defaults.prayer ويطبّقها فقط لمن لا يملك طريقة محفوظة', 'guard' => 'طرق التطبيق المعروفة فقط، وجهة الدولة أو الطريقتان العامّتان؛ مقابلة بمخرجات مثبّتة؛ لا موقع يُرفع', 'proof' => 'hosting/tests/m4_defaults_test.php', 'reader' => 'test/core/managed_feeds_test.dart'],
         ['id' => 'qibla-guidance', 'capability' => 'سطر إرشاد للقبلة', 'shippedToday' => 'نصوص الإرشاد داخل التطبيق ولا تُقرأ من التغذية',
             'needs' => 'قارئ يعرض نص الإرشاد من library.defaults.qibla', 'guard' => 'نص عادي فقط بلا روابط؛ لا حقل لاتجاه أو إحداثيات أو مستشعر؛ حساب الاتجاه لا يُمسّ', 'proof' => 'hosting/tests/m4_defaults_test.php', 'reader' => 'test/core/managed_feeds_screens_test.dart'],
+        ['id' => 'reminder-defaults', 'capability' => 'الأوقات التي تبدأ بها تذكيرات الجهاز، وسطر قصير من نصوص التطبيق فيها', 'shippedToday' => 'أوقات ونصوص ثابتة في التطبيق، وكل التذكيرات مقفولة حتى يشغّلها المستخدم',
+            'needs' => 'قارئ يبدأ بها لمن لم يحفظ إعدادات تذكيراته بعد (نسخة Play 9)', 'guard' => 'لا حقل يشغّل تذكيرًا؛ المحفوظ على الجهاز يبقى كما هو؛ لا آية ولا ذكر ولا حديث من هنا', 'proof' => 'hosting/tests/m4_defaults_test.php', 'reader' => 'test/core/managed_feeds_test.dart'],
         ['id' => 'calendar-overrides', 'capability' => 'تعديل التاريخ الهجري بيوم أو يومين وتواريخ مناسبات بعد الرؤية وإخفاء مناسبة', 'shippedToday' => 'التقويم أم القرى ثابت في التطبيق؛ يقرأ فقط تواريخ رحلة رمضان (app.ramadan)',
             'needs' => 'قارئ يطبّق library.defaults.calendar على التاريخ والمناسبات دون المساس بثيم رمضان', 'guard' => 'الاستثناء ضمن يومين من حساب أم القرى؛ تواريخ رحلة رمضان خلال ثلاثة أيام؛ لا علاقة بالثيم ولا بالإشعارات', 'proof' => 'hosting/tests/m4_defaults_test.php', 'reader' => 'test/core/managed_feeds_test.dart'],
         ['id' => 'zakat-presets', 'capability' => 'أساس النصاب (ذهب أو فضة) وسعر مرجعي بمصدره وعملته وتاريخه ومدة صلاحيته', 'shippedToday' => 'يكتب المستخدم أسعار الجرام بنفسه؛ لا مصدر سعر في التطبيق ولا قراءة من التغذية',

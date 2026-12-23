@@ -63,7 +63,8 @@ class MainActivity : AudioServiceActivity() {
             when (call.method) {
                 "configure" -> {
                     ContentNews.configure(this, call.argument<Boolean>("enabled") == true,
-                        call.argument<String>("language") ?: "ar")
+                        call.argument<String>("language") ?: "ar", call.argument<List<String>>("muted"),
+                        call.argument<Int>("quietStart"), call.argument<Int>("quietEnd"))
                     result.success(null)
                 }
                 "permission" -> {

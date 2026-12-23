@@ -21,7 +21,7 @@ function defaultsStays(): array
         'تقدّم الحفظ والعلامات وآخر موضع في المصحف',
         'اتجاه القبلة (حسابه هندسي ولا يُعدَّل هنا) وقراءة البوصلة',
         'ثيم رمضان والزينة الموسمية (M3): قرار منفصل لا يتغير بتغيير التقويم',
-        'موافقة الإشعارات والتذكيرات وأوقاتها: لا يمسّها شيء هنا',
+        'موافقة الإشعارات، وتشغيل أي تذكير أو إيقافه: للمستخدم وحده. ومن حفظ إعدادات تذكيراته تبقى أوقاته كما هي',
         'النصوص الثابتة والآيات والأذكار ومنطق الدرجات',
     ];
 }
@@ -45,6 +45,7 @@ function defaultsM4Needs(array $draft, ?array $published): array
     if (m4PreviewCanonical([$was['reading'], $was['memorize'], $was['playback']]) !== m4PreviewCanonical([$now['reading'], $now['memorize'], $now['playback']])) $needs[] = 'reader-defaults';
     if (m4PreviewCanonical($was['prayer']) !== m4PreviewCanonical($now['prayer'])) $needs[] = 'regional-prayer-defaults';
     if (m4PreviewCanonical($was['qibla']) !== m4PreviewCanonical($now['qibla'])) $needs[] = 'qibla-guidance';
+    if (m4PreviewCanonical($was['reminders']) !== m4PreviewCanonical($now['reminders'])) $needs[] = 'reminder-defaults';
     if (m4PreviewCanonical($was['calendar']) !== m4PreviewCanonical($now['calendar'])) $needs[] = 'calendar-overrides';
     return $needs;
 }
@@ -92,8 +93,8 @@ function defaultsM4Changes(array $draft, ?array $published, ?string $today = nul
     $ramadanAfter = $draft['app']['ramadan'] ?? null;
     return [
         'today' => defaultsM4Today($draft, $published, $today),
-        'values' => ['before' => ['reading' => $before['reading'], 'memorize' => $before['memorize'], 'playback' => $before['playback'], 'qibla' => $before['qibla']],
-            'after' => ['reading' => $after['reading'], 'memorize' => $after['memorize'], 'playback' => $after['playback'], 'qibla' => $after['qibla']]],
+        'values' => ['before' => ['reading' => $before['reading'], 'memorize' => $before['memorize'], 'playback' => $before['playback'], 'qibla' => $before['qibla'], 'reminders' => $before['reminders']],
+            'after' => ['reading' => $after['reading'], 'memorize' => $after['memorize'], 'playback' => $after['playback'], 'qibla' => $after['qibla'], 'reminders' => $after['reminders']]],
         'personas' => $personas,
         'regions' => $regions,
         'occasions' => $occasions,

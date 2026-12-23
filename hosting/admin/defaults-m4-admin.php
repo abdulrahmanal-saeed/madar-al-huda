@@ -12,7 +12,7 @@ require_once __DIR__ . '/defaults-m4.php';
  */
 
 const DF_M4_ACTIONS = ['df_publish_preview', 'df_cancel', 'df_reading_save', 'df_memorize_save', 'df_playback_save', 'df_prayer_set', 'df_prayer_remove',
-    'df_qibla_save', 'df_calendar_save', 'df_override_set', 'df_override_remove', 'df_simulate'];
+    'df_qibla_save', 'df_calendar_save', 'df_reminders_save', 'df_override_set', 'df_override_remove', 'df_simulate'];
 
 function dfM4Handles(string $action): bool
 {
@@ -66,6 +66,14 @@ function dfM4Action(PDO $db, array $user, string $action): array
             $values = defaultsQiblaValidate(['guidanceAr' => field('guidance_ar'), 'guidanceEn' => field('guidance_en')]);
             $draft(static fn (array $p): array => defaultsSetSimple($p, 'qibla', $values));
             return ['notice' => $saved . ' اتجاه القبلة لا يتغيّر.'];
+        case 'df_reminders_save':
+            if (getenv('MADAR_M6') !== '1') throw new InvalidArgumentException('بداية التذكيرات غير مفعّلة على هذا الخادم بعد.');
+            $times = $texts = [];
+            foreach (array_keys(DEFAULTS_REMINDER_TIMES) as $k) $times[$k] = field('time_' . $k);
+            foreach (array_keys(DEFAULTS_REMINDER_TEXTS) as $k) $texts[$k] = ['ar' => field("text_{$k}_ar"), 'en' => field("text_{$k}_en")];
+            $values = defaultsRemindersValidate(['times' => $times, 'texts' => $texts]);
+            $draft(static fn (array $p): array => defaultsSetSimple($p, 'reminders', $values));
+            return ['notice' => $saved . ' لا يشغّل هذا أي تذكير على أي هاتف.'];
         case 'df_calendar_save':
             $adjust = field('hijri_adjust');
             $hidden = dfM4List('hidden');
@@ -106,6 +114,23 @@ function dfM4Action(PDO $db, array $user, string $action): array
                 'hijri' => defaultsM4Today($draftPayload, $published, $today), 'occasions' => defaultsOccasionDates($draftPayload, $today),
                 'prayer' => defaultsPrayerFor($draftPayload, $country === '' ? 'EG' : $country)];
     }
+}
+
+/** M6-06: where the reminders on the phone begin. The user turns each one on; nothing here can. */
+function dfM4Reminders(array $mine, string $rev): void
+{
+    ?>
+    <section class="panel" id="df-reminders">
+      <h2><?= e(m2L('بداية تذكيرات الجهاز', 'Starting points of the phone’s reminders')) ?></h2>
+      <p><?= e(m2L('كل التذكيرات مقفولة حتى يشغّلها المستخدم على هاتفه، ولا يستطيع أحد تشغيلها من هنا. الأوقات تصل لمن لم يحفظ إعدادات تذكيراته بعد، ومن حفظها تبقى له. تقرؤها نسخة 9 وما بعدها.', 'Every reminder is off until the user turns it on, and nobody can turn one on from here. The times reach those who have not saved their reminder settings; those who did keep theirs. Read from version 9 on.')) ?></p>
+      <form method="post"><?php controls('df_reminders_save'); echo $rev; ?>
+        <?php foreach (DEFAULTS_REMINDER_TIMES as $k => $rule): $now = $mine['times'][$k] ?? null; $clock = $rule['max'] === 1439; ?><label><?= e(m2L(...DEFAULTS_REMINDER_NAMES[$k])) ?> <input type="<?= $clock ? 'time' : 'number' ?>" name="time_<?= e($k) ?>" dir="ltr"<?= $clock ? '' : ' min="' . $rule['min'] . '" max="' . $rule['max'] . '"' ?> value="<?= e((string) (is_int($now) ? ($clock ? defaultsClock($now) : $now) : '')) ?>"> <small><?= e(m2L('في التطبيق: ', 'In the app: ')) ?><bdi dir="ltr"><?= e((string) ($clock ? defaultsClock($rule['default']) : $rule['default'])) ?></bdi></small></label><?php endforeach; ?>
+        <h3><?= e(m2L('السطر الثاني في الإشعار', 'The notification’s second line')) ?></h3>
+        <p><small><?= e(m2L('كلام التطبيق فقط. الأدعية والآيات والأحاديث تأتي من مصادرها المراجعة ولا تُكتب هنا. الفارغ يستخدم نص التطبيق.', 'The app’s own wording only. Supplications, verses and hadith come from their reviewed sources and are not written here. Empty uses the app’s text.')) ?></small></p>
+        <?php foreach (DEFAULTS_REMINDER_TEXTS as $k => $shipped): foreach (['ar' => ['عربي', 'Arabic', 'rtl'], 'en' => ['إنجليزي', 'English', 'ltr']] as $l => $n): ?><label><?= e(m2L(...DEFAULTS_REMINDER_NAMES[$k]) . ' — ' . m2L($n[0], $n[1])) ?> <input name="text_<?= e($k) ?>_<?= $l ?>" dir="<?= $n[2] ?>" lang="<?= $l ?>" maxlength="<?= DEFAULTS_REMINDER_TEXT_MAX ?>" placeholder="<?= e($shipped[$l === 'ar' ? 0 : 1]) ?>" value="<?= e((string) ($mine['texts'][$k][$l] ?? '')) ?>"></label><?php endforeach; endforeach; ?>
+        <button><?= e(m2L('حفظ في المسودة', 'Save to the draft')) ?></button></form>
+    </section>
+    <?php
 }
 
 // ---- The page -------------------------------------------------------------------------------------------------------------------------------
@@ -173,6 +198,7 @@ function dfM4View(PDO $db, array $user, ?array $result): void
         <label>إرشاد بالإنجليزية <input name="guidance_en" dir="ltr" maxlength="<?= DEFAULTS_GUIDANCE_MAX ?>" value="<?= e((string) ($store['qibla']['guidanceEn'] ?? '')) ?>"></label>
         <button>حفظ في المسودة</button></form>
     </section>
+    <?php if (getenv('MADAR_M6') === '1') dfM4Reminders($store['reminders'], $rev); ?>
     <section class="panel">
       <h2>التقويم الهجري والمناسبات</h2>
       <p>التقويم هو تقويم أم القرى. يمكنك إزاحة التاريخ يومًا أو يومين، وإخفاء مناسبة، وتحديد تاريخ مناسبة لسنة بعينها بعد الرؤية (ضمن يومين من الحساب). شهر المناسبة ويومها ثابتان. هذا منفصل عن ثيم رمضان وعن الإشعارات.</p>

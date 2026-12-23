@@ -114,7 +114,7 @@ class _LessonState extends ConsumerState<AcademyMadeLessonScreen> {
       return _message(const MadarLoader());
     }
     final node = outline.nodes[widget.lessonId];
-    if (node == null) return _message(Text(l10n.academyLessonUnavailable));
+    if (node == null) return _message(AcademyLessonGone(widget.lessonId));
     if (!standing.isOpen(node.id)) {
       return Scaffold(
         appBar: AppBar(title: Text(node.name(l10n.localeName))),

@@ -240,5 +240,5 @@ r5(m4PreviewPublication(JRN_CONTROL_DOMAIN, jrnControlAction('restore'), $rest['
 $table = m4PreviewActionTable();
 $byKey = [];
 foreach ($table as $row) $byKey[$row['domain'] . '|' . $row['action']] = $row;
-r5(count($table) === count(m4PreviewPolicy()) && count($table) === 46 && $byKey['library.content|publish']['visual'] === 'declared' && $byKey['journeys.control|publish']['visual'] === 'declared' && $byKey['journeys.control|rollback']['visual'] === 'revert' && $byKey['academy.curriculum|publish']['release'] !== '', 'the action table lists 46 actions (44 of M4 and M5, and 2 of the website, M6-01), the visual gate and the releases that are needed');
+r5(count($table) === count(m4PreviewPolicy()) && count($table) === 47 && isset($byKey['news.campaign|publish']) && $byKey['library.content|publish']['visual'] === 'declared' && $byKey['journeys.control|publish']['visual'] === 'declared' && $byKey['journeys.control|rollback']['visual'] === 'revert' && $byKey['academy.curriculum|publish']['release'] !== '', 'the action table lists 47 actions (44 of M4 and M5, 2 of the website, M6-01, and the notification, M6-06), the visual gate and the releases that are needed');
 echo "m4 r05 (1-4: draft identity, preview invalidation, global switch integrity, visual-change gate): all checks passed\n";
