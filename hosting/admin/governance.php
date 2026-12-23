@@ -7,7 +7,7 @@ declare(strict_types=1);
  */
 
 /** Sections only the owner manages. */
-const OWNER_SECTIONS = ['appearance', 'app_settings', 'widget_content', 'library_sections', 'reciters', 'releases', 'users', 'audit', 'reports', 'chatgpt', 'cloud', 'tafsir_journey', 'journeys', 'design_studio', 'm3_release', 'pilot', 'library_catalog', 'media_center', 'publication', 'campaigns', 'screens', 'app_look', 'site', 'notifications', 'quran_catalog', 'defaults_catalog', 'worship_catalog'];
+const OWNER_SECTIONS = ['appearance', 'app_settings', 'widget_content', 'library_sections', 'reciters', 'releases', 'users', 'audit', 'reports', 'chatgpt', 'cloud', 'tafsir_journey', 'journeys', 'design_studio', 'm3_release', 'pilot', 'library_catalog', 'media_center', 'publication', 'campaigns', 'screens', 'app_look', 'site', 'notifications', 'ops_health', 'quran_catalog', 'defaults_catalog', 'worship_catalog'];
 
 /** Actions and the roles allowed to take them. */
 const ACTION_ROLES = [
@@ -134,6 +134,7 @@ const ACTION_ROLES = [
     'ntf_new' => ['owner'], 'ntf_save' => ['owner'], 'ntf_template' => ['owner'], 'ntf_delete' => ['owner'], 'ntf_preview' => ['owner'], 'ntf_send' => ['owner'], 'ntf_cancel' => ['owner'], 'ntf_stop' => ['owner'], 'ntf_again' => ['owner'],
     'sup_save' => ['owner'], 'sup_note' => ['owner'], 'sup_draft' => ['owner'], 'sup_send' => ['owner'], 'sup_link' => ['owner'], 'sup_unlink' => ['owner'], 'sup_code' => ['owner'], 'sup_confirm' => ['owner'], 'sup_step' => ['owner'], 'sup_finish' => ['owner'],
     'site_page_new' => ['owner'], 'site_page_delete' => ['owner'], 'site_downloads_save' => ['owner'], 'site_page_save' => ['owner'], 'site_block_add' => ['owner'], 'site_block_save' => ['owner'], 'site_block_do' => ['owner'], 'site_menu_save' => ['owner'], 'site_identity_save' => ['owner'], 'site_help_save' => ['owner'], 'site_question_save' => ['owner'], 'site_question_do' => ['owner'], 'site_contact_save' => ['owner'], 'site_search_page' => ['owner'], 'site_search_articles' => ['owner'], 'site_search_save' => ['owner'], 'site_legal_save' => ['owner'], 'site_legal_approve' => ['owner'], 'site_restore' => ['owner'], 'site_preview' => ['owner'], 'site_publish' => ['owner'], 'site_switch_preview' => ['owner'], 'site_switch' => ['owner'], 'site_rewrite' => ['owner'],
+    'ops_check' => ['owner'],
     'pub_preview' => ['owner'], 'pub_schedule' => ['owner'], 'pub_cancel' => ['owner'], 'pub_stop_preview' => ['owner'], 'pub_stop' => ['owner'], 'pub_reuse' => ['owner'],
     'media_upload_start' => ['owner'], 'media_upload_chunk' => ['owner'], 'media_upload_finish' => ['owner'], 'media_upload_cancel' => ['owner'], 'media_meta' => ['owner'], 'media_optimize' => ['owner'],
     'media_replace_preview' => ['owner'], 'media_replace_apply' => ['owner'], 'media_replace_undo' => ['owner'], 'media_hold_preview' => ['owner'], 'media_hold_apply' => ['owner'], 'media_restore' => ['owner'], 'media_links' => ['owner'],
@@ -403,6 +404,7 @@ const AUDIT_ACTIONS = [
     'ntf_new' => 'إنشاء مسودة إشعار أو نسخها', 'ntf_save' => 'حفظ مسودة إشعار', 'ntf_template' => 'حفظ قالب إشعار', 'ntf_delete' => 'حذف مسودة أو قالب إشعار', 'ntf_preview' => 'معاينة إشعار (لم يُرسل)', 'ntf_send' => 'اعتماد إرسال إشعار أو موعده', 'ntf_cancel' => 'إلغاء موعد إشعار أو سلسلة', 'ntf_stop' => 'إيقاف ظهور إشعار لمن لم يصله', 'ntf_again' => 'إعادة محاولة إرسال إشعار',
     'sup_save' => 'تعديل حالة بلاغ أو أولويته', 'sup_note' => 'ملاحظة داخلية على بلاغ', 'sup_draft' => 'حفظ مسودة رد على بلاغ (لم يُرسل)', 'sup_send' => 'إرسال رد لصاحب بلاغ', 'sup_link' => 'ربط بلاغ بمشكلة', 'sup_unlink' => 'فك بلاغ من مشكلة', 'sup_code' => 'إرسال رمز إثبات الملكية', 'sup_confirm' => 'تسجيل إثبات ملكية حساب', 'sup_step' => 'تسجيل خطوة في طلب خصوصية', 'sup_finish' => 'إنهاء طلب خصوصية',
     'site_preview' => 'معاينة نشر في الموقع (لم يُنفذ)', 'site_publish' => 'نشر أو سحب جزء من الموقع', 'site_switch_preview' => 'مراجعة تشغيل الموقع أو إيقافه (لم يُنفذ)', 'site_switch' => 'تشغيل الموقع أو إيقافه', 'site_rewrite' => 'إعادة كتابة ملف الموقع من المنشور',
+    'ops_check' => 'فحص صحة المشروع الآن',
     'pub_preview' => 'معاينة موعد نشر', 'pub_schedule' => 'تحديد موعد نشر', 'pub_cancel' => 'إلغاء موعد نشر', 'pub_stop_preview' => 'معاينة إيقاف عنصر معروض', 'pub_stop' => 'إيقاف عنصر معروض قبل نهايته', 'pub_reuse' => 'إعادة عنصر من موعد سابق إلى المسودة',
     'media_scan' => 'فحص الوسائط', 'media_verify' => 'فحص بصمات الوسائط', 'media_folder' => 'تغيير مجلد عرض لملف', 'media_file' => 'فتح ملف من مركز الوسائط',
     'media_upload_start' => 'بدء رفع ملف لمركز الوسائط', 'media_upload_chunk' => 'رفع جزء من ملف وسائط', 'media_upload_finish' => 'إنهاء رفع ملف لمركز الوسائط', 'media_upload_cancel' => 'إلغاء رفع ملف وسائط',

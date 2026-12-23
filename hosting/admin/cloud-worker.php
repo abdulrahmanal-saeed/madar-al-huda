@@ -16,17 +16,22 @@ try {
     if (!is_file(storage().'/library.sqlite3')) throw new RuntimeException('Production database missing');
     $db = database();
     if (m1Enabled()) m1Log($db, 0, 'cloud.worker', '');
+    require_once __DIR__ . '/ops-worker.php';
+    opsWorkerStart($db, 'cloud');
     if ($migrate) cloudWithWorkerLock(fn()=>cloudScanExistingBackups($db,'cron',50));
     while (time()-$started < $maxSeconds && count($done)<$max) {
         $batch = cloudWorkerTick($db,1,$schedule);
         if (!$batch) break;
         array_push($done,...$batch);
     }
+    opsWorkerEnd($db, 'cloud', array_filter($done, static fn (array $j): bool => ($j['status'] ?? '') !== 'done') === []);
     echo json_encode(['ok'=>true,'done'=>$done,'count'=>count($done)],JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)."\n";
 } catch (InvalidArgumentException $e) {
+    if (isset($db) && function_exists('opsWorkerEnd')) opsWorkerEnd($db, 'cloud', false);
     echo json_encode(['ok'=>false,'message'=>cloudSafeErrorLabel($e->getMessage())],JSON_UNESCAPED_UNICODE)."\n";
     exit(2);
 } catch (Throwable $e) {
+    if (isset($db) && function_exists('opsWorkerEnd')) opsWorkerEnd($db, 'cloud', false);
     fwrite(STDERR,cloudFailureText($e)."\n");
     exit(1);
 }

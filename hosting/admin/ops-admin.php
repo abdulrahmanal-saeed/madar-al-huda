@@ -1,0 +1,25 @@
+<?php
+declare(strict_types=1);
+
+require_once __DIR__ . '/ops-health-view.php';
+
+/* M7: one door for the monitoring pages: which exist, what each does with a posted action, and which view it draws. */
+
+/** The pages and their titles; empty while M7 is off. */
+function opsPages(): array { return opsEnabled() ? OPS_PAGES : []; }
+
+function opsHandles(string $action): bool { return str_starts_with($action, 'ops_'); }
+
+/** @return array{notice: string, to: string} */
+function opsAction(PDO $db, array $user, string $action, string $section): array
+{
+    if (!opsEnabled()) throw new InvalidArgumentException(m2L('المراقبة غير مفعّلة على هذا الخادم.', 'Monitoring is not turned on on this server.'));
+    opsTables($db);
+    if (opsHealthHandles($action)) return ['notice' => opsHealthAction($db, $user, $action), 'to' => opsLink('ops_health')];
+    throw new InvalidArgumentException(m2L('الإجراء غير متاح.', 'This action is not available.'));
+}
+
+function opsView(PDO $db, array $user, string $section): void
+{
+    match ($section) { 'ops_health' => opsHealthView($db, $user) };
+}
