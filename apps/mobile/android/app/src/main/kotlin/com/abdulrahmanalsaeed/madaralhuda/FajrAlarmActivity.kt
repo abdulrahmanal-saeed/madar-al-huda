@@ -86,7 +86,11 @@ class FajrAlarmActivity : Activity(), SensorEventListener {
      */
     private fun startSound(accepted: Boolean, tries: Int) {
         when {
-            FajrAlarmService.ringing -> build()
+            FajrAlarmService.ringing -> {
+                // Android may ignore the change until a screen is showing.
+                FajrAlarm.raiseVolume(this)
+                build()
+            }
             // Stopped from the notice, or refused again: the notice keeps ringing.
             tries >= 25 || (!accepted && FajrAlarm.refused(this) == null) -> finish()
             else -> {

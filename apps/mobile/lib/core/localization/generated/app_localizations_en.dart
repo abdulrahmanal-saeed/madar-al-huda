@@ -4482,6 +4482,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get fajrAlarmSound => 'Sound';
 
   @override
+  String get fajrAlarmLoud => 'Loud alarm';
+
+  @override
+  String get fajrAlarmFullVolume => 'Ring at full volume';
+
+  @override
+  String get fajrAlarmFullVolumeHint =>
+      'Rings at the loudest level even when the phone is on silent, then puts your volume back. Do Not Disturb may block it if it doesn’t allow alarms.';
+
+  @override
   String get fajrAlarmTone => 'A short repeating tone';
 
   @override

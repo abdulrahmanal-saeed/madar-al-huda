@@ -3316,6 +3316,12 @@
   "@fajrAlarmSound": {
     "description": "Heading"
   },
+  "fajrAlarmLoud": "Loud alarm",
+  "@fajrAlarmLoud": {"description":"Alarm sound choice: a strong, insistent tone."},
+  "fajrAlarmFullVolume": "Ring at full volume",
+  "@fajrAlarmFullVolume": {"description":"Switch that raises the alarm volume while it rings."},
+  "fajrAlarmFullVolumeHint": "Rings at the loudest level even when the phone is on silent, then puts your volume back. Do Not Disturb may block it if it doesn’t allow alarms.",
+  "@fajrAlarmFullVolumeHint": {"description":"What full volume does."},
   "fajrAlarmTone": "A short repeating tone",
   "@fajrAlarmTone": {
     "description": "Alarm sound"

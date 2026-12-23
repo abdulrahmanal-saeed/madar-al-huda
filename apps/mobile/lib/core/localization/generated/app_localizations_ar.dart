@@ -4468,6 +4468,16 @@ class AppLocalizationsAr extends AppLocalizations {
   String get fajrAlarmSound => 'الصوت';
 
   @override
+  String get fajrAlarmLoud => 'منبه قوي';
+
+  @override
+  String get fajrAlarmFullVolume => 'رفع الصوت لأقصى درجة';
+
+  @override
+  String get fajrAlarmFullVolumeHint =>
+      'يرن بأعلى صوت حتى لو كان الهاتف صامتًا، ثم يعود مستوى الصوت كما كان. وضع عدم الإزعاج قد يمنعه إذا لم يسمح بالمنبّهات.';
+
+  @override
   String get fajrAlarmTone => 'نغمة قصيرة متكررة';
 
   @override

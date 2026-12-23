@@ -45,6 +45,7 @@ internal object WorshipAlarms {
 
     /** The app's own short tone, always there to fall back on. */
     const val TONE = "worship_tone"
+    const val LOUD_TONE = "alarm_loud"
     private const val DELAY_LIMIT = 180_000L
     private val attributes = AudioAttributes.Builder()
         .setUsage(AudioAttributes.USAGE_ALARM)
@@ -267,6 +268,7 @@ internal object WorshipAlarms {
         "adhan_makkah" -> R.raw.adhan_makkah
         "adhan_fajr" -> R.raw.adhan_fajr
         TONE -> R.raw.worship_tone
+        LOUD_TONE -> R.raw.alarm_loud
         else -> 0
     }
 

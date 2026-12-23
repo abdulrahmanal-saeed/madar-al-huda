@@ -76,16 +76,26 @@ void main() {
       expect(const FajrAlarm(on: true, days: {}).upcoming(on, now), isEmpty);
     });
 
-    test('at Fajr every day, and never a time that has passed', () {
-      final times = const FajrAlarm(on: true).upcoming(on, now, ahead: 6);
-      expect(times, hasLength(7));
-      expect(times.first, slot(now, PrayerSlot.fajr));
-      final later = times.first.add(const Duration(seconds: 1));
-      expect(
-        const FajrAlarm(on: true).upcoming(on, later, ahead: 6).first,
-        times[1],
-      );
-    });
+    test(
+      'half an hour before Fajr every day, and never a time that has passed',
+      () {
+        final times = const FajrAlarm(on: true).upcoming(on, now, ahead: 6);
+        expect(times, hasLength(7));
+        expect(
+          times.first,
+          slot(now, PrayerSlot.fajr).subtract(const Duration(minutes: 30)),
+        );
+        expect(
+          const FajrAlarm(time: FajrAlarmTime.atFajr).timeOn(on(now)),
+          slot(now, PrayerSlot.fajr),
+        );
+        final later = times.first.add(const Duration(seconds: 1));
+        expect(
+          const FajrAlarm(on: true).upcoming(on, later, ahead: 6).first,
+          times[1],
+        );
+      },
+    );
 
     test('before Fajr and before sunrise', () {
       final day = DateTime.utc(2026, 12, 22, 12);
@@ -122,6 +132,7 @@ void main() {
       minutes: 40,
       days: {5, 6},
       sound: FajrAlarmSound.makkah,
+      fullVolume: false,
       gradual: false,
       task: FajrAlarmTask.shake,
       snoozes: 3,
@@ -131,7 +142,8 @@ void main() {
     for (final bad in [null, '', 'x', '[]', '{"minutes":900,"days":[9]}']) {
       final read = FajrAlarm.decode(bad);
       expect(read.on, isFalse);
-      expect(read.minutes, 15);
+      expect(read.minutes, 30);
+      expect(read.fullVolume, isTrue);
     }
   });
 
@@ -186,6 +198,8 @@ void main() {
       final plan = phone.plans.last!;
       expect(plan['times'], hasLength(greaterThan(40)));
       expect(plan['task'], 'none');
+      expect(plan['sound'], 'alarm_loud');
+      expect(plan['fullVolume'], isTrue);
       final texts = plan['texts']! as Map<String, String>;
       expect(texts.values.every((text) => text.trim().isNotEmpty), isTrue);
       expect(store.getString(FajrAlarmController.key), contains('"on":true'));
@@ -217,7 +231,12 @@ void main() {
       await open(
         tester,
         _Phone(allowed: false, volume: 0),
-        saved: {FajrAlarmController.key: const FajrAlarm(on: true).encode()},
+        saved: {
+          FajrAlarmController.key: const FajrAlarm(
+            on: true,
+            fullVolume: false,
+          ).encode(),
+        },
       );
       expect(find.text(en.fajrAlarmNeedsNotices), findsOneWidget);
       expect(find.text(en.fajrAlarmNeedsExact), findsOneWidget);
@@ -230,7 +249,7 @@ void main() {
       await open(tester, phone);
       await tester.tap(find.byKey(const Key('fajr-alarm-try')));
       await tester.pumpAndSettle();
-      expect(phone.trials.single['sound'], 'worship_tone');
+      expect(phone.trials.single['sound'], 'alarm_loud');
       expect(phone.trials.single['times'], isEmpty);
       expect(phone.plans.whereType<Map<String, Object?>>(), isEmpty);
     });

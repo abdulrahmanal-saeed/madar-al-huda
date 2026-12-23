@@ -202,7 +202,7 @@ class _FajrAlarmScreenState extends ConsumerState<FajrAlarmScreen> {
                       text: l10n.fajrAlarmNeedsScreen,
                       onAllow: () => device?.openFullScreenSettings(),
                     ),
-                  if (status.volume == 0)
+                  if (status.volume == 0 && !alarm.fullVolume)
                     _Notice(
                       key: const Key('fajr-alarm-no-volume'),
                       icon: Icons.volume_off_outlined,
@@ -285,6 +285,7 @@ class _FajrAlarmScreenState extends ConsumerState<FajrAlarmScreen> {
                         child: Column(
                           children: [
                             for (final (sound, label) in [
+                              (FajrAlarmSound.loud, l10n.fajrAlarmLoud),
                               (FajrAlarmSound.tone, l10n.fajrAlarmTone),
                               (
                                 FajrAlarmSound.fajrAdhan,
@@ -319,6 +320,14 @@ class _FajrAlarmScreenState extends ConsumerState<FajrAlarmScreen> {
                           onPressed: () => unawaited(_listen(null)),
                           child: Text(l10n.fajrAlarmStopPreview),
                         ),
+                      SwitchListTile(
+                        key: const Key('fajr-alarm-full-volume'),
+                        title: Text(l10n.fajrAlarmFullVolume),
+                        subtitle: Text(l10n.fajrAlarmFullVolumeHint),
+                        value: alarm.fullVolume,
+                        onChanged: (on) =>
+                            unawaited(_change(alarm.copyWith(fullVolume: on))),
+                      ),
                       SwitchListTile(
                         key: const Key('fajr-alarm-gradual'),
                         title: Text(l10n.fajrAlarmGradual),

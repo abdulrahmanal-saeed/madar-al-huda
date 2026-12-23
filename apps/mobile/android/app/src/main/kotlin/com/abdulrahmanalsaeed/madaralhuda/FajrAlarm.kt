@@ -25,8 +25,9 @@ import org.json.JSONObject
 
 /**
  * The optional Fajr alarm. The app plans its times and texts; this keeps them,
- * rings, and handles snoozing and the «are you up?» question. It never changes
- * the phone's volume or Do Not Disturb.
+ * rings, and handles snoozing and the «are you up?» question. If the user chose
+ * full volume, it raises the alarm volume while it rings and then puts it back.
+ * It never changes Do Not Disturb.
  *
  * What it needs is kept in device-protected storage, so the alarm still rings
  * when the phone restarted at night and has not been unlocked yet.
@@ -94,6 +95,29 @@ internal object FajrAlarm {
         return runCatching { start(context, ring.optInt("snoozes"), ring.optBoolean("again"), false) }.isSuccess
     }
 
+    /** Raises the alarm volume to its highest, remembering what it was. */
+    fun raiseVolume(context: Context) {
+        if (ringing(context)?.optBoolean("fullVolume") != true) return
+        val audio = context.getSystemService(AudioManager::class.java)
+        val now = audio.getStreamVolume(AudioManager.STREAM_ALARM)
+        val top = audio.getStreamMaxVolume(AudioManager.STREAM_ALARM)
+        if (now >= top) return
+        // Saved before the change, so a killed app still puts it back later.
+        if (!store(context).contains("volume")) store(context).edit().putInt("volume", now).commit()
+        runCatching { audio.setStreamVolume(AudioManager.STREAM_ALARM, top, 0) }
+    }
+
+    /** Puts the volume back, unless the user changed it while it rang. */
+    fun restoreVolume(context: Context) {
+        val before = store(context).getInt("volume", -1)
+        if (before < 0) return
+        val audio = context.getSystemService(AudioManager::class.java)
+        if (audio.getStreamVolume(AudioManager.STREAM_ALARM) == audio.getStreamMaxVolume(AudioManager.STREAM_ALARM)) {
+            runCatching { audio.setStreamVolume(AudioManager.STREAM_ALARM, before, 0) }
+        }
+        store(context).edit().remove("volume").apply()
+    }
+
     fun text(context: Context, key: String): String =
         ringing(context)?.optJSONObject("texts")?.optString(key).orEmpty()
 
@@ -122,6 +146,8 @@ internal object FajrAlarm {
     }
 
     fun schedule(context: Context) {
+        // Left high only if Android ended the app while it rang.
+        if (!FajrAlarmService.ringing && refused(context) == null) restoreVolume(context)
         val alarms = context.getSystemService(AlarmManager::class.java)
         val operation = ringIntent(context)
         val second = ringIntent(context, 1)
@@ -184,6 +210,7 @@ internal object FajrAlarm {
             store(context).edit().putString("refused", JSONObject()
                 .put("snoozes", snoozes).put("again", again)
                 .put("until", System.currentTimeMillis() + GIVE_UP).toString()).commit()
+            raiseVolume(context)
             manager(context).notify(NOTICE, notice(context, snoozes, loud = true))
         }
     }
@@ -198,7 +225,7 @@ internal object FajrAlarm {
     /** The notice was swiped away while the alarm still rings: put it back. */
     fun repost(context: Context) {
         if (FajrAlarmService.ringing) return FajrAlarmService.repost()
-        val ring = refused(context) ?: return
+        val ring = refused(context) ?: return restoreVolume(context)
         manager(context).notify(NOTICE, notice(context, ring.optInt("snoozes"), loud = true))
     }
 
@@ -209,6 +236,7 @@ internal object FajrAlarm {
         val minutes = plan(context)?.optInt("snoozeMinutes", 5) ?: 5
         val test = FajrAlarmService.testing
         clearRefused(context)
+        if (!FajrAlarmService.ringing) restoreVolume(context)
         context.stopService(Intent(context, FajrAlarmService::class.java))
         manager(context).cancel(NOTICE)
         if (test) return
@@ -222,6 +250,7 @@ internal object FajrAlarm {
         val test = FajrAlarmService.testing
         val again = FajrAlarmService.ringingAgain || refused(context)?.optBoolean("again") == true
         clearRefused(context)
+        if (!FajrAlarmService.ringing) restoreVolume(context)
         context.stopService(Intent(context, FajrAlarmService::class.java))
         manager(context).cancel(NOTICE)
         // Asked once a morning: not after the second ring, nor after a trial.
@@ -253,7 +282,7 @@ internal object FajrAlarm {
 
     /** The tone of the notice that has to ring by itself. */
     private fun tone(context: Context): Uri =
-        Uri.parse("android.resource://${context.packageName}/${R.raw.worship_tone}")
+        Uri.parse("android.resource://${context.packageName}/${R.raw.alarm_loud}")
 
     private val alarmSound = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM)
         .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()
@@ -400,6 +429,7 @@ class FajrAlarmService : Service() {
         }
         startForeground(FajrAlarm.NOTICE, FajrAlarm.notice(this, snoozes))
         release()
+        FajrAlarm.raiseVolume(this)
         val plan = FajrAlarm.ringing(this)
         val attributes = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM)
             .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build()
@@ -436,7 +466,7 @@ class FajrAlarmService : Service() {
             player?.release()
             player = null
             // The chosen recording could not be read: the built-in tone rings.
-            runCatching { start(WorshipAlarms.TONE) }
+            runCatching { start(WorshipAlarms.LOUD_TONE) }
         }
     }
 
@@ -476,6 +506,7 @@ class FajrAlarmService : Service() {
     override fun onDestroy() {
         if (current === this) current = null
         release()
+        FajrAlarm.restoreVolume(this)
         FajrAlarm.trial = null
         FajrAlarmActivity.finishOpen()
         super.onDestroy()

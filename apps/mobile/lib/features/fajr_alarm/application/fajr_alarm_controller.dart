@@ -115,6 +115,7 @@ Map<String, Object?> fajrAlarmPlan(
 ) => {
   'times': [for (final time in times) time.millisecondsSinceEpoch],
   'sound': alarm.sound.sound,
+  'fullVolume': alarm.fullVolume,
   'gradual': alarm.gradual,
   'task': alarm.task.name,
   'phrase': l10n.fajrAlarmPhrase,

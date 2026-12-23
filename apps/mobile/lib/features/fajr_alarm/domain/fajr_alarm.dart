@@ -9,6 +9,7 @@ enum FajrAlarmTime { atFajr, beforeFajr, beforeSunrise }
 enum FajrAlarmTask { none, maths, shake, phrase }
 
 enum FajrAlarmSound {
+  loud('alarm_loud'),
   tone('worship_tone'),
   fajrAdhan('adhan_fajr'),
   adhan('adhan_alternate'),
@@ -25,10 +26,11 @@ enum FajrAlarmSound {
 class FajrAlarm {
   const FajrAlarm({
     this.on = false,
-    this.time = FajrAlarmTime.atFajr,
-    this.minutes = 15,
+    this.time = FajrAlarmTime.beforeFajr,
+    this.minutes = 30,
     this.days = everyDay,
-    this.sound = FajrAlarmSound.tone,
+    this.sound = FajrAlarmSound.loud,
+    this.fullVolume = true,
     this.gradual = true,
     this.task = FajrAlarmTask.none,
     this.snoozes = 1,
@@ -50,15 +52,16 @@ class FajrAlarm {
       final days = data['days'];
       return FajrAlarm(
         on: data['on'] == true,
-        time: named(FajrAlarmTime.values, 'time', FajrAlarmTime.atFajr),
-        minutes: number('minutes', 15, minMinutes, maxMinutes),
+        time: named(FajrAlarmTime.values, 'time', FajrAlarmTime.beforeFajr),
+        minutes: number('minutes', 30, minMinutes, maxMinutes),
         days: days is List
             ? {
                 for (final day in days)
                   if (day is int && everyDay.contains(day)) day,
               }
             : everyDay,
-        sound: named(FajrAlarmSound.values, 'sound', FajrAlarmSound.tone),
+        sound: named(FajrAlarmSound.values, 'sound', FajrAlarmSound.loud),
+        fullVolume: data['fullVolume'] != false,
         gradual: data['gradual'] != false,
         task: named(FajrAlarmTask.values, 'task', FajrAlarmTask.none),
         snoozes: number('snoozes', 1, 0, maxSnoozes),
@@ -84,6 +87,9 @@ class FajrAlarm {
   /// Weekdays it rings on, as [DateTime.weekday].
   final Set<int> days;
   final FajrAlarmSound sound;
+
+  /// Raises the phone's alarm volume while it rings, then puts it back.
+  final bool fullVolume;
   final bool gradual;
   final FajrAlarmTask task;
   final int snoozes;
@@ -97,6 +103,7 @@ class FajrAlarm {
     'minutes': minutes,
     'days': days.toList()..sort(),
     'sound': sound.name,
+    'fullVolume': fullVolume,
     'gradual': gradual,
     'task': task.name,
     'snoozes': snoozes,
@@ -109,6 +116,7 @@ class FajrAlarm {
     int? minutes,
     Set<int>? days,
     FajrAlarmSound? sound,
+    bool? fullVolume,
     bool? gradual,
     FajrAlarmTask? task,
     int? snoozes,
@@ -119,6 +127,7 @@ class FajrAlarm {
     minutes: minutes ?? this.minutes,
     days: days ?? this.days,
     sound: sound ?? this.sound,
+    fullVolume: fullVolume ?? this.fullVolume,
     gradual: gradual ?? this.gradual,
     task: task ?? this.task,
     snoozes: snoozes ?? this.snoozes,

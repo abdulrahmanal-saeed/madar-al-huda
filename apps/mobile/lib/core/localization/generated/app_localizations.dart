@@ -7646,6 +7646,24 @@ abstract class AppLocalizations {
   /// **'Sound'**
   String get fajrAlarmSound;
 
+  /// Alarm sound choice: a strong, insistent tone.
+  ///
+  /// In en, this message translates to:
+  /// **'Loud alarm'**
+  String get fajrAlarmLoud;
+
+  /// Switch that raises the alarm volume while it rings.
+  ///
+  /// In en, this message translates to:
+  /// **'Ring at full volume'**
+  String get fajrAlarmFullVolume;
+
+  /// What full volume does.
+  ///
+  /// In en, this message translates to:
+  /// **'Rings at the loudest level even when the phone is on silent, then puts your volume back. Do Not Disturb may block it if it doesn’t allow alarms.'**
+  String get fajrAlarmFullVolumeHint;
+
   /// Alarm sound
   ///
   /// In en, this message translates to:
