@@ -123,6 +123,39 @@ void main() {
       expect(await cache.readActiveEnvelope(), envelopes[2]);
       expect((state.envelopeJson ?? '').contains('"flags":{}'), isTrue);
       expect(store.getString(m3ConfigCacheKeys.active), envelopes[2]);
+
+      // The same journey through PHP-made differences ends in the same
+      // documents: one step at a time, and in one step over a missed release.
+      for (final path in const [
+        ['envelope1.json', 'delta12.json', 'delta23.json'],
+        ['envelope1.json', 'delta13.json'],
+      ]) {
+        var requests = 0;
+        final device = ProviderContainer(
+          overrides: [
+            keyValueStoreProvider.overrideWithValue(InMemoryKeyValueStore()),
+            m3ConfigCacheProvider.overrideWithValue(MemoryM3ConfigCache()),
+            m3PinnedKeysProvider.overrideWithValue(keys),
+            m3ClientContextProvider.overrideWithValue(client),
+            m3ConfigFetcherProvider.overrideWithValue((uri, _) async {
+              expect(uri.queryParameters.containsKey('delta'), requests > 0);
+              return M3FetchResponse(status: 200, body: read(path[requests++]));
+            }),
+          ],
+        );
+        addTearDown(device.dispose);
+        final reader = device.read(m3ConfigControllerProvider.notifier);
+        for (var i = 0; i < path.length; i++) {
+          await reader.refresh();
+        }
+        expect(requests, path.length, reason: 'no complete release was needed');
+        final held = device.read(m3ConfigControllerProvider);
+        expect(held.generation, 3);
+        expect(
+          M3CanonicalJson.encode(jsonDecode(held.envelopeJson!)),
+          M3CanonicalJson.encode(jsonDecode(read('rollback.json'))),
+        );
+      }
     },
     skip: dirPath == null
         ? 'Requires M3_INTEROP_DIR from hosting/tests/m3_interop_test.py'

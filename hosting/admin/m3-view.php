@@ -355,7 +355,7 @@ function m3RenderSection(PDO $db, array $user, string $section): void
               <td><?= e((string) $release['min_app_build']) ?><?= $release['max_app_build'] !== null ? ' – ' . e((string) $release['max_app_build']) : '+' ?></td>
               <td><code><?= e($release['key_id']) ?></code></td>
               <td><small>payload <code><?= e(substr((string) $release['payload_sha256'], 0, 12)) ?></code><br>manifest <code><?= e(substr((string) $release['manifest_sha256'], 0, 12)) ?></code></small></td>
-              <td><span class="badge <?= $release['status'] === 'published' ? 'published' : ($release['status'] === 'revoked' ? 'warn' : '') ?>"><?= e($release['status']) ?></span><br><small><?= e(m3ViewTime((int) $release['created_at'])) ?></small></td>
+              <td><span class="badge <?= $release['status'] === 'published' ? 'published' : ($release['status'] === 'revoked' ? 'warn' : '') ?>"><?= e($release['status']) ?></span><br><small><?= e(m3ViewTime((int) $release['created_at'])) ?></small><?php if ($release['status'] === 'published'): foreach (m3DeltaList($db, (int) $release['generation']) as $d): ?><br><small><?= e(m3L('من الجيل ', 'From gen ') . $d['base'] . ': ' . number_format($d['bytes'] / 1024, 1) . m3L(' ك.ب بدل ', ' KB instead of ') . number_format($d['full'] / 1024, 1)) ?></small><?php endforeach; endif; ?></td>
               <td class="m3-actions">
                 <?php if ($release['status'] === 'staged'): ?>
                 <form method="post"><?php controls('m3_release_activate'); ?><input type="hidden" name="generation" value="<?= e((string) $release['generation']) ?>"><button class="quiet"><?= e(m3L('تفعيل', 'Activate')) ?></button></form>

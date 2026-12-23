@@ -72,6 +72,13 @@ m3SaveDraft($db, $owner, $body2, m3Draft($db)['revision'], 'interop second draft
 $second = m3CreateRelease($db, $owner, 'play', 'android', 1, null, 'interop generation 2');
 $gen2 = (int) $second['release']['generation'];
 m3ActivateRelease($db, $owner, $gen2);
+// What the feed sends a device that says which release it holds (REQ-142).
+$difference = static function (int $base) use ($db): string {
+    $answer = m3ConfigResponse($db, ['channel' => 'play', 'platform' => 'android', 'renderer' => 'flutter', 'build' => 3, 'schema' => 1, 'delta' => true, 'base' => m3ReleaseRow($db, $base)['manifest_sha256']]);
+    if (($answer['delta'] ?? false) !== true) throw new RuntimeException("No difference from generation $base");
+    return $answer['body'];
+};
+$delta12 = $difference($gen1);
 
 $rollback = m3RollbackTo($db, $owner, $gen1, 'interop higher-generation rollback');
 $gen3 = (int) $rollback['release']['generation'];
@@ -97,6 +104,9 @@ $json = static fn (mixed $value): string => json_encode($value, JSON_UNESCAPED_U
 $write('public_keys.json', $json($publicKeys));
 $write('envelope1.json', $json($first['envelope']));
 $write('envelope2.json', $json($second['envelope']));
+$write('delta12.json', $delta12);
+$write('delta23.json', $difference($gen2));
+$write('delta13.json', $difference($gen1));
 $write('rollback.json', $json($rollback['envelope']));
 $write('payload1_canonical.txt', m3CanonicalJson($first['envelope']['payload']));
 $vectorRaw = '{"empty":{},"flags":{"search":false,"quran":true},"arabic":"مرحبا — مدار الهدى","list":[3,1,2],"nested":{"b":1.0,"a":"x/y"}}';

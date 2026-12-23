@@ -13,6 +13,7 @@ declare(strict_types=1);
  */
 
 require_once __DIR__ . '/m2.php';
+require_once __DIR__ . '/m3-delta.php';
 
 const M3_SCHEMA_VERSION = 1;
 const M3_MAX_PAYLOAD_BYTES = 524288;
@@ -1657,7 +1658,9 @@ function m3ActivateReleaseInTransaction(PDO $db, array $user, string $generation
         ->execute([$now, $row['channel'], $row['platform'], $row['renderer']]);
     $db->prepare('UPDATE m3_releases SET status="published", activated_at=? WHERE generation=?')->execute([$now, (int) $generation]);
     m3Event($db, m3Actor($user), 'm3.release.activate', 'm3_release', (string) $generation, $reason !== '' ? mb_substr($reason, 0, 240) : 'activated', 'success', (int) $generation);
-    return m3ReleaseRow($db, (int) $generation) ?? throw new RuntimeException('Release disappeared.');
+    $live = m3ReleaseRow($db, (int) $generation) ?? throw new RuntimeException('Release disappeared.');
+    m3DeltaBuildInTransaction($db, $live, $now);
+    return $live;
 }
 
 function m3ActivateRelease(PDO $db, array $user, int $generation, string $reason = ''): array
@@ -1876,6 +1879,12 @@ function m3ConfigResponse(PDO $db, array $query, ?string $ifNoneMatch = null, ?i
         if ($ifNoneMatch !== null && trim($ifNoneMatch) === $etag) {
             if ($started) $db->commit();
             return ['status' => 304, 'headers' => $headers, 'body' => ''];
+        }
+        // A reader that can apply differences names the release it holds. The answer belongs to that base alone, so no cache keeps it.
+        $delta = ($query['delta'] ?? null) === true ? m3DeltaFor($db, $row, $query['base'] ?? null, $now) : null;
+        if ($delta !== null) {
+            if ($started) $db->commit();
+            return ['status' => 200, 'headers' => ['Cache-Control' => 'private, no-store'] + $headers, 'body' => $delta, 'generation' => (int) $row['generation'], 'delta' => true];
         }
         $body = encode(m3ReleaseEnvelope($row));
         if ($started) $db->commit();

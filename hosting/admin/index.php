@@ -115,6 +115,8 @@ try {
             'renderer' => is_string($_GET['renderer'] ?? null) ? $_GET['renderer'] : 'flutter',
             'build' => $m3Build === false ? -1 : $m3Build,
             'schema' => $m3Schema === false ? 0 : $m3Schema,
+            'delta' => ($_GET['delta'] ?? null) === '1',
+            'base' => is_string($_GET['base'] ?? null) ? $_GET['base'] : '',
         ], (string) ($_SERVER['REQUEST_METHOD'] ?? 'GET'), $_SERVER['HTTP_IF_NONE_MATCH'] ?? null, $_SERVER['HTTP_X_IF_NONE_MATCH'] ?? null);
     }
     // The ChatGPT connector (/admin/mcp/<secret>, see .htaccess).
