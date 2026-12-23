@@ -13,6 +13,7 @@ import android.media.AudioAttributes
 import android.media.AudioFocusRequest
 import android.media.AudioManager
 import android.media.MediaPlayer
+import android.net.Uri
 import android.os.Build
 import android.os.Handler
 import android.os.IBinder
@@ -39,7 +40,12 @@ internal object FajrAlarm {
     const val NOTICE = 31_020
     private const val QUESTION = 31_021
     private const val CHANNEL = "madar.fajr.alarm.v1"
-    private const val LATE_LIMIT = 15 * 60_000L
+    private const val LOUD_CHANNEL = "madar.fajr.alarm.loud.v1"
+
+    // Without exact-alarm access Android may be up to an hour late.
+    private const val LATE_LIMIT = 75 * 60_000L
+    private const val WINDOW = 10 * 60_000L
+    const val GIVE_UP = 10 * 60_000L
     private const val CHECK_AFTER = 5 * 60_000L
     private const val ANSWER_WITHIN = 3 * 60_000L
 
@@ -70,6 +76,24 @@ internal object FajrAlarm {
         schedule(context)
     }
 
+    /**
+     * A ring whose sound service Android refused to start from the background,
+     * as it does without exact-alarm access. The alarm's own screen may start
+     * it, so this waits for that screen.
+     */
+    fun refused(context: Context): JSONObject? =
+        store(context).getString("refused", null)
+            ?.let { runCatching { JSONObject(it) }.getOrNull() }
+            ?.takeIf { it.optLong("until") > System.currentTimeMillis() }
+
+    fun clearRefused(context: Context) = store(context).edit().remove("refused").apply()
+
+    /** Starts the refused ring; true once Android accepted it. */
+    fun startRefused(context: Context): Boolean {
+        val ring = refused(context) ?: return false
+        return runCatching { start(context, ring.optInt("snoozes"), ring.optBoolean("again"), false) }.isSuccess
+    }
+
     fun text(context: Context, key: String): String =
         ringing(context)?.optJSONObject("texts")?.optString(key).orEmpty()
 
@@ -87,8 +111,8 @@ internal object FajrAlarm {
         schedule(context)
     }
 
-    private fun ringIntent(context: Context) = PendingIntent.getBroadcast(
-        context, 0, Intent(context, FajrAlarmReceiver::class.java).setAction(RING),
+    private fun ringIntent(context: Context, request: Int = 0) = PendingIntent.getBroadcast(
+        context, request, Intent(context, FajrAlarmReceiver::class.java).setAction(RING),
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
     )
 
@@ -100,12 +124,20 @@ internal object FajrAlarm {
     fun schedule(context: Context) {
         val alarms = context.getSystemService(AlarmManager::class.java)
         val operation = ringIntent(context)
+        val second = ringIntent(context, 1)
         alarms.cancel(operation)
+        alarms.cancel(second)
         val now = System.currentTimeMillis()
         val next = listOfNotNull(
             nextPlanned(context, now),
             pending(context)?.optLong("at")?.coerceAtLeast(now + 1000),
         ).minOrNull() ?: return
+        // One of these is late in deep sleep and the other outside it. The
+        // first to arrive rings and cancels the other.
+        fun inexact() {
+            alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next, operation)
+            alarms.setWindow(AlarmManager.RTC_WAKEUP, next, WINDOW, second)
+        }
         try {
             if (Build.VERSION.SDK_INT < 31 || alarms.canScheduleExactAlarms()) {
                 // Exact even while the phone dozes, and shown as the next alarm.
@@ -114,10 +146,10 @@ internal object FajrAlarm {
                     operation,
                 )
             } else {
-                alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next, operation)
+                inexact()
             }
         } catch (_: SecurityException) {
-            alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next, operation)
+            inexact()
         }
     }
 
@@ -146,23 +178,39 @@ internal object FajrAlarm {
 
     /** Rings now. [again] is the second ring after an unanswered question. */
     fun ring(context: Context, snoozes: Int, again: Boolean, test: Boolean = false) {
-        val intent = Intent(context, FajrAlarmService::class.java)
-            .putExtra("snoozes", snoozes).putExtra("again", again).putExtra("test", test)
-        runCatching {
-            if (Build.VERSION.SDK_INT >= 26) context.startForegroundService(intent)
-            else context.startService(intent)
-        }.onFailure {
-            // Android refused the sound: at least show the alarm.
-            manager(context).notify(NOTICE, notice(context, snoozes))
+        runCatching { start(context, snoozes, again, test) }.onFailure {
+            // Android refused the service. The notice rings by itself, and the
+            // screen it opens over the lock starts the chosen sound.
+            store(context).edit().putString("refused", JSONObject()
+                .put("snoozes", snoozes).put("again", again)
+                .put("until", System.currentTimeMillis() + GIVE_UP).toString()).commit()
+            manager(context).notify(NOTICE, notice(context, snoozes, loud = true))
         }
     }
 
+    private fun start(context: Context, snoozes: Int, again: Boolean, test: Boolean) {
+        val intent = Intent(context, FajrAlarmService::class.java)
+            .putExtra("snoozes", snoozes).putExtra("again", again).putExtra("test", test)
+        if (Build.VERSION.SDK_INT >= 26) context.startForegroundService(intent)
+        else context.startService(intent)
+    }
+
+    /** The notice was swiped away while the alarm still rings: put it back. */
+    fun repost(context: Context) {
+        if (FajrAlarmService.ringing) return FajrAlarmService.repost()
+        val ring = refused(context) ?: return
+        manager(context).notify(NOTICE, notice(context, ring.optInt("snoozes"), loud = true))
+    }
+
     fun snooze(context: Context) {
-        val left = FajrAlarmService.snoozesLeft
+        val left = if (FajrAlarmService.ringing) FajrAlarmService.snoozesLeft
+        else refused(context)?.optInt("snoozes") ?: 0
         if (left <= 0) return
         val minutes = plan(context)?.optInt("snoozeMinutes", 5) ?: 5
         val test = FajrAlarmService.testing
+        clearRefused(context)
         context.stopService(Intent(context, FajrAlarmService::class.java))
+        manager(context).cancel(NOTICE)
         if (test) return
         setPending(context, JSONObject()
             .put("kind", "snooze").put("snoozes", left - 1)
@@ -172,7 +220,8 @@ internal object FajrAlarm {
     /** The user stopped the ringing. */
     fun stop(context: Context) {
         val test = FajrAlarmService.testing
-        val again = FajrAlarmService.ringingAgain
+        val again = FajrAlarmService.ringingAgain || refused(context)?.optBoolean("again") == true
+        clearRefused(context)
         context.stopService(Intent(context, FajrAlarmService::class.java))
         manager(context).cancel(NOTICE)
         // Asked once a morning: not after the second ring, nor after a trial.
@@ -202,8 +251,24 @@ internal object FajrAlarm {
         setPending(context, null)
     }
 
-    private fun builder(context: Context): Notification.Builder {
-        if (Build.VERSION.SDK_INT >= 26) {
+    /** The tone of the notice that has to ring by itself. */
+    private fun tone(context: Context): Uri =
+        Uri.parse("android.resource://${context.packageName}/${R.raw.worship_tone}")
+
+    private val alarmSound = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM)
+        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()
+
+    private fun builder(context: Context, loud: Boolean = false): Notification.Builder {
+        if (Build.VERSION.SDK_INT >= 26 && loud) {
+            manager(context).createNotificationChannel(
+                NotificationChannel(LOUD_CHANNEL, "Fajr alarm sound · صوت منبه الفجر",
+                    NotificationManager.IMPORTANCE_HIGH).apply {
+                    setSound(tone(context), alarmSound)
+                    enableVibration(true)
+                    lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+                },
+            )
+        } else if (Build.VERSION.SDK_INT >= 26) {
             manager(context).createNotificationChannel(
                 NotificationChannel(CHANNEL, "Fajr alarm · منبه الفجر", NotificationManager.IMPORTANCE_HIGH).apply {
                     // The service plays the sound, so it can grow louder.
@@ -212,7 +277,7 @@ internal object FajrAlarm {
                 },
             )
         }
-        val b = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(context, CHANNEL)
+        val b = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(context, if (loud) LOUD_CHANNEL else CHANNEL)
         else @Suppress("DEPRECATION") Notification.Builder(context).setPriority(Notification.PRIORITY_MAX)
         return b.setSmallIcon(R.drawable.madar_notification_mark)
             .setCategory(Notification.CATEGORY_ALARM)
@@ -223,13 +288,13 @@ internal object FajrAlarm {
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_USER_ACTION)
 
     /** The ringing notice: it opens the full screen, over the lock when allowed. */
-    fun notice(context: Context, snoozes: Int): Notification {
+    fun notice(context: Context, snoozes: Int, loud: Boolean = false): Notification {
         val open = PendingIntent.getActivity(context, 4, screen(context),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         fun action(action: String, request: Int) = PendingIntent.getBroadcast(context, request,
             Intent(context, FajrAlarmReceiver::class.java).setAction(action),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-        val b = builder(context)
+        val b = builder(context, loud)
             .setContentTitle(text(context, "title"))
             .setContentText(text(context, "body"))
             .setContentIntent(open)
@@ -245,7 +310,11 @@ internal object FajrAlarm {
             b.addAction(Notification.Action.Builder(null, text(context, "snooze"), action(SNOOZE, 7)).build())
         }
         if (Build.VERSION.SDK_INT >= 31) b.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
-        return b.build()
+        if (loud && Build.VERSION.SDK_INT >= 26) b.setTimeoutAfter(GIVE_UP)
+        return b.build().apply {
+            // Its tone repeats until the alarm is opened or stopped.
+            if (loud) flags = flags or Notification.FLAG_INSISTENT
+        }
     }
 
     /** What the phone allows now, for the alarm's page. */
@@ -271,7 +340,7 @@ class FajrAlarmReceiver : BroadcastReceiver() {
             FajrAlarm.STOP -> FajrAlarm.stop(context)
             FajrAlarm.SNOOZE -> FajrAlarm.snooze(context)
             FajrAlarm.AWAKE -> FajrAlarm.awake(context)
-            FajrAlarm.REPOST -> FajrAlarmService.repost()
+            FajrAlarm.REPOST -> FajrAlarm.repost(context)
             // Restart, update, or a change of the clock or of a permission.
             else -> FajrAlarm.schedule(context)
         }
@@ -296,7 +365,6 @@ class FajrAlarmService : Service() {
         private var current: FajrAlarmService? = null
         private const val GROW_MS = 30_000L
         private const val QUIETEST = 0.08f
-        private const val GIVE_UP_MS = 10 * 60_000L
         private const val TRIAL_MS = 60_000L
 
         val ringing: Boolean get() = current != null
@@ -325,6 +393,11 @@ class FajrAlarmService : Service() {
         if (!test) FajrAlarm.trial = null
         startedAt = SystemClock.elapsedRealtime()
         current = this
+        if (FajrAlarm.refused(this) != null) {
+            // The notice stops ringing: this service has the sound now.
+            FajrAlarm.clearRefused(this)
+            getSystemService(NotificationManager::class.java).cancel(FajrAlarm.NOTICE)
+        }
         startForeground(FajrAlarm.NOTICE, FajrAlarm.notice(this, snoozes))
         release()
         val plan = FajrAlarm.ringing(this)
@@ -340,7 +413,7 @@ class FajrAlarmService : Service() {
         }
         play(plan?.optString("sound").orEmpty(), attributes, plan?.optBoolean("gradual", true) != false)
         vibrate(attributes)
-        handler.postDelayed({ stopSelf() }, if (test) TRIAL_MS else GIVE_UP_MS)
+        handler.postDelayed({ stopSelf() }, if (test) TRIAL_MS else FajrAlarm.GIVE_UP)
         return START_NOT_STICKY
     }
 

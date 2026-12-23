@@ -1207,6 +1207,13 @@ class AppLocalizationsAr extends AppLocalizations {
   String get remindersExactAlarmAllow => 'السماح';
 
   @override
+  String get exactAlarmPromptTitle => 'لتصل التنبيهات في وقتها';
+
+  @override
+  String get exactAlarmPromptBody =>
+      'يطلب أندرويد إذنًا منفصلًا اسمه «المنبّهات والتذكيرات». بدونه قد يتأخر الأذان والتذكيرات ومنبه الفجر.\n\nستُفتح صفحته في إعدادات الهاتف: فعّله، ثم ارجع إلى التطبيق.';
+
+  @override
   String get remindersNeedsLocation =>
       'اختر موقعك أولًا حتى تُحسب مواقيت الصلاة.';
 
@@ -4530,7 +4537,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get fajrAlarmNeedsExact =>
-      'بدون إذن «المنبّهات والتذكيرات» قد يتأخر المنبه.';
+      'بدون إذن «المنبّهات والتذكيرات» قد يتأخر المنبه حتى ساعة.';
 
   @override
   String get fajrAlarmNeedsScreen =>

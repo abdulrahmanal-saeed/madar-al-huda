@@ -48,6 +48,7 @@ import 'features/quran/data/recitation_resume.dart';
 import 'features/quran/presentation/mushaf_auto_download.dart';
 import 'features/reminders/application/reminder_settings_controller.dart';
 import 'features/reminders/data/reminder_scheduler.dart';
+import 'features/reminders/presentation/exact_alarm_prompt.dart';
 import 'features/settings/data/settings_repository.dart';
 import 'features/settings/presentation/app_update_widgets.dart';
 import 'features/tafsir/application/tafsir_providers.dart';
@@ -185,6 +186,7 @@ final Set<String> storageAllowList = {
   KhatmaGoalController.key,
   'quran.reciter.v1',
   firstRunDoneKey,
+  exactAlarmAskedKey,
   lastRecitationKey,
   ContentNewsPreference.key,
   TafsirPreference.key,

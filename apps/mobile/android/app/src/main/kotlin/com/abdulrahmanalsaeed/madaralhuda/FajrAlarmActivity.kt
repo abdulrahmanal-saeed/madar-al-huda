@@ -63,7 +63,7 @@ class FajrAlarmActivity : Activity(), SensorEventListener {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        if (!FajrAlarmService.ringing) {
+        if (!FajrAlarmService.ringing && FajrAlarm.refused(this) == null) {
             finish()
             return
         }
@@ -77,7 +77,23 @@ class FajrAlarmActivity : Activity(), SensorEventListener {
                 WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON)
         }
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        build()
+        startSound(accepted = false, tries = 0)
+    }
+
+    /**
+     * Without exact-alarm access Android refuses the sound service in the
+     * background, but accepts it from a screen the user can see: this one.
+     */
+    private fun startSound(accepted: Boolean, tries: Int) {
+        when {
+            FajrAlarmService.ringing -> build()
+            // Stopped from the notice, or refused again: the notice keeps ringing.
+            tries >= 25 || (!accepted && FajrAlarm.refused(this) == null) -> finish()
+            else -> {
+                val started = accepted || FajrAlarm.startRefused(this)
+                handler.postDelayed({ startSound(started, tries + 1) }, 200)
+            }
+        }
     }
 
     private fun build() {

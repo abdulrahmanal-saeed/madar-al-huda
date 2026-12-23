@@ -2258,6 +2258,18 @@ abstract class AppLocalizations {
   /// **'Allow'**
   String get remindersExactAlarmAllow;
 
+  /// Title of the dialog that explains exact alarm access.
+  ///
+  /// In en, this message translates to:
+  /// **'Get reminders on time'**
+  String get exactAlarmPromptTitle;
+
+  /// Why exact alarm access is needed and what happens after Allow.
+  ///
+  /// In en, this message translates to:
+  /// **'Android asks for a separate permission called “Alarms & reminders”. Without it, the adhan, reminders and the Fajr alarm may be late.\n\nIts page opens in your phone’s settings: turn it on, then come back to the app.'**
+  String get exactAlarmPromptBody;
+
   /// Shown when no location is set.
   ///
   /// In en, this message translates to:
@@ -7763,7 +7775,7 @@ abstract class AppLocalizations {
   /// Permission notice
   ///
   /// In en, this message translates to:
-  /// **'Without «Alarms & reminders» access the alarm may be late.'**
+  /// **'Without «Alarms & reminders» access the alarm may be up to an hour late.'**
   String get fajrAlarmNeedsExact;
 
   /// Permission notice

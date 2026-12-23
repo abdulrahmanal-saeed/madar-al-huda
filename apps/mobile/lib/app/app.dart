@@ -28,7 +28,9 @@ import '../features/library/application/library_texts_sync.dart';
 import '../features/prayer/application/prayer_widget_sync.dart';
 import '../features/quran/data/recitation_resume.dart';
 import '../features/quran/presentation/mushaf_auto_download.dart';
+import '../features/reminders/application/reminder_settings_controller.dart';
 import '../features/reminders/application/reminder_sync.dart';
+import '../features/reminders/presentation/exact_alarm_prompt.dart';
 import '../features/settings/application/settings_controller.dart';
 import '../features/settings/presentation/app_update_widgets.dart';
 import '../features/tafsir/presentation/tafsir_auto_download.dart';
@@ -198,15 +200,42 @@ class _MadarAppState extends ConsumerState<MadarApp> {
               if (returning &&
                   !m3State.isPreview &&
                   !Uri.base.queryParameters.containsKey('m3_preview')) {
-                unawaited(_setUpLocation(context, ref));
+                unawaited(_setUp(context, ref));
               }
             },
             child: AppUpdateGate(
-              child: returning ? decorated : FirstRunGate(child: decorated),
+              child: returning
+                  ? decorated
+                  : FirstRunGate(
+                      onDone: () => unawaited(_askExactAlarms(ref)),
+                      child: decorated,
+                    ),
             ),
           ),
         );
       },
+    );
+  }
+
+  /// One question at a time. Exact alarms come first: finding the location
+  /// can take a while, and its question may not be needed.
+  Future<void> _setUp(BuildContext context, WidgetRef ref) async {
+    await _askExactAlarms(ref);
+    if (context.mounted) await _setUpLocation(context, ref);
+  }
+
+  Future<void> _askExactAlarms(WidgetRef ref) async {
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
+    final navigatorKey = ref
+        .read(appRouterProvider)
+        .routerDelegate
+        .navigatorKey;
+    await askExactAlarmsAtStartup(
+      ref,
+      () => navigatorKey.currentContext,
+      wanted:
+          ref.read(reminderSettingsProvider).anyEnabled ||
+          ref.read(fajrAlarmProvider).on,
     );
   }
 

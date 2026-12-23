@@ -1231,6 +1231,10 @@
   "@remindersExactAlarm": {"description":"Exact alarm permission note."},
   "remindersExactAlarmAllow": "Allow",
   "@remindersExactAlarmAllow": {"description":"Button that requests exact alarms."},
+  "exactAlarmPromptTitle": "Get reminders on time",
+  "@exactAlarmPromptTitle": {"description":"Title of the dialog that explains exact alarm access."},
+  "exactAlarmPromptBody": "Android asks for a separate permission called “Alarms & reminders”. Without it, the adhan, reminders and the Fajr alarm may be late.\n\nIts page opens in your phone’s settings: turn it on, then come back to the app.",
+  "@exactAlarmPromptBody": {"description":"Why exact alarm access is needed and what happens after Allow."},
   "remindersNeedsLocation": "Choose your location first so prayer times can be calculated.",
   "@remindersNeedsLocation": {"description":"Shown when no location is set."},
   "reminderAdhanTitle": "It's time for {prayer}",
@@ -3401,7 +3405,7 @@
   "@fajrAlarmNeedsNotices": {
     "description": "Permission notice"
   },
-  "fajrAlarmNeedsExact": "Without «Alarms & reminders» access the alarm may be late.",
+  "fajrAlarmNeedsExact": "Without «Alarms & reminders» access the alarm may be up to an hour late.",
   "@fajrAlarmNeedsExact": {
     "description": "Permission notice"
   },

@@ -11,6 +11,7 @@ import '../../../core/widgets/madar_surfaces.dart';
 import '../../../core/widgets/responsive_content.dart';
 import '../../reminders/data/reminder_scheduler.dart';
 import '../../reminders/domain/reminder_settings.dart';
+import '../../reminders/presentation/exact_alarm_prompt.dart';
 import '../../worship/application/worship_location.dart';
 import '../../worship/presentation/worship_location_picker.dart';
 import '../application/fajr_alarm_controller.dart';
@@ -65,6 +66,10 @@ class _FajrAlarmScreenState extends ConsumerState<FajrAlarmScreen> {
     }
     if (turnedOn && _status?.notifications == false) {
       await ref.read(reminderSchedulerProvider).requestNotifications();
+      await _refresh();
+    }
+    if (turnedOn && mounted && _status?.exact == false) {
+      await askExactAlarms(context, ref.read(reminderSchedulerProvider));
       await _refresh();
     }
   }

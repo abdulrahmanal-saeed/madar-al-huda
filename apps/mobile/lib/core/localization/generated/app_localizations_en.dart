@@ -1219,6 +1219,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get remindersExactAlarmAllow => 'Allow';
 
   @override
+  String get exactAlarmPromptTitle => 'Get reminders on time';
+
+  @override
+  String get exactAlarmPromptBody =>
+      'Android asks for a separate permission called “Alarms & reminders”. Without it, the adhan, reminders and the Fajr alarm may be late.\n\nIts page opens in your phone’s settings: turn it on, then come back to the app.';
+
+  @override
   String get remindersNeedsLocation =>
       'Choose your location first so prayer times can be calculated.';
 
@@ -4546,7 +4553,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get fajrAlarmNeedsExact =>
-      'Without «Alarms & reminders» access the alarm may be late.';
+      'Without «Alarms & reminders» access the alarm may be up to an hour late.';
 
   @override
   String get fajrAlarmNeedsScreen =>

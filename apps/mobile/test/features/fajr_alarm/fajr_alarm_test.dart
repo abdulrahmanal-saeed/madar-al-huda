@@ -6,6 +6,8 @@ import 'package:madar_al_huda/features/fajr_alarm/application/fajr_alarm_control
 import 'package:madar_al_huda/features/fajr_alarm/domain/fajr_alarm.dart';
 import 'package:madar_al_huda/features/prayer/domain/prayer_schedule.dart';
 import 'package:madar_al_huda/features/qibla/domain/qibla_bearing.dart';
+import 'package:madar_al_huda/features/reminders/data/reminder_scheduler.dart';
+import 'package:madar_al_huda/features/reminders/domain/reminder_plan.dart';
 import 'package:madar_al_huda/features/worship/application/worship_location.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -36,6 +38,25 @@ class _Phone implements FajrAlarmDevice {
 
   @override
   Future<void> openFullScreenSettings() async {}
+}
+
+class _Reminders extends Fake implements ReminderScheduler {
+  int exactRequests = 0;
+
+  @override
+  Future<String?> start(void Function(String) onOpen) async => null;
+
+  @override
+  Future<void> replaceAll(List<PlannedReminder> reminders) async {}
+
+  @override
+  Future<bool> requestNotifications() async => true;
+
+  @override
+  Future<bool> requestExactAlarms() async {
+    exactRequests++;
+    return true;
+  }
 }
 
 void main() {
@@ -119,6 +140,7 @@ void main() {
       WidgetTester tester,
       _Phone phone, {
       Map<String, Object> saved = const {},
+      ReminderScheduler? reminders,
     }) async {
       final store = InMemoryKeyValueStore({
         WorshipLocationController.cityKey: ManualCity.cairo.id,
@@ -129,7 +151,11 @@ void main() {
         store: store,
         size: const Size(412, 3000),
         initialLocation: AppRoutes.fajrAlarm,
-        additionalOverrides: [fajrAlarmDeviceProvider.overrideWithValue(phone)],
+        additionalOverrides: [
+          fajrAlarmDeviceProvider.overrideWithValue(phone),
+          if (reminders != null)
+            reminderSchedulerProvider.overrideWithValue(reminders),
+        ],
       );
       return store;
     }
@@ -172,6 +198,19 @@ void main() {
       await tester.tap(find.byKey(const Key('fajr-alarm-switch')));
       await tester.pumpAndSettle();
       expect(phone.plans.last, isNull);
+    });
+
+    testWidgets('turning it on asks for exact alarms when they are off', (
+      tester,
+    ) async {
+      final reminders = _Reminders();
+      await open(tester, _Phone(allowed: false), reminders: reminders);
+      await tester.tap(find.byKey(const Key('fajr-alarm-switch')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('exact-alarm-prompt')), findsOneWidget);
+      await tester.tap(find.byKey(const Key('exact-alarm-allow')));
+      await tester.pumpAndSettle();
+      expect(reminders.exactRequests, 1);
     });
 
     testWidgets('says what the phone does not allow', (tester) async {
