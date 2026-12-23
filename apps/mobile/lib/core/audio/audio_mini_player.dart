@@ -137,6 +137,7 @@ class AudioMiniPlayer extends ConsumerWidget {
                         IconButton.filled(
                           tooltip: l10n.radioStop,
                           iconSize: 30,
+                          color: colors.onPrimary,
                           onPressed: busy
                               ? null
                               : () => transport(controller.stop),
@@ -156,6 +157,7 @@ class AudioMiniPlayer extends ConsumerWidget {
                               ? l10n.readerPause
                               : l10n.readerResume,
                           iconSize: 30,
+                          color: colors.onPrimary,
                           onPressed: busy
                               ? null
                               : () => transport(
