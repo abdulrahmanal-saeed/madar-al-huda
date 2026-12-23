@@ -23,7 +23,8 @@ if grep -Eq "$forbidden" pubspec.lock; then
 fi
 
 # --- 2. Android permissions --------------------------------------------------
-# P01-06 media playback, P01-07/P01-08 optional foreground location.
+# P01-06 media playback, P01-07/P01-08 optional foreground location: approximate only, which prayer times and the Qibla
+# need. Google Play asks a declaration for precise location, and it would have to say why approximate is not enough.
 # P00-11 opt-in update notifications and scheduled checks after a reboot.
 # P02-06 opt-in prayer and remembrance reminders at exact times.
 # M4-14 (owner decision, 2026-12-22): the download notification with its cancel button. The job runs only a download the
@@ -32,7 +33,6 @@ fi
 # its screen over the lock, and vibration while it rings. Neither gives access to data.
 allowed_permissions=(
   android.permission.ACCESS_COARSE_LOCATION
-  android.permission.ACCESS_FINE_LOCATION
   android.permission.INTERNET
   android.permission.WAKE_LOCK
   android.permission.FOREGROUND_SERVICE
