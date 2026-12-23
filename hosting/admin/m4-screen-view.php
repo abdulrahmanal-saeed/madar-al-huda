@@ -30,7 +30,7 @@ function m4ScreenButton(array $change, string $label = 'معاينة كما ير
 
 /** Editors whose text goes into the library draft => the screen of the app that shows it. */
 const M4_SCREEN_LIBRARY_EDITORS = ['daily' => '/worship/adhkar', 'daily_duas' => '/home', 'merits' => '/worship/tasbih', 'hisn' => '/worship/adhkar', 'duas' => '/worship/adhkar/quran-duas', 'adhkar_groups' => '/worship/adhkar',
-    'names' => '/library/names', 'fiqh' => '/library/fiqh', 'reciters' => '/quran', 'appearance' => '/home', 'library_sections' => '/library', 'story_titles' => '/library/prophet-stories', 'app_settings' => '/home',
+    'names' => '/library/names', 'fiqh' => '/library/fiqh', 'reciters' => '/quran', 'appearance' => '/home', 'library_sections' => '/library', 'story_titles' => '/library/prophet-stories', 'app_settings' => '/home', 'library_promo' => '/library',
     'widget_content' => '/home', 'articles' => '/library/articles', 'library_catalog' => '/library', 'quran_catalog' => '/quran', 'defaults_catalog' => '/worship/prayer-times', 'worship_catalog' => '/worship/adhkar'];
 
 /** Editors that publish one item at a time: the change is previewed from the item's own confirmation page. */

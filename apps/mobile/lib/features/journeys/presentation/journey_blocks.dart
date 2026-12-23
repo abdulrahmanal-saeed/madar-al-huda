@@ -6,6 +6,7 @@ import '../../../core/audio/devotional_audio_button.dart';
 import '../../../core/content/managed_library.dart';
 import '../../../core/localization/numbers.dart';
 import '../../../core/routing/app_routes.dart';
+import '../../../core/theme/app_look.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../academy/data/academy_data.dart';
 import '../../academy/presentation/academy_activity_panel.dart';
@@ -172,7 +173,7 @@ class _LinkCard extends StatelessWidget {
       color: colors.surfaceContainerLow,
       elevation: 0,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: context.corners(18),
         side: BorderSide(color: colors.outlineVariant.withValues(alpha: .55)),
       ),
       child: ListTile(

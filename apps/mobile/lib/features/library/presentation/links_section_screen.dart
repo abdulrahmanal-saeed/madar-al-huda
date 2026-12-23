@@ -5,6 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../../core/localization/l10n_extension.dart';
 import '../../../core/localization/numbers.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../../core/widgets/app_style.dart';
 import '../../../core/widgets/cover_image.dart';
 import '../../../core/widgets/responsive_content.dart';
 import '../../learning/presentation/episode_series_screen.dart';
@@ -47,15 +48,7 @@ class LinksSectionScreen extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(title: Text(entry?.title.inLanguage(language) ?? '')),
       body: entry == null || (entry.links.isEmpty && entry.seasons.isEmpty)
-          ? Center(
-              child: Padding(
-                padding: const EdgeInsets.all(AppSpacing.xl),
-                child: Text(
-                  l10n.librarySectionEmpty,
-                  textAlign: TextAlign.center,
-                ),
-              ),
-            )
+          ? Center(child: AppStatePanel.empty(l10n.librarySectionEmpty))
           : ListView(
               padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
               children: [

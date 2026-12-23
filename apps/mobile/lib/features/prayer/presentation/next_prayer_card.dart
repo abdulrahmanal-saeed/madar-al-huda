@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/localization/app_locales.dart';
 import '../../../core/localization/l10n_extension.dart';
 import '../../../core/localization/numbers.dart';
+import '../../../core/theme/app_look.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/madar_surfaces.dart';
 import '../domain/prayer_schedule.dart';
@@ -99,7 +100,7 @@ class NextPrayerCard extends StatelessWidget {
     final scheme = theme.colorScheme;
     return DecoratedBox(
       decoration: BoxDecoration(
-        borderRadius: AppRadii.xlAll,
+        borderRadius: context.corners(AppRadii.xl),
         gradient: LinearGradient(
           begin: AlignmentDirectional.topStart,
           end: AlignmentDirectional.bottomEnd,
@@ -516,7 +517,7 @@ class _DayDot extends StatelessWidget {
         padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 2),
         decoration: BoxDecoration(
           color: next ? colors.ink.withValues(alpha: .16) : Colors.transparent,
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: context.corners(12),
         ),
         child: Column(
           children: [

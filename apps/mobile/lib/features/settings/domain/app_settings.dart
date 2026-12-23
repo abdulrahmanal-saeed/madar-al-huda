@@ -46,20 +46,27 @@ final class AppSettings {
     this.language = AppLanguage.system,
     this.theme = AppThemePreference.system,
     this.reduceMotion = false,
+    this.seasonalDecorations = true,
   });
 
   final AppLanguage language;
   final AppThemePreference theme;
   final bool reduceMotion;
 
+  /// Whether seasons and campaigns may change the look of the app. The
+  /// reader's own choice: nothing published can turn it on again.
+  final bool seasonalDecorations;
+
   AppSettings copyWith({
     AppLanguage? language,
     AppThemePreference? theme,
     bool? reduceMotion,
+    bool? seasonalDecorations,
   }) => AppSettings(
     language: language ?? this.language,
     theme: theme ?? this.theme,
     reduceMotion: reduceMotion ?? this.reduceMotion,
+    seasonalDecorations: seasonalDecorations ?? this.seasonalDecorations,
   );
 
   @override
@@ -67,13 +74,16 @@ final class AppSettings {
       other is AppSettings &&
       other.language == language &&
       other.theme == theme &&
-      other.reduceMotion == reduceMotion;
+      other.reduceMotion == reduceMotion &&
+      other.seasonalDecorations == seasonalDecorations;
 
   @override
-  int get hashCode => Object.hash(language, theme, reduceMotion);
+  int get hashCode =>
+      Object.hash(language, theme, reduceMotion, seasonalDecorations);
 
   @override
   String toString() =>
       'AppSettings(language: $language, theme: $theme, '
-      'reduceMotion: $reduceMotion)';
+      'reduceMotion: $reduceMotion, '
+      'seasonalDecorations: $seasonalDecorations)';
 }

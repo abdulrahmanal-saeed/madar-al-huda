@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/localization/l10n_extension.dart';
 import '../../../core/localization/numbers.dart';
 import '../../../core/routing/app_routes.dart';
+import '../../../core/theme/app_look.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/fit_longest_word.dart';
 import '../../../core/widgets/madar_surfaces.dart';
@@ -117,7 +118,7 @@ class WorshipNowCard extends ConsumerWidget {
                   minimumSize: const Size(64, 40),
                   padding: const EdgeInsets.symmetric(horizontal: 14),
                   shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: context.corners(12),
                   ),
                 ),
                 child: Text(action),

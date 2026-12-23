@@ -53,21 +53,38 @@ void main() {
   });
 
   for (final language in ['ar', 'en']) {
-    testWidgets('section tiles at large text: $language', (tester) async {
-      tester.platformDispatcher.textScaleFactorTestValue = 1.5;
-      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-      await pumpMadarApp(
+    // The page opens with the remembrance of this hour, when it has one: the
+    // hour is part of the case, or the result would depend on the time of day.
+    for (final hour in [8, 15, 21]) {
+      testWidgets('section tiles at large text: $language, $hour:00', (
         tester,
-        initialLocation: AppRoutes.adhkar,
-        deviceLocales: [Locale(language)],
-        size: const Size(360, 1600),
-      );
-      expect(tester.takeException(), isNull);
-      for (final moment in WorshipMoment.values) {
-        final group = catalog.groups.firstWhere((g) => g.id == moment.groupId);
-        _wordsWhole(tester, group.title.inLanguage(language));
-      }
-    });
+      ) async {
+        tester.platformDispatcher.textScaleFactorTestValue = 1.5;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        await pumpMadarApp(
+          tester,
+          initialLocation: AppRoutes.adhkar,
+          deviceLocales: [Locale(language)],
+          size: const Size(360, 1600),
+          additionalOverrides: [
+            adhkarClockProvider.overrideWith(
+              (_) => Stream.value(DateTime(2026, 11, 23, hour)),
+            ),
+          ],
+        );
+        expect(tester.takeException(), isNull);
+        expect(
+          find.byKey(const Key('adhkar-now')),
+          hour == 15 ? findsNothing : findsOneWidget,
+        );
+        for (final moment in WorshipMoment.values) {
+          final group = catalog.groups.firstWhere(
+            (g) => g.id == moment.groupId,
+          );
+          _wordsWhole(tester, group.title.inLanguage(language));
+        }
+      });
+    }
 
     for (final now in WorshipMoment.values) {
       testWidgets('the hub at ${now.name}, large text: $language', (

@@ -2,6 +2,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../app/screen_blocks.dart';
+import '../../../core/config/m3_layout.dart';
 import '../../../core/content/app_settings.dart';
 import '../../../core/content/feature_preview.dart';
 import '../../../core/content/managed_library.dart';
@@ -9,6 +11,7 @@ import '../../../core/localization/l10n_extension.dart';
 import '../../../core/localization/numbers.dart';
 import '../../../core/routing/app_routes.dart';
 import '../../../core/routing/app_sections.dart';
+import '../../../core/theme/app_look.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/madar_loader.dart';
 import '../../../core/widgets/madar_surfaces.dart';
@@ -68,6 +71,7 @@ class AcademyScreen extends ConsumerWidget {
       child: AcademyPage(
         title: AppSection.academy.title(l10n),
         showWhenEmpty: true,
+        background: M3Screen.academy,
         actions: [
           IconButton(
             tooltip: l10n.academyOfflineTitle,
@@ -93,6 +97,7 @@ class AcademyScreen extends ConsumerWidget {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              const ScreenBlocks(M3Screen.academy, BlockSide.before),
               const AcademyAccountPrompt(),
               const AcademyCertificates(),
               if (catalog.isEmpty &&
@@ -113,6 +118,7 @@ class AcademyScreen extends ConsumerWidget {
                   levels: true,
                   shown: path?.levels ?? const [],
                 ),
+              const ScreenBlocks(M3Screen.academy, BlockSide.after),
             ],
           );
         },
@@ -441,7 +447,7 @@ class _LevelSwitcher extends StatelessWidget {
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
         color: scheme.surfaceContainer,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: context.corners(12),
       ),
       child: Row(
         children: [
@@ -637,7 +643,7 @@ class _LockedNote extends StatelessWidget {
       padding: const EdgeInsets.all(AppSpacing.lg),
       decoration: BoxDecoration(
         color: scheme.surfaceContainerHighest.withValues(alpha: .45),
-        borderRadius: AppRadii.xlAll,
+        borderRadius: context.corners(AppRadii.xl),
         border: Border.all(color: scheme.outlineVariant),
       ),
       child: Row(

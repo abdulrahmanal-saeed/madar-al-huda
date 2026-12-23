@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/localization/l10n_extension.dart';
 import '../../../core/localization/numbers.dart';
+import '../../../core/theme/app_look.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/madar_panel.dart';
 import '../../adhkar/data/adhkar_progress.dart';
@@ -72,7 +73,7 @@ class StatsScreen extends ConsumerWidget {
 
     Widget tile(String value, String label, {bool active = false}) => Expanded(
       child: MadarPanel(
-        radius: BorderRadius.circular(17),
+        radius: context.corners(17),
         padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 7),
         child: Column(
           children: [

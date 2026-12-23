@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/theme/app_look.dart';
 import '../../../core/widgets/fit_longest_word.dart';
 import '../../../core/widgets/madar_surfaces.dart';
 import '../domain/journey_progress.dart';
@@ -119,7 +120,7 @@ class JourneyBanner extends StatelessWidget {
     // artwork out of the title and anchor both actions to the same baseline.
     if (portrait) {
       return ClipRRect(
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: context.corners(18),
         child: ColoredBox(
           color: ink,
           child: Column(

@@ -7,12 +7,10 @@ import 'package:madar_al_huda/core/localization/civil_hijri_date.dart';
 void main() {
   test('every month from 2020 to 2035 starts where ICU puts it', () {
     // The same fixture hosting/tests/hijri_calendar_test.php reads.
-    final fixture =
-        jsonDecode(
-              File('../../hosting/tests/fixtures/umm-al-qura-months.json')
-                  .readAsStringSync(),
-            )
-            as Map<String, Object?>;
+    final fixture = jsonDecode(
+      File('../../hosting/tests/fixtures/umm-al-qura-months.json')
+          .readAsStringSync(),
+    ) as Map<String, Object?>;
     final months = (fixture['months']! as List<Object?>).cast<List<Object?>>();
     expect(months.length, greaterThan(190));
     for (var i = 0; i < months.length; i++) {
@@ -46,7 +44,10 @@ void main() {
 
   test('days run on across both edges of the table', () {
     // Outside 1300–1600 AH the tabular calendar answers; no day is lost.
-    for (final edge in [DateTime.utc(1882, 11, 12), DateTime.utc(2174, 11, 26)]) {
+    for (final edge in [
+      DateTime.utc(1882, 11, 12),
+      DateTime.utc(2174, 11, 26),
+    ]) {
       for (var offset = -40; offset <= 40; offset++) {
         final hijri = civilHijri(edge.add(Duration(days: offset)))!;
         expect(hijri.day, inInclusiveRange(1, 30));

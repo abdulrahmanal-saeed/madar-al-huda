@@ -112,14 +112,14 @@ function adminNavigation(array $sections, array $librarySections, callable $canS
 
     $areas = [
         'home' => ['اليوم' => [$page('home')]],
-        'review' => ['المراجعة والنشر' => [$page('review'), $page('chatgpt'), $page('journeys'), $page('pilot'), $page('history')]],
+        'review' => ['المراجعة والنشر' => [$page('review'), $page('chatgpt'), $page('journeys'), $page('publication'), $page('campaigns'), $page('screens'), $page('pilot'), $page('history')]],
         'adhkar' => ['الأذكار والأدعية' => [$page('daily'), $page('adhkar_groups'), $page('daily_duas'), $page('merits'), $page('hisn'), $page('duas'), $page('worship_catalog'), $page('widget_content')]],
         'library' => ['المكتبة' => $library],
         'journeys' => ['الرحلات الإيمانية' => [$journeysHub, $page('tafsir_journey')]],
         'academy' => array_map(static fn (array $keys): array => array_map($tab, $keys), ADMIN_ACADEMY_GROUPS),
         'knowledge' => ['المعرفة والعلاقات' => [$page('catalog'), $page('relationships'), $page('topics'), $page('graph')]],
         'import' => ['الاستيراد' => [$page('import_wizard'), $page('import_center'), $tab('import'), $tab('drive')]],
-        'app' => ['التطبيق' => [$page('appearance'), $page('app_settings'), $page('defaults_catalog'), $page('releases')]],
+        'app' => ['التطبيق' => [$page('app_look'), $page('appearance'), $page('media_center'), $page('app_settings'), $page('defaults_catalog'), $page('releases')]],
         'system' => ['النظام' => [$page('reports'), $page('users'), $page('audit'), $page('cloud'), $page('account')]],
     ];
     if (function_exists('m2Enabled') && m2Enabled()) {
@@ -265,7 +265,7 @@ const ADMIN_SHELL_EN = [
     'استوديو التصميم' => 'Design Studio', 'مساحة التحرير' => 'Editing workspace', 'العمليات الجماعية' => 'Bulk operations',
     'الأرشيف وسلة المحذوفات' => 'Archive & recycle bin', 'سجل المحتوى الموحد' => 'Unified content registry',
     'المكتبة: السلاسل والمقالات والحديث' => 'Library: series, articles & Hadith provider',
-    'منشئ المناهج' => 'Curriculum builder',
+    'منشئ المناهج' => 'Curriculum builder', 'مركز الوسائط' => 'Media center', 'مواعيد النشر' => 'Scheduled publication', 'المواسم والحملات' => 'Seasons and campaigns', 'محرر الشاشات' => 'Screen editor', 'شكل التطبيق' => 'App look',
     'القرآن: المصاحف والقراء والترجمات والخدمة' => 'Quran: editions, reciters, translations & service',
     'الإعدادات الافتراضية والتقويم' => 'Defaults & calendar',
     'الأذكار والأدعية والحصن والأسماء والزكاة' => 'Adhkar, duas, Hisn, Names & zakat',

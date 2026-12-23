@@ -169,6 +169,40 @@ function widgetContentSettings(array $draft, string $surface): array
     ];
 }
 
+/** The words the packaged widget shows for one item: WidgetContentPanel in the app, AyahWidget on Android. */
+function widgetContentWords(array $item, string $language): array
+{
+    $text = static function (string $key) use ($item, $language): string {
+        foreach ([$language, $language === 'ar' ? 'en' : 'ar'] as $lang) if (is_string($item["{$key}_$lang"] ?? null) && trim($item["{$key}_$lang"]) !== '') return trim($item["{$key}_$lang"]);
+        return '';
+    };
+    $title = $text('title');
+    return ['tag' => implode(' · ', array_filter([$title !== '' ? $title : ($language === 'ar' ? 'اختيار اليوم' : 'Featured today'), $text('source')], static fn (string $v): bool => $v !== '')),
+        'text' => $text('text'), 'hint' => $language === 'ar' ? 'عرض المحتوى' : 'View content'];
+}
+
+/** M5-05: each place is previewed on its own. Home opens the real app; the Android widget is drawn with the colours and sizes of the skin packaged in the app, which nothing here changes. */
+function widgetSurfacePreview(string $surface, array $panel): void
+{
+    $items = array_values(array_filter($panel['items'], 'is_array'));
+    ?><div class="widget-preview"><h3><?= e($surface === 'android' ? m2L('معاينة ودجت أندرويد', 'Android widget preview') : m2L('معاينة كارت الرئيسية', 'Home card preview')) ?></h3><?php
+    if ($surface === 'home') {
+        ?><p><?= e(m2L('تفتح الشاشة الرئيسية من التطبيق نفسه بالمسودة المحفوظة.', 'Opens the Home of the app itself with the saved draft.')) ?></p><?php
+        if (function_exists('m4ScreenButton')) m4ScreenButton(['kind' => 'library', 'start' => '/home'], m2L('افتح الرئيسية بالمسودة', 'Open Home with the draft'));
+    } elseif ($items === []) {
+        ?><p><?= e(m2L('لا يوجد عنصر محفوظ، فيعرض الودجت آية اليوم كالمعتاد.', 'Nothing is saved, so the widget shows the verse of the day as usual.')) ?></p><?php
+    } else {
+        ?><p><?= e(m2L('بألوان ومقاسات الودجت الموجود في التطبيق، والشكل لا يتغير من هنا. خط الهاتف وحجم الودجت قد يغيّران مكان انتهاء السطر.', 'In the colours and sizes of the widget inside the app; its design cannot be changed here. The phone’s font and the widget’s size may change where lines end.')) ?></p>
+        <?php foreach ($items as $i => $item): ?><<?= $i === 0 ? 'div' : 'details' ?>><?php if ($i > 0): ?><summary><?= e(m2L('العنصر ', 'Item ') . ($i + 1)) ?></summary><?php endif; ?><div class="widget-row"><?php
+          foreach ($i === 0 ? ['violet', 'light', 'dark'] : ['violet'] as $skin) foreach (['ar' => 'rtl', 'en' => 'ltr'] as $language => $dir): $w = widgetContentWords($item, $language); ?>
+          <figure><div class="widget-card widget-<?= $skin ?>" lang="<?= $language ?>" dir="<?= $dir ?>"><p class="widget-tag"><?= e($w['tag']) ?></p><p class="widget-verse"><?= e($w['text']) ?></p><p class="widget-hint"><?= e($w['hint']) ?></p></div>
+            <figcaption><?= e(['violet' => m2L('الشكل الأساسي', 'Default'), 'light' => m2L('مع النظام: فاتح', 'Follow system: light'), 'dark' => m2L('مع النظام: داكن', 'Follow system: dark')][$skin] . ' — ' . ($language === 'ar' ? m2L('عربي', 'Arabic') : m2L('إنجليزي', 'English'))) ?></figcaption></figure><?php
+          endforeach; ?></div></<?= $i === 0 ? 'div' : 'details' ?>><?php endforeach;
+        if (function_exists('m4ScreenButton')) m4ScreenButton(['kind' => 'library', 'start' => '/widget-content?surface=android'], m2L('ما يفتح عند الضغط على الودجت', 'What a tap on the widget opens'));
+    }
+    ?></div><?php
+}
+
 /** The dashboard and MCP accept the same text and links. */
 function widgetContentItem(array $row): ?array
 {

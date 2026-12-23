@@ -427,6 +427,12 @@ class AppLocalizationsAr extends AppLocalizations {
       'تقليل الرسوم المتحركة وانتقالات الشاشات';
 
   @override
+  String get settingsSeasonal => 'الزينة الموسمية';
+
+  @override
+  String get settingsSeasonalSubtitle => 'ألوان وزينة رمضان والأعياد والمواسم';
+
+  @override
   String get settingsAccount => 'الحساب';
 
   @override

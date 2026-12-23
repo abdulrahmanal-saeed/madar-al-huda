@@ -188,14 +188,14 @@ void main() {
       final futurePayload = m3TestEnvelope(
         generation: 2,
         issuedAt: nowSeconds,
-        payloadOverrides: const {'schemaVersion': 2},
+        payloadOverrides: const {'schemaVersion': 3},
       );
       expectReject(
         () => verify(futurePayload, maxGeneration: 1, now: now),
         'schema',
       );
       final manifest = Map<String, Object?>.from(envelope['manifest']! as Map)
-        ..['schemaVersion'] = 2;
+        ..['schemaVersion'] = 3;
       final resigned = {
         ...envelope,
         'manifest': manifest,

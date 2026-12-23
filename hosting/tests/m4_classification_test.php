@@ -41,7 +41,8 @@ foreach ([...FIQH_GATED_ACTIONS, ...HADITH_GATED_ACTIONS, ...TAFSIR_GATED_ACTION
 foreach ($classes as $name => $class) {
     if (preg_match('/(^|_)(publish|unpublish|withdraw|rollback|archive|restore)(_|$)/', $name) !== 1 || preg_match('/_(preview|cancel|draft)$/', $name) === 1) continue;
     if (in_array($class, ['gated', 'bound', 'contract', 'protect'], true)) continue;
-    $harmless = ['restore', 'm1_text_restore', 'academy_editor_restore', 'academy_cat_revision_restore', 'academy_assessment_rollback', 'academy_certificate_rollback', 'ws_hisn_restore', 'jrn_import_rollback', 'catalog_import_rollback', 'relationship_archive',
+    // media_restore puts back a file that nothing uses (it could only be held while unused): no reader sees a change.
+    $harmless = ['media_restore', 'dsg_restore', 'dsg_archive', 'restore', 'm1_text_restore', 'academy_editor_restore', 'academy_cat_revision_restore', 'academy_assessment_rollback', 'academy_certificate_rollback', 'ws_hisn_restore', 'jrn_import_rollback', 'catalog_import_rollback', 'relationship_archive',
         'qtj_rollback', 'm2_recycle_archive', 'm2_recycle_restore', 'm2_theme_archive', 'm2_theme_restore', 'm2_theme_restore_revision', 'agent_publish_mode'];
     mc(in_array($name, $harmless, true), "$name reads like a live change but is classed $class: check the code, then list it here");
 }
@@ -68,8 +69,9 @@ foreach ($writers as $name => $allowed) {
     mc($extra === [], "$name gained a caller outside the reviewed list: " . implode(', ', $extra));
 }
 ksort($liveSql);
+// publication-jobs.php puts one approved, frozen item live at its time (publication_jobs_test.php).
 // hisn-ids.php is the one-off id migration: it adds missing ids to the live copy once and changes no wording or order.
 $reviewed = ['academy-certificates.php' => 1, 'academy-curriculum.php' => 2, 'academy-review.php' => 1, 'articles-m4.php' => 1, 'catalog-admin.php' => 1, 'content-news.php' => 1,
-    'fiqh-review.php' => 2, 'hisn-ids.php' => 1, 'storage.php' => 1, 'tafsir-model.php' => 2];
+    'fiqh-review.php' => 2, 'hisn-ids.php' => 1, 'publication-jobs.php' => 1, 'storage.php' => 1, 'tafsir-model.php' => 2];
 mc($liveSql === $reviewed, 'statements that publish differ from the reviewed list: ' . json_encode($liveSql));
 echo 'M4 action classification: ' . count($actions) . " actions, all classed\n";

@@ -10,6 +10,8 @@ import '../core/localization/l10n_extension.dart';
 import '../core/theme/brand_colors.dart';
 import '../core/theme/brand_palette.dart';
 import '../core/theme/brand_season.dart';
+import '../core/theme/remote_theme.dart' show contrastRatio;
+import '../core/widgets/app_style.dart';
 
 class StartupSplash extends StatefulWidget {
   const StartupSplash({
@@ -142,39 +144,85 @@ class _SplashScreen extends StatelessWidget {
     final override =
         ref != null && (ref.isRemote || ref.asset != m3ArtworkFallbacks[slot]);
     const imageKey = ValueKey('approved-startup-splash');
+    final name = context.word(AppWord.appName, l10n.appTitle);
+    final welcome = context.word(AppWord.splashWelcome, '');
+    final ink = Theme.of(context).colorScheme.onSurface;
     return Material(
       color: background,
       child: Semantics(
         image: true,
         button: true,
         label:
-            '${l10n.appTitle}. ${l10n.appDedication}. ${l10n.splashContinue}',
+            '$name. ${l10n.appDedication}. ${welcome.isEmpty ? '' : '$welcome. '}'
+            '${l10n.splashContinue}',
         onTap: onContinue,
         excludeSemantics: true,
         child: InkWell(
           onTap: onContinue,
-          child: !override && season == BrandSeason.regular
-              ? _AnimatedLogo(dark: dark, forceStill: forceStill)
-              : _FadeIn(
-                  forceStill: forceStill,
-                  child: override
-                      ? m3ArtworkImage(
-                          context,
-                          slot: slot,
-                          key: imageKey,
-                          fallbackAsset: season.asset('splash', dark: dark),
-                        )
-                      : Image.asset(
-                          season.asset('splash', dark: dark),
-                          key: imageKey,
-                          fit: BoxFit.contain,
-                          excludeFromSemantics: true,
-                        ),
-                ),
+          child: _Welcomed(
+            text: welcome,
+            ink: contrastRatio(ink, background) >= 4.5
+                ? ink
+                : contrastRatio(Colors.white, background) >= 4.5
+                ? Colors.white
+                : Colors.black,
+            child: !override && season == BrandSeason.regular
+                ? _AnimatedLogo(dark: dark, forceStill: forceStill)
+                : _FadeIn(
+                    forceStill: forceStill,
+                    child: override
+                        ? m3ArtworkImage(
+                            context,
+                            slot: slot,
+                            key: imageKey,
+                            fallbackAsset: season.asset('splash', dark: dark),
+                          )
+                        : Image.asset(
+                            season.asset('splash', dark: dark),
+                            key: imageKey,
+                            fit: BoxFit.contain,
+                            excludeFromSemantics: true,
+                          ),
+                  ),
+          ),
         ),
       ),
     );
   }
+}
+
+/// The owner's short welcome under the approved artwork, which it never covers
+/// or delays: the splash closes when it would have closed without it.
+class _Welcomed extends StatelessWidget {
+  const _Welcomed({required this.text, required this.ink, required this.child});
+
+  final String text;
+  final Color ink;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => text.isEmpty
+      ? child
+      : Column(
+          children: [
+            Expanded(child: SizedBox.expand(child: child)),
+            SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
+                child: Text(
+                  text,
+                  key: const ValueKey('splash-welcome'),
+                  textAlign: TextAlign.center,
+                  maxLines: 3,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.titleMedium
+                      ?.copyWith(color: ink),
+                ),
+              ),
+            ),
+          ],
+        );
 }
 
 /// The approved logo, put together piece by piece: the emblem with a light

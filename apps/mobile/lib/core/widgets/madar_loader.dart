@@ -5,6 +5,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../config/m3_runtime_scope.dart';
 import '../localization/l10n_extension.dart';
+import '../theme/app_look.dart';
+import 'app_style.dart';
 
 /// The app's loading indicator: the Madar Al-Huda emblem, standing still,
 /// with a light that runs around its orange orbit. Only the orbit moves.
@@ -46,6 +48,7 @@ class _MadarLoaderState extends State<MadarLoader>
     final loader = M3RuntimeScope.maybeOf(context)?.runtime.design.loader;
     final still =
         (MediaQuery.maybeDisableAnimationsOf(context) ?? false) ||
+        AppLook.of(context)['loader'] == 'still' ||
         (loader != null && loader.enabled && loader.style == 'static');
     if (still) {
       _controller.stop();
@@ -71,9 +74,10 @@ class _MadarLoaderState extends State<MadarLoader>
     final orbitTint = widget.color;
     final still =
         (MediaQuery.maybeDisableAnimationsOf(context) ?? false) ||
+        AppLook.of(context)['loader'] == 'still' ||
         (customBranding && loader.style == 'static');
     return Semantics(
-      label: context.l10n.loadingLabel,
+      label: context.word(AppWord.loading, context.l10n.loadingLabel),
       child: LayoutBuilder(
         builder: (context, constraints) {
           var width = widget.size ?? 64;
@@ -140,6 +144,24 @@ class _MadarLoaderState extends State<MadarLoader>
                   emblemWidget,
                   if (still)
                     orbit()
+                  else if (AppLook.of(context)['loader'] == 'pulse')
+                    // Never empty and never full: it says "working", not
+                    // how much is done.
+                    AnimatedBuilder(
+                      animation: _controller,
+                      builder: (context, child) => Opacity(
+                        opacity:
+                            .3 +
+                            .5 *
+                                (.5 -
+                                    .5 *
+                                        math.cos(
+                                          _controller.value * 2 * math.pi,
+                                        )),
+                        child: child,
+                      ),
+                      child: orbit(),
+                    )
                   else ...[
                     orbit(opacity: .25),
                     AnimatedBuilder(

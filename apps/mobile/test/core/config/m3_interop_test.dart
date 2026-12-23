@@ -9,6 +9,10 @@ import 'package:madar_al_huda/core/config/m3_config_controller.dart';
 import 'package:madar_al_huda/core/config/m3_crypto.dart';
 import 'package:madar_al_huda/core/storage/key_value_store.dart';
 import 'package:madar_al_huda/core/storage/storage_providers.dart';
+import 'package:madar_al_huda/core/theme/app_theme.dart';
+import 'package:madar_al_huda/core/theme/brand_season.dart';
+import 'package:madar_al_huda/core/widgets/app_style.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Real PHP publisher -> Dart verifier/activation -> higher-generation rollback.
 /// Run through `hosting/tests/m3_interop_test.py`; skipped in plain unit runs.
@@ -123,6 +127,136 @@ void main() {
       expect(await cache.readActiveEnvelope(), envelopes[2]);
       expect((state.envelopeJson ?? '').contains('"flags":{}'), isTrue);
       expect(store.getString(m3ConfigCacheKeys.active), envelopes[2]);
+
+      // The same journey through PHP-made differences ends in the same
+      // documents: one step at a time, and in one step over a missed release.
+      for (final path in const [
+        ['envelope1.json', 'delta12.json', 'delta23.json'],
+        ['envelope1.json', 'delta13.json'],
+      ]) {
+        var requests = 0;
+        final device = ProviderContainer(
+          overrides: [
+            keyValueStoreProvider.overrideWithValue(InMemoryKeyValueStore()),
+            m3ConfigCacheProvider.overrideWithValue(MemoryM3ConfigCache()),
+            m3PinnedKeysProvider.overrideWithValue(keys),
+            m3ClientContextProvider.overrideWithValue(client),
+            m3ConfigFetcherProvider.overrideWithValue((uri, _) async {
+              expect(uri.queryParameters.containsKey('delta'), requests > 0);
+              return M3FetchResponse(status: 200, body: read(path[requests++]));
+            }),
+          ],
+        );
+        addTearDown(device.dispose);
+        final reader = device.read(m3ConfigControllerProvider.notifier);
+        for (var i = 0; i < path.length; i++) {
+          await reader.refresh();
+        }
+        expect(requests, path.length, reason: 'no complete release was needed');
+        final held = device.read(m3ConfigControllerProvider);
+        expect(held.generation, 3);
+        expect(
+          M3CanonicalJson.encode(jsonDecode(held.envelopeJson!)),
+          M3CanonicalJson.encode(jsonDecode(read('rollback.json'))),
+        );
+      }
+
+      // A campaign the real dashboard approved, then changed by a
+      // difference, then stopped. The twin an older build is given carries no word of it.
+      final names = jsonDecode(read('meta.json')) as Map<String, dynamic>;
+      final twin = M3EnvelopeVerifier.verifyJson(
+        read('campaign1.json'),
+        keys: keys,
+        context: client,
+        maxGeneration: 0,
+      );
+      expect(twin.payload['schemaVersion'], 1);
+      expect(twin.payload.containsKey('campaigns'), isFalse);
+      final answers = [
+        'campaign2.json',
+        'campaign_changed_delta.json',
+        'campaign_stopped.json',
+        'look_base.json',
+        'look_delta.json',
+      ];
+      final phone = ProviderContainer(
+        overrides: [
+          keyValueStoreProvider.overrideWithValue(InMemoryKeyValueStore()),
+          m3ConfigCacheProvider.overrideWithValue(MemoryM3ConfigCache()),
+          m3PinnedKeysProvider.overrideWithValue(keys),
+          m3ClientContextProvider.overrideWithValue(client),
+          m3ConfigFetcherProvider.overrideWithValue((uri, _) async {
+            expect(uri.queryParameters['schema'], '2');
+            return M3FetchResponse(
+              status: 200,
+              body: read(answers.removeAt(0)),
+            );
+          }),
+        ],
+      );
+      addTearDown(phone.dispose);
+      await phone.read(m3ConfigControllerProvider.notifier).refresh();
+      final now = phone.read(m3ConfigControllerProvider);
+      expect(now.generation, names['gen4']);
+      final campaign = now.runtime.campaigns.single;
+      expect(campaign.id, names['campaign']);
+      expect(campaign.season, BrandSeason.ramadan);
+      expect(campaign.greetingAr, isNotEmpty);
+      expect(campaign.banners.single.titleEn, 'Read today');
+      expect(campaign.banners.single.route, '/quran');
+      expect(campaign.layout!.first.type, 'header');
+      expect(campaign.layout![3].when!.season, BrandSeason.ramadan);
+      expect(campaign.window.isOpen(DateTime(2027, 2, 7)), isFalse);
+      expect(campaign.window.isOpen(DateTime(2027, 2, 8)), isTrue);
+      expect(campaign.window.isOpen(DateTime(2027, 3, 8)), isTrue);
+      expect(campaign.window.isOpen(DateTime(2027, 3, 9)), isFalse);
+      await phone.read(m3ConfigControllerProvider.notifier).refresh();
+      expect(answers, hasLength(3), reason: 'the difference was enough');
+      expect(
+        phone
+            .read(m3ConfigControllerProvider)
+            .runtime
+            .campaigns
+            .single
+            .banners
+            .single
+            .titleEn,
+        'Read a page today',
+      );
+      await phone.read(m3ConfigControllerProvider.notifier).refresh();
+      final after = phone.read(m3ConfigControllerProvider);
+      expect(after.generation, greaterThan(now.generation));
+      expect(after.runtime.campaigns, isEmpty);
+
+      // Batch 07: the theme and the parts, then the words as a difference.
+      await phone.read(m3ConfigControllerProvider.notifier).refresh();
+      await phone.read(m3ConfigControllerProvider.notifier).refresh();
+      final look = phone.read(m3ConfigControllerProvider).runtime;
+      expect(answers, isEmpty);
+      expect(look.style.look['depth'], 'raised');
+      expect(look.style.look['field'], 'line');
+      expect(look.style.backgrounds.keys, [M3Screen.library]);
+      expect(look.words[AppWord.retry]!['ar'], 'أعد');
+      expect(look.words[AppWord.retry]!['en'], 'Again');
+      expect(look.design.enabled, isTrue);
+      expect(
+        AppTheme.light(design: look.design.runtime).colorScheme.primary,
+        const Color(0xFF0F6A43),
+      );
+      // A build that cannot read the parts still gets the theme, alone.
+      final older = M3EnvelopeVerifier.verifyJson(
+        read('look1.json'),
+        keys: keys,
+        context: client,
+        maxGeneration: 0,
+      );
+      expect(older.payload['schemaVersion'], 1);
+      expect(older.payload.containsKey('style'), isFalse);
+      expect(older.payload.containsKey('words'), isFalse);
+      expect(
+        AppTheme.light(design: older.config.design.runtime).colorScheme.primary,
+        const Color(0xFF0F6A43),
+      );
     },
     skip: dirPath == null
         ? 'Requires M3_INTEROP_DIR from hosting/tests/m3_interop_test.py'

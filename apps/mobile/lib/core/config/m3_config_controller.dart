@@ -15,6 +15,7 @@ import 'm3_config.dart';
 import 'm3_config_cache.dart';
 import 'm3_config_cache_base.dart';
 import 'm3_crypto.dart';
+import 'm3_delta.dart';
 import 'm3_design.dart';
 
 class M3FetchResponse {
@@ -316,6 +317,13 @@ Map<String, M3ArtworkRef> m3RemoteReferences(M3RuntimeConfig runtime) {
       for (var index = 0; index < cards.length; index++)
         if (cards[index].visible && cards[index].asset.isRemote)
           'card$index': cards[index].asset,
+    // Ahead of the season, so that it opens complete without a connection.
+    for (final campaign in runtime.campaigns)
+      for (final picture in campaign.pictures) ?picture.key: picture.ref,
+    for (final layout in runtime.layouts.values)
+      for (final block in layout)
+        for (final part in block.all) ?part.picture?.key: part.picture!.ref,
+    for (final picture in runtime.style.all) ?picture.key: picture.ref,
   };
 }
 
@@ -650,7 +658,11 @@ class M3ConfigController extends Notifier<M3ConfigState> {
   /// Stages optional remote decoration bytes per generation. Missing or
   /// damaged decoration never blocks the signed config itself: the bundled
   /// fallback stays visible and the next resume/refresh retries the residue.
-  Future<void> _syncArtwork(M3RuntimeConfig runtime, int generation) async {
+  Future<void> _syncArtwork(
+    M3RuntimeConfig runtime,
+    int generation, {
+    int previous = 0,
+  }) async {
     if (runtime.preview || generation < 1) return;
     final serial = _previewSerial;
     bool current() =>
@@ -675,7 +687,17 @@ class M3ConfigController extends Notifier<M3ConfigState> {
           ).ok) {
         bytes = null;
         if (!current()) return;
-        final prior = state.artwork[slot];
+        final prior =
+            state.artwork[slot] ??
+            // Right after a start the pictures of the release before may still
+            // be on disk only. An unchanged picture is never fetched again.
+            (previous < 1
+                ? null
+                : await cache.readArtwork(
+                    m3ArtworkCacheKey(previous, slot),
+                    expected,
+                  ));
+        if (!current()) return;
         final fetched =
             prior != null && m3ValidateArtworkBytes(prior, sha256: expected).ok
             ? prior
@@ -742,6 +764,15 @@ class M3ConfigController extends Notifier<M3ConfigState> {
     );
   }
 
+  /// The same address, naming the release already held so that a server which
+  /// knows how may answer with the difference. Others ignore both fields.
+  Uri _differenceUri(String base) {
+    final uri = _configUri();
+    return uri.replace(
+      queryParameters: {...uri.queryParameters, 'delta': '1', 'base': base},
+    );
+  }
+
   /// Asynchronous refresh. It never blocks startup and any rejection keeps the
   /// last verified local release (or bundled defaults).
   Future<void> refresh({DateTime? now}) async {
@@ -777,6 +808,43 @@ class M3ConfigController extends Notifier<M3ConfigState> {
     }
   }
 
+  String? _unusableBase;
+
+  /// A complete release for any 200 answer: the answer itself, or the target
+  /// rebuilt from a difference. Null when a difference cannot be used.
+  M3FetchResponse? _complete(
+    M3FetchResponse response,
+    String held,
+    M3KeyRegistry keys,
+    M3ClientContext context,
+    DateTime? now,
+  ) {
+    if (!response.body.contains('"madar-config-delta"')) return response;
+    try {
+      final decoded = jsonDecode(response.body);
+      if (!M3ConfigDelta.isDelta(decoded)) return response;
+      final body = M3ConfigDelta.rebuild(
+        (decoded as Map).cast<String, Object?>(),
+        baseEnvelope: held,
+        baseGeneration: state.generation,
+        keys: keys,
+        context: context,
+        now: now,
+      );
+      // The target's own signature decides, exactly as for a complete answer.
+      M3EnvelopeVerifier.verifyJson(
+        body,
+        keys: keys,
+        context: context,
+        maxGeneration: state.generation,
+        now: now,
+      );
+      return M3FetchResponse(status: 200, etag: response.etag, body: body);
+    } on Object {
+      return null;
+    }
+  }
+
   Future<bool> _refreshInternal({DateTime? now}) async {
     if (_disposed ||
         _refreshing ||
@@ -800,10 +868,30 @@ class M3ConfigController extends Notifier<M3ConfigState> {
       final cache = ref.read(m3ConfigCacheProvider);
       final fetcher = ref.read(m3ConfigFetcherProvider);
       final sent = _etag;
-      final response = await fetcher(_configUri(), sent);
-      if (!current()) return false;
       final raw = state.envelopeJson;
-      final unchanged = response.status == 200 && response.body == raw;
+      final held = state.generation > 0 ? M3ConfigDelta.baseOf(raw) : null;
+      final base = held == _unusableBase ? null : held;
+      var response = await fetcher(
+        base == null ? _configUri() : _differenceUri(base),
+        sent,
+      );
+      if (!current()) return false;
+      if (response.status == 200 && base != null) {
+        final complete = _complete(response, raw!, keys, context, now);
+        if (complete == null) {
+          // The difference could not be used. The complete signed release is
+          // asked for at once; the release on screen has not been touched. Until
+          // another release is held, no difference from this one is asked again.
+          _unusableBase = base;
+          response = await fetcher(_configUri(), null);
+          if (!current()) return false;
+        } else {
+          response = complete;
+        }
+      }
+      final unchanged =
+          response.status == 200 &&
+          M3ConfigDelta.sameRelease(response.body, raw);
       if (response.status == 304 || unchanged) {
         final tag = _validTag(response.etag);
         if (raw == null ||
@@ -911,6 +999,7 @@ class M3ConfigController extends Notifier<M3ConfigState> {
         }
         if (!current()) return false;
         final references = m3RemoteReferences(verified.config);
+        final previous = state.generation;
         _etag = _validTag(response.etag);
         state = state.copyWith(
           runtime: verified.config,
@@ -926,7 +1015,9 @@ class M3ConfigController extends Notifier<M3ConfigState> {
                 entry.key: entry.value,
           },
         );
-        unawaited(_syncArtwork(verified.config, generation));
+        unawaited(
+          _syncArtwork(verified.config, generation, previous: previous),
+        );
         return true;
       } finally {
         committed.complete();

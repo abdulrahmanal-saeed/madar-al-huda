@@ -5,8 +5,10 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/auth/google_account.dart';
 import '../core/localization/l10n_extension.dart';
+import '../core/theme/app_look.dart';
 import '../core/theme/app_theme.dart';
 import '../core/theme/app_tokens.dart';
+import '../core/widgets/app_style.dart';
 import '../core/widgets/madar_loader.dart';
 import '../features/settings/application/settings_controller.dart';
 import 'startup_splash.dart';
@@ -89,12 +91,21 @@ class _FirstRunAccountState extends ConsumerState<FirstRunAccount> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     const Spacer(),
-                    const Center(child: _WelcomeEmblem()),
+                    const Center(
+                      child: AppDecoration(
+                        M3Decoration.welcome,
+                        own: _WelcomeEmblem(),
+                        height: 160,
+                      ),
+                    ),
                     const SizedBox(height: AppSpacing.xl),
                     Semantics(
                       header: true,
                       child: Text(
-                        l10n.firstRunAccountTitle,
+                        context.word(
+                          AppWord.welcomeTitle,
+                          l10n.firstRunAccountTitle,
+                        ),
                         textAlign: TextAlign.center,
                         style: theme.textTheme.headlineSmall?.copyWith(
                           fontFamily: AppTheme.displayFontFamily,
@@ -105,7 +116,10 @@ class _FirstRunAccountState extends ConsumerState<FirstRunAccount> {
                     ),
                     const SizedBox(height: AppSpacing.md),
                     Text(
-                      l10n.firstRunAccountBody,
+                      context.word(
+                        AppWord.welcomeBody,
+                        l10n.firstRunAccountBody,
+                      ),
                       textAlign: TextAlign.center,
                       style: theme.textTheme.bodyLarge?.copyWith(
                         color: colors.onSurfaceVariant,
@@ -189,7 +203,7 @@ class _PrivacyNote extends StatelessWidget {
       padding: const EdgeInsets.all(AppSpacing.md),
       decoration: BoxDecoration(
         color: colors.surfaceContainerLow,
-        borderRadius: AppRadii.lgAll,
+        borderRadius: context.corners(AppRadii.lg),
         border: Border.all(color: colors.outlineVariant),
       ),
       child: Row(

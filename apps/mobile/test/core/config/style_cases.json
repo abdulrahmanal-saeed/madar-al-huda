@@ -1,0 +1,2228 @@
+{
+ "about": "M5-07: read by hosting/tests/design_test.php and apps/mobile/test/core/config/style_test.dart. Both sides must give the same verdict.",
+ "choices": {
+  "depth": [
+   "flat",
+   "soft",
+   "raised"
+  ],
+  "dialog": [
+   "plain",
+   "outlined",
+   "raised"
+  ],
+  "sheet": [
+   "plain",
+   "outlined",
+   "raised"
+  ],
+  "veil": [
+   "normal",
+   "light",
+   "strong"
+  ],
+  "field": [
+   "outlined",
+   "filled",
+   "line"
+  ],
+  "focus": [
+   "thin",
+   "thick"
+  ],
+  "press": [
+   "normal",
+   "soft",
+   "strong"
+  ],
+  "loader": [
+   "orbit",
+   "pulse",
+   "still"
+  ],
+  "bar": [
+   "normal",
+   "thin",
+   "thick"
+  ],
+  "screens": [
+   "platform",
+   "fade",
+   "rise",
+   "none"
+  ],
+  "pace": [
+   "normal",
+   "calm",
+   "quick"
+  ]
+ },
+ "styles": [
+  {
+   "name": "today’s look",
+   "ok": true,
+   "style": {
+    "depth": "flat",
+    "dialog": "plain",
+    "sheet": "plain",
+    "veil": "normal",
+    "field": "outlined",
+    "focus": "thin",
+    "press": "normal",
+    "loader": "orbit",
+    "bar": "normal",
+    "screens": "platform",
+    "pace": "normal",
+    "backgrounds": {
+     "home": null,
+     "library": null,
+     "worship": null,
+     "academy": null
+    },
+    "pictures": {
+     "welcome": null,
+     "empty": null,
+     "problem": null
+    }
+   }
+  },
+  {
+   "name": "none",
+   "ok": true,
+   "style": null
+  },
+  {
+   "name": "depth soft",
+   "ok": true,
+   "style": {
+    "depth": "soft",
+    "dialog": "plain",
+    "sheet": "plain",
+    "veil": "normal",
+    "field": "outlined",
+    "focus": "thin",
+    "press": "normal",
+    "loader": "orbit",
+    "bar": "normal",
+    "screens": "platform",
+    "pace": "normal",
+    "backgrounds": {
+     "home": null,
+     "library": null,
+     "worship": null,
+     "academy": null
+    },
+    "pictures": {
+     "welcome": null,
+     "empty": null,
+     "problem": null
+    }
+   }
+  },
+  {
+   "name": "depth raised",
+   "ok": true,
+   "style": {
+    "depth": "raised",
+    "dialog": "plain",
+    "sheet": "plain",
+    "veil": "normal",
+    "field": "outlined",
+    "focus": "thin",
+    "press": "normal",
+    "loader": "orbit",
+    "bar": "normal",
+    "screens": "platform",
+    "pace": "normal",
+    "backgrounds": {
+     "home": null,
+     "library": null,
+     "worship": null,
+     "academy": null
+    },
+    "pictures": {
+     "welcome": null,
+     "empty": null,
+     "problem": null
+    }
+   }
+  },
+  {
+   "name": "unknown depth",
+   "ok": false,
+   "style": {
+    "depth": "huge",
+    "dialog": "plain",
+    "sheet": "plain",
+    "veil": "normal",
+    "field": "outlined",
+    "focus": "thin",
+    "press": "normal",
+    "loader": "orbit",
+    "bar": "normal",
+    "screens": "platform",
+    "pace": "normal",
+    "backgrounds": {
+     "home": null,
+     "library": null,
+     "worship": null,
+     "academy": null
+    },
+    "pictures": {
+     "welcome": null,
+     "empty": null,
+     "problem": null
+    }
+   }
+  },
+  {
+   "name": "depth as a number",
+   "ok": false,
+   "style": {
+    "depth": 1,
+    "dialog": "plain",
+    "sheet": "plain",
+    "veil": "normal",
+    "field": "outlined",
+    "focus": "thin",
+    "press": "normal",
+    "loader": "orbit",
+    "bar": "normal",
+    "screens": "platform",
+    "pace": "normal",
+    "backgrounds": {
+     "home": null,
+     "library": null,
+     "worship": null,
+     "academy": null
+    },
+    "pictures": {
+     "welcome": null,
+     "empty": null,
+     "problem": null
+    }
+   }
+  },
+  {
+   "name": "without depth",
+   "ok": false,
+   "style": {
+    "dialog": "plain",
+    "sheet": "plain",
+    "veil": "normal",
+    "field": "outlined",
+    "focus": "thin",
+    "press": "normal",
+    "loader": "orbit",
+    "bar": "normal",
+    "screens": "platform",
+    "pace": "normal",
+    "backgrounds": {
+     "home": null,
+     "library": null,
+     "worship": null,
+     "academy": null
+    },
+    "pictures": {
+     "welcome": null,
+     "empty": null,
+     "problem": null
+    }
+   }
+  },
+  {
+   "name": "dialog outlined",
+   "ok": true,
+   "style": {
+    "depth": "flat",
+    "dialog": "outlined",
+    "sheet": "plain",
+    "veil": "normal",
+    "field": "outlined",
+    "focus": "thin",
+    "press": "normal",
+    "loader": "orbit",
+    "bar": "normal",
+    "screens": "platform",
+    "pace": "normal",
+    "backgrounds": {
+     "home": null,
+     "library": null,
+     "worship": null,
+     "academy": null
+    },
+    "pictures": {
+     "welcome": null,
+     "empty": null,
+     "problem": null
+    }
+   }
+  },
+  {
+   "name": "dialog raised",
+   "ok": true,
+   "style": {
+    "depth": "flat",
+    "dialog": "raised",
+    "sheet": "plain",
+    "veil": "normal",
+    "field": "outlined",
+    "focus": "thin",
+    "press": "normal",
+    "loader": "orbit",
+    "bar": "normal",
+    "screens": "platform",
+    "pace": "normal",
+    "backgrounds": {
+     "home": null,
+     "library": null,
+     "worship": null,
+     "academy": null
+    },
+    "pictures": {
+     "welcome": null,
+     "empty": null,
+     "problem": null
+    }
+   }
+  },
+  {
+   "name": "unknown dialog",
+   "ok": false,
+   "style": {
+    "depth": "flat",
+    "dialog": "huge",
+    "sheet": "plain",
+    "veil": "normal",
+    "field": "outlined",
+    "focus": "thin",
+    "press": "normal",
+    "loader": "orbit",
+    "bar": "normal",
+    "screens": "platform",
+    "pace": "normal",
+    "backgrounds": {
+     "home": null,
+     "library": null,
+     "worship": null,
+     "academy": null
+    },
+    "pictures": {
+     "welcome": null,
+     "empty": null,
+     "problem": null
+    }
+   }
+  },
+  {
+   "name": "dialog as a number",
+   "ok": false,
+   "style": {
+    "depth": "flat",
+    "dialog": 1,
+    "sheet": "plain",
+    "veil": "normal",
+    "field": "outlined",
+    "focus": "thin",
+    "press": "normal",
+    "loader": "orbit",
+    "bar": "normal",
+    "screens": "platform",
+    "pace": "normal",
+    "backgrounds": {
+     "home": null,
+     "library": null,
+     "worship": null,
+     "academy": null
+    },
+    "pictures": {
+     "welcome": null,
+     "empty": null,
+     "problem": null
+    }
+   }
+  },
+  {
+   "name": "without dialog",
+   "ok": false,
+   "style": {
+    "depth": "flat",
+    "sheet": "plain",
+    "veil": "normal",
+    "field": "outlined",
+    "focus": "thin",
+    "press": "normal",
+    "loader": "orbit",
+    "bar": "normal",
+    "screens": "platform",
+    "pace": "normal",
+    "backgrounds": {
+     "home": null,
+     "library": null,
+     "worship": null,
+     "academy": null
+    },
+    "pictures": {
+     "welcome": null,
+     "empty": null,
+     "problem": null
+    }
+   }
+  },
+  {
+   "name": "sheet outlined",
+   "ok": true,
+   "style": {
+    "depth": "flat",
+    "dialog": "plain",
+    "sheet": "outlined",
+    "veil": "normal",
+    "field": "outlined",
+    "focus": "thin",
+    "press": "normal",
+    "loader": "orbit",
+    "bar": "normal",
+    "screens": "platform",
+    "pace": "normal",
+    "backgrounds": {
+     "home": null,
+     "library": null,
+     "worship": null,
+     "academy": null
+    },
+    "pictures": {
+     "welcome": null,
+     "empty": null,
+     "problem": null
+    }
+   }
+  },
+  {
+   "name": "sheet raised",
+   "ok": true,
+   "style": {
+    "depth": "flat",
+    "dialog": "plain",
+    "sheet": "raised",
+    "veil": "normal",
+    "field": "outlined",
+    "focus": "thin",
+    "press": "normal",
+    "loader": "orbit",
+    "bar": "normal",
+    "screens": "platform",
+    "pace": "normal",
+    "backgrounds": {
+     "home": null,
+     "library": null,
+     "worship": null,
+     "academy": null
+    },
+    "pictures": {
+     "welcome": null,
+     "empty": null,
+     "problem": null
+    }
+   }
+  },
+  {
+   "name": "unknown sheet",
+   "ok": false,
+   "style": {
+    "depth": "flat",
+    "dialog": "plain",
+    "sheet": "huge",
+    "veil": "normal",
+    "field": "outlined",
+    "focus": "thin",
+    "press": "normal",
+    "loader": "orbit",
+    "bar": "normal",
+    "screens": "platform",
+    "pace": "normal",
+    "backgrounds": {
+     "home": null,
+     "library": null,
+     "worship": null,
+     "academy": null
+    },
+    "pictures": {
+     "welcome": null,
+     "empty": null,
+     "problem": null
+    }
+   }
+  },
+  {
+   "name": "sheet as a number",
+   "ok": false,
+   "style": {
+    "depth": "flat",
+    "dialog": "plain",
+    "sheet": 1,
+    "veil": "normal",
+    "field": "outlined",
+    "focus": "thin",
+    "press": "normal",
+    "loader": "orbit",
+    "bar": "normal",
+    "screens": "platform",
+    "pace": "normal",
+    "backgrounds": {
+     "home": null,
+     "library": null,
+     "worship": null,
+     "academy": null
+    },
+    "pictures": {
+     "welcome": null,
+     "empty": null,
+     "problem": null
+    }
+   }
+  },
+  {
+   "name": "without sheet",
+   "ok": false,
+   "style": {
+    "depth": "flat",
+    "dialog": "plain",
+    "veil": "normal",
+    "field": "outlined",
+    "focus": "thin",
+    "press": "normal",
+    "loader": "orbit",
+    "bar": "normal",
+    "screens": "platform",
+    "pace": "normal",
+    "backgrounds": {
+     "home": null,
+     "library": null,
+     "worship": null,
+     "academy": null
+    },
+    "pictures": {
+     "welcome": null,
+     "empty": null,
+     "problem": null
+    }
+   }
+  },
+  {
+   "name": "veil light",
+   "ok": true,
+   "style": {
+    "depth": "flat",
+    "dialog": "plain",
+    "sheet": "plain",
+    "veil": "light",
+    "field": "outlined",
+    "focus": "thin",
+    "press": "normal",
+    "loader": "orbit",
+    "bar": "normal",
+    "screens": "platform",
+    "pace": "normal",
+    "backgrounds": {
+     "home": null,
+     "library": null,
+     "worship": null,
+     "academy": null
+    },
+    "pictures": {
+     "welcome": null,
+     "empty": null,
+     "problem": null
+    }
+   }
+  },
+  {
+   "name": "veil strong",
+   "ok": true,
+   "style": {
+    "depth": "flat",
+    "dialog": "plain",
+    "sheet": "plain",
+    "veil": "strong",
+    "field": "outlined",
+    "focus": "thin",
+    "press": "normal",
+    "loader": "orbit",
+    "bar": "normal",
+    "screens": "platform",
+    "pace": "normal",
+    "backgrounds": {
+     "home": null,
+     "library": null,
+     "worship": null,
+     "academy": null
+    },
+    "pictures": {
+     "welcome": null,
+     "empty": null,
+     "problem": null
+    }
+   }
+  },
+  {
+   "name": "unknown veil",
+   "ok": false,
+   "style": {
+    "depth": "flat",
+    "dialog": "plain",
+    "sheet": "plain",
+    "veil": "huge",
+    "field": "outlined",
+    "focus": "thin",
+    "press": "normal",
+    "loader": "orbit",
+    "bar": "normal",
+    "screens": "platform",
+    "pace": "normal",
+    "backgrounds": {
+     "home": null,
+     "library": null,
+     "worship": null,
+     "academy": null
+    },
+    "pictures": {
+     "welcome": null,
+     "empty": null,
+     "problem": null
+    }
+   }
+  },
+  {
+   "name": "veil as a number",
+   "ok": false,
+   "style": {
+    "depth": "flat",
+    "dialog": "plain",
+    "sheet": "plain",
+    "veil": 1,
+    "field": "outlined",
+    "focus": "thin",
+    "press": "normal",
+    "loader": "orbit",
+    "bar": "normal",
+    "screens": "platform",
+    "pace": "normal",
+    "backgrounds": {
+     "home": null,
+     "library": null,
+     "worship": null,
+     "academy": null
+    },
+    "pictures": {
+     "welcome": null,
+     "empty": null,
+     "problem": null
+    }
+   }
+  },
+  {
+   "name": "without veil",
+   "ok": false,
+   "style": {
+    "depth": "flat",
+    "dialog": "plain",
+    "sheet": "plain",
+    "field": "outlined",
+    "focus": "thin",
+    "press": "normal",
+    "loader": "orbit",
+    "bar": "normal",
+    "screens": "platform",
+    "pace": "normal",
+    "backgrounds": {
+     "home": null,
+     "library": null,
+     "worship": null,
+     "academy": null
+    },
+    "pictures": {
+     "welcome": null,
+     "empty": null,
+     "problem": null
+    }
+   }
+  },
+  {
+   "name": "field filled",
+   "ok": true,
+   "style": {
+    "depth": "flat",
+    "dialog": "plain",
+    "sheet": "plain",
+    "veil": "normal",
+    "field": "filled",
+    "focus": "thin",
+    "press": "normal",
+    "loader": "orbit",
+    "bar": "normal",
+    "screens": "platform",
+    "pace": "normal",
+    "backgrounds": {
+     "home": null,
+     "library": null,
+     "worship": null,
+     "academy": null
+    },
+    "pictures": {
+     "welcome": null,
+     "empty": null,
+     "problem": null
+    }
+   }
+  },
+  {
+   "name": "field line",
+   "ok": true,
+   "style": {
+    "depth": "flat",
+    "dialog": "plain",
+    "sheet": "plain",
+    "veil": "normal",
+    "field": "line",
+    "focus": "thin",
+    "press": "normal",
+    "loader": "orbit",
+    "bar": "normal",
+    "screens": "platform",
+    "pace": "normal",
+    "backgrounds": {
+     "home": null,
+     "library": null,
+     "worship": null,
+     "academy": null
+    },
+    "pictures": {
+     "welcome": null,
+     "empty": null,
+     "problem": null
+    }
+   }
+  },
+  {
+   "name": "unknown field",
+   "ok": false,
+   "style": {
+    "depth": "flat",
+    "dialog": "plain",
+    "sheet": "plain",
+    "veil": "normal",
+    "field": "huge",
+    "focus": "thin",
+    "press": "normal",
+    "loader": "orbit",
+    "bar": "normal",
+    "screens": "platform",
+    "pace": "normal",
+    "backgrounds": {
+     "home": null,
+     "library": null,
+     "worship": null,
+     "academy": null
+    },
+    "pictures": {
+     "welcome": null,
+     "empty": null,
+     "problem": null
+    }
+   }
+  },
+  {
+   "name": "field as a number",
+   "ok": false,
+   "style": {
+    "depth": "flat",
+    "dialog": "plain",
+    "sheet": "plain",
+    "veil": "normal",
+    "field": 1,
+    "focus": "thin",
+    "press": "normal",
+    "loader": "orbit",
+    "bar": "normal",
+    "screens": "platform",
+    "pace": "normal",
+    "backgrounds": {
+     "home": null,
+     "library": null,
+     "worship": null,
+     "academy": null
+    },
+    "pictures": {
+     "welcome": null,
+     "empty": null,
+     "problem": null
+    }
+   }
+  },
+  {
+   "name": "without field",
+   "ok": false,
+   "style": {
+    "depth": "flat",
+    "dialog": "plain",
+    "sheet": "plain",
+    "veil": "normal",
+    "focus": "thin",
+    "press": "normal",
+    "loader": "orbit",
+    "bar": "normal",
+    "screens": "platform",
+    "pace": "normal",
+    "backgrounds": {
+     "home": null,
+     "library": null,
+     "worship": null,
+     "academy": null
+    },
+    "pictures": {
+     "welcome": null,
+     "empty": null,
+     "problem": null
+    }
+   }
+  },
+  {
+   "name": "focus thick",
+   "ok": true,
+   "style": {
+    "depth": "flat",
+    "dialog": "plain",
+    "sheet": "plain",
+    "veil": "normal",
+    "field": "outlined",
+    "focus": "thick",
+    "press": "normal",
+    "loader": "orbit",
+    "bar": "normal",
+    "screens": "platform",
+    "pace": "normal",
+    "backgrounds": {
+     "home": null,
+     "library": null,
+     "worship": null,
+     "academy": null
+    },
+    "pictures": {
+     "welcome": null,
+     "empty": null,
+     "problem": null
+    }
+   }
+  },
+  {
+   "name": "unknown focus",
+   "ok": false,
+   "style": {
+    "depth": "flat",
+    "dialog": "plain",
+    "sheet": "plain",
+    "veil": "normal",
+    "field": "outlined",
+    "focus": "huge",
+    "press": "normal",
+    "loader": "orbit",
+    "bar": "normal",
+    "screens": "platform",
+    "pace": "normal",
+    "backgrounds": {
+     "home": null,
+     "library": null,
+     "worship": null,
+     "academy": null
+    },
+    "pictures": {
+     "welcome": null,
+     "empty": null,
+     "problem": null
+    }
+   }
+  },
+  {
+   "name": "focus as a number",
+   "ok": false,
+   "style": {
+    "depth": "flat",
+    "dialog": "plain",
+    "sheet": "plain",
+    "veil": "normal",
+    "field": "outlined",
+    "focus": 1,
+    "press": "normal",
+    "loader": "orbit",
+    "bar": "normal",
+    "screens": "platform",
+    "pace": "normal",
+    "backgrounds": {
+     "home": null,
+     "library": null,
+     "worship": null,
+     "academy": null
+    },
+    "pictures": {
+     "welcome": null,
+     "empty": null,
+     "problem": null
+    }
+   }
+  },
+  {
+   "name": "without focus",
+   "ok": false,
+   "style": {
+    "depth": "flat",
+    "dialog": "plain",
+    "sheet": "plain",
+    "veil": "normal",
+    "field": "outlined",
+    "press": "normal",
+    "loader": "orbit",
+    "bar": "normal",
+    "screens": "platform",
+    "pace": "normal",
+    "backgrounds": {
+     "home": null,
+     "library": null,
+     "worship": null,
+     "academy": null
+    },
+    "pictures": {
+     "welcome": null,
+     "empty": null,
+     "problem": null
+    }
+   }
+  },
+  {
+   "name": "press soft",
+   "ok": true,
+   "style": {
+    "depth": "flat",
+    "dialog": "plain",
+    "sheet": "plain",
+    "veil": "normal",
+    "field": "outlined",
+    "focus": "thin",
+    "press": "soft",
+    "loader": "orbit",
+    "bar": "normal",
+    "screens": "platform",
+    "pace": "normal",
+    "backgrounds": {
+     "home": null,
+     "library": null,
+     "worship": null,
+     "academy": null
+    },
+    "pictures": {
+     "welcome": null,
+     "empty": null,
+     "problem": null
+    }
+   }
+  },
+  {
+   "name": "press strong",
+   "ok": true,
+   "style": {
+    "depth": "flat",
+    "dialog": "plain",
+    "sheet": "plain",
+    "veil": "normal",
+    "field": "outlined",
+    "focus": "thin",
+    "press": "strong",
+    "loader": "orbit",
+    "bar": "normal",
+    "screens": "platform",
+    "pace": "normal",
+    "backgrounds": {
+     "home": null,
+     "library": null,
+     "worship": null,
+     "academy": null
+    },
+    "pictures": {
+     "welcome": null,
+     "empty": null,
+     "problem": null
+    }
+   }
+  },
+  {
+   "name": "unknown press",
+   "ok": false,
+   "style": {
+    "depth": "flat",
+    "dialog": "plain",
+    "sheet": "plain",
+    "veil": "normal",
+    "field": "outlined",
+    "focus": "thin",
+    "press": "huge",
+    "loader": "orbit",
+    "bar": "normal",
+    "screens": "platform",
+    "pace": "normal",
+    "backgrounds": {
+     "home": null,
+     "library": null,
+     "worship": null,
+     "academy": null
+    },
+    "pictures": {
+     "welcome": null,
+     "empty": null,
+     "problem": null
+    }
+   }
+  },
+  {
+   "name": "press as a number",
+   "ok": false,
+   "style": {
+    "depth": "flat",
+    "dialog": "plain",
+    "sheet": "plain",
+    "veil": "normal",
+    "field": "outlined",
+    "focus": "thin",
+    "press": 1,
+    "loader": "orbit",
+    "bar": "normal",
+    "screens": "platform",
+    "pace": "normal",
+    "backgrounds": {
+     "home": null,
+     "library": null,
+     "worship": null,
+     "academy": null
+    },
+    "pictures": {
+     "welcome": null,
+     "empty": null,
+     "problem": null
+    }
+   }
+  },
+  {
+   "name": "without press",
+   "ok": false,
+   "style": {
+    "depth": "flat",
+    "dialog": "plain",
+    "sheet": "plain",
+    "veil": "normal",
+    "field": "outlined",
+    "focus": "thin",
+    "loader": "orbit",
+    "bar": "normal",
+    "screens": "platform",
+    "pace": "normal",
+    "backgrounds": {
+     "home": null,
+     "library": null,
+     "worship": null,
+     "academy": null
+    },
+    "pictures": {
+     "welcome": null,
+     "empty": null,
+     "problem": null
+    }
+   }
+  },
+  {
+   "name": "loader pulse",
+   "ok": true,
+   "style": {
+    "depth": "flat",
+    "dialog": "plain",
+    "sheet": "plain",
+    "veil": "normal",
+    "field": "outlined",
+    "focus": "thin",
+    "press": "normal",
+    "loader": "pulse",
+    "bar": "normal",
+    "screens": "platform",
+    "pace": "normal",
+    "backgrounds": {
+     "home": null,
+     "library": null,
+     "worship": null,
+     "academy": null
+    },
+    "pictures": {
+     "welcome": null,
+     "empty": null,
+     "problem": null
+    }
+   }
+  },
+  {
+   "name": "loader still",
+   "ok": true,
+   "style": {
+    "depth": "flat",
+    "dialog": "plain",
+    "sheet": "plain",
+    "veil": "normal",
+    "field": "outlined",
+    "focus": "thin",
+    "press": "normal",
+    "loader": "still",
+    "bar": "normal",
+    "screens": "platform",
+    "pace": "normal",
+    "backgrounds": {
+     "home": null,
+     "library": null,
+     "worship": null,
+     "academy": null
+    },
+    "pictures": {
+     "welcome": null,
+     "empty": null,
+     "problem": null
+    }
+   }
+  },
+  {
+   "name": "unknown loader",
+   "ok": false,
+   "style": {
+    "depth": "flat",
+    "dialog": "plain",
+    "sheet": "plain",
+    "veil": "normal",
+    "field": "outlined",
+    "focus": "thin",
+    "press": "normal",
+    "loader": "huge",
+    "bar": "normal",
+    "screens": "platform",
+    "pace": "normal",
+    "backgrounds": {
+     "home": null,
+     "library": null,
+     "worship": null,
+     "academy": null
+    },
+    "pictures": {
+     "welcome": null,
+     "empty": null,
+     "problem": null
+    }
+   }
+  },
+  {
+   "name": "loader as a number",
+   "ok": false,
+   "style": {
+    "depth": "flat",
+    "dialog": "plain",
+    "sheet": "plain",
+    "veil": "normal",
+    "field": "outlined",
+    "focus": "thin",
+    "press": "normal",
+    "loader": 1,
+    "bar": "normal",
+    "screens": "platform",
+    "pace": "normal",
+    "backgrounds": {
+     "home": null,
+     "library": null,
+     "worship": null,
+     "academy": null
+    },
+    "pictures": {
+     "welcome": null,
+     "empty": null,
+     "problem": null
+    }
+   }
+  },
+  {
+   "name": "without loader",
+   "ok": false,
+   "style": {
+    "depth": "flat",
+    "dialog": "plain",
+    "sheet": "plain",
+    "veil": "normal",
+    "field": "outlined",
+    "focus": "thin",
+    "press": "normal",
+    "bar": "normal",
+    "screens": "platform",
+    "pace": "normal",
+    "backgrounds": {
+     "home": null,
+     "library": null,
+     "worship": null,
+     "academy": null
+    },
+    "pictures": {
+     "welcome": null,
+     "empty": null,
+     "problem": null
+    }
+   }
+  },
+  {
+   "name": "bar thin",
+   "ok": true,
+   "style": {
+    "depth": "flat",
+    "dialog": "plain",
+    "sheet": "plain",
+    "veil": "normal",
+    "field": "outlined",
+    "focus": "thin",
+    "press": "normal",
+    "loader": "orbit",
+    "bar": "thin",
+    "screens": "platform",
+    "pace": "normal",
+    "backgrounds": {
+     "home": null,
+     "library": null,
+     "worship": null,
+     "academy": null
+    },
+    "pictures": {
+     "welcome": null,
+     "empty": null,
+     "problem": null
+    }
+   }
+  },
+  {
+   "name": "bar thick",
+   "ok": true,
+   "style": {
+    "depth": "flat",
+    "dialog": "plain",
+    "sheet": "plain",
+    "veil": "normal",
+    "field": "outlined",
+    "focus": "thin",
+    "press": "normal",
+    "loader": "orbit",
+    "bar": "thick",
+    "screens": "platform",
+    "pace": "normal",
+    "backgrounds": {
+     "home": null,
+     "library": null,
+     "worship": null,
+     "academy": null
+    },
+    "pictures": {
+     "welcome": null,
+     "empty": null,
+     "problem": null
+    }
+   }
+  },
+  {
+   "name": "unknown bar",
+   "ok": false,
+   "style": {
+    "depth": "flat",
+    "dialog": "plain",
+    "sheet": "plain",
+    "veil": "normal",
+    "field": "outlined",
+    "focus": "thin",
+    "press": "normal",
+    "loader": "orbit",
+    "bar": "huge",
+    "screens": "platform",
+    "pace": "normal",
+    "backgrounds": {
+     "home": null,
+     "library": null,
+     "worship": null,
+     "academy": null
+    },
+    "pictures": {
+     "welcome": null,
+     "empty": null,
+     "problem": null
+    }
+   }
+  },
+  {
+   "name": "bar as a number",
+   "ok": false,
+   "style": {
+    "depth": "flat",
+    "dialog": "plain",
+    "sheet": "plain",
+    "veil": "normal",
+    "field": "outlined",
+    "focus": "thin",
+    "press": "normal",
+    "loader": "orbit",
+    "bar": 1,
+    "screens": "platform",
+    "pace": "normal",
+    "backgrounds": {
+     "home": null,
+     "library": null,
+     "worship": null,
+     "academy": null
+    },
+    "pictures": {
+     "welcome": null,
+     "empty": null,
+     "problem": null
+    }
+   }
+  },
+  {
+   "name": "without bar",
+   "ok": false,
+   "style": {
+    "depth": "flat",
+    "dialog": "plain",
+    "sheet": "plain",
+    "veil": "normal",
+    "field": "outlined",
+    "focus": "thin",
+    "press": "normal",
+    "loader": "orbit",
+    "screens": "platform",
+    "pace": "normal",
+    "backgrounds": {
+     "home": null,
+     "library": null,
+     "worship": null,
+     "academy": null
+    },
+    "pictures": {
+     "welcome": null,
+     "empty": null,
+     "problem": null
+    }
+   }
+  },
+  {
+   "name": "screens fade",
+   "ok": true,
+   "style": {
+    "depth": "flat",
+    "dialog": "plain",
+    "sheet": "plain",
+    "veil": "normal",
+    "field": "outlined",
+    "focus": "thin",
+    "press": "normal",
+    "loader": "orbit",
+    "bar": "normal",
+    "screens": "fade",
+    "pace": "normal",
+    "backgrounds": {
+     "home": null,
+     "library": null,
+     "worship": null,
+     "academy": null
+    },
+    "pictures": {
+     "welcome": null,
+     "empty": null,
+     "problem": null
+    }
+   }
+  },
+  {
+   "name": "screens rise",
+   "ok": true,
+   "style": {
+    "depth": "flat",
+    "dialog": "plain",
+    "sheet": "plain",
+    "veil": "normal",
+    "field": "outlined",
+    "focus": "thin",
+    "press": "normal",
+    "loader": "orbit",
+    "bar": "normal",
+    "screens": "rise",
+    "pace": "normal",
+    "backgrounds": {
+     "home": null,
+     "library": null,
+     "worship": null,
+     "academy": null
+    },
+    "pictures": {
+     "welcome": null,
+     "empty": null,
+     "problem": null
+    }
+   }
+  },
+  {
+   "name": "screens none",
+   "ok": true,
+   "style": {
+    "depth": "flat",
+    "dialog": "plain",
+    "sheet": "plain",
+    "veil": "normal",
+    "field": "outlined",
+    "focus": "thin",
+    "press": "normal",
+    "loader": "orbit",
+    "bar": "normal",
+    "screens": "none",
+    "pace": "normal",
+    "backgrounds": {
+     "home": null,
+     "library": null,
+     "worship": null,
+     "academy": null
+    },
+    "pictures": {
+     "welcome": null,
+     "empty": null,
+     "problem": null
+    }
+   }
+  },
+  {
+   "name": "unknown screens",
+   "ok": false,
+   "style": {
+    "depth": "flat",
+    "dialog": "plain",
+    "sheet": "plain",
+    "veil": "normal",
+    "field": "outlined",
+    "focus": "thin",
+    "press": "normal",
+    "loader": "orbit",
+    "bar": "normal",
+    "screens": "huge",
+    "pace": "normal",
+    "backgrounds": {
+     "home": null,
+     "library": null,
+     "worship": null,
+     "academy": null
+    },
+    "pictures": {
+     "welcome": null,
+     "empty": null,
+     "problem": null
+    }
+   }
+  },
+  {
+   "name": "screens as a number",
+   "ok": false,
+   "style": {
+    "depth": "flat",
+    "dialog": "plain",
+    "sheet": "plain",
+    "veil": "normal",
+    "field": "outlined",
+    "focus": "thin",
+    "press": "normal",
+    "loader": "orbit",
+    "bar": "normal",
+    "screens": 1,
+    "pace": "normal",
+    "backgrounds": {
+     "home": null,
+     "library": null,
+     "worship": null,
+     "academy": null
+    },
+    "pictures": {
+     "welcome": null,
+     "empty": null,
+     "problem": null
+    }
+   }
+  },
+  {
+   "name": "without screens",
+   "ok": false,
+   "style": {
+    "depth": "flat",
+    "dialog": "plain",
+    "sheet": "plain",
+    "veil": "normal",
+    "field": "outlined",
+    "focus": "thin",
+    "press": "normal",
+    "loader": "orbit",
+    "bar": "normal",
+    "pace": "normal",
+    "backgrounds": {
+     "home": null,
+     "library": null,
+     "worship": null,
+     "academy": null
+    },
+    "pictures": {
+     "welcome": null,
+     "empty": null,
+     "problem": null
+    }
+   }
+  },
+  {
+   "name": "pace calm",
+   "ok": true,
+   "style": {
+    "depth": "flat",
+    "dialog": "plain",
+    "sheet": "plain",
+    "veil": "normal",
+    "field": "outlined",
+    "focus": "thin",
+    "press": "normal",
+    "loader": "orbit",
+    "bar": "normal",
+    "screens": "platform",
+    "pace": "calm",
+    "backgrounds": {
+     "home": null,
+     "library": null,
+     "worship": null,
+     "academy": null
+    },
+    "pictures": {
+     "welcome": null,
+     "empty": null,
+     "problem": null
+    }
+   }
+  },
+  {
+   "name": "pace quick",
+   "ok": true,
+   "style": {
+    "depth": "flat",
+    "dialog": "plain",
+    "sheet": "plain",
+    "veil": "normal",
+    "field": "outlined",
+    "focus": "thin",
+    "press": "normal",
+    "loader": "orbit",
+    "bar": "normal",
+    "screens": "platform",
+    "pace": "quick",
+    "backgrounds": {
+     "home": null,
+     "library": null,
+     "worship": null,
+     "academy": null
+    },
+    "pictures": {
+     "welcome": null,
+     "empty": null,
+     "problem": null
+    }
+   }
+  },
+  {
+   "name": "unknown pace",
+   "ok": false,
+   "style": {
+    "depth": "flat",
+    "dialog": "plain",
+    "sheet": "plain",
+    "veil": "normal",
+    "field": "outlined",
+    "focus": "thin",
+    "press": "normal",
+    "loader": "orbit",
+    "bar": "normal",
+    "screens": "platform",
+    "pace": "huge",
+    "backgrounds": {
+     "home": null,
+     "library": null,
+     "worship": null,
+     "academy": null
+    },
+    "pictures": {
+     "welcome": null,
+     "empty": null,
+     "problem": null
+    }
+   }
+  },
+  {
+   "name": "pace as a number",
+   "ok": false,
+   "style": {
+    "depth": "flat",
+    "dialog": "plain",
+    "sheet": "plain",
+    "veil": "normal",
+    "field": "outlined",
+    "focus": "thin",
+    "press": "normal",
+    "loader": "orbit",
+    "bar": "normal",
+    "screens": "platform",
+    "pace": 1,
+    "backgrounds": {
+     "home": null,
+     "library": null,
+     "worship": null,
+     "academy": null
+    },
+    "pictures": {
+     "welcome": null,
+     "empty": null,
+     "problem": null
+    }
+   }
+  },
+  {
+   "name": "without pace",
+   "ok": false,
+   "style": {
+    "depth": "flat",
+    "dialog": "plain",
+    "sheet": "plain",
+    "veil": "normal",
+    "field": "outlined",
+    "focus": "thin",
+    "press": "normal",
+    "loader": "orbit",
+    "bar": "normal",
+    "screens": "platform",
+    "backgrounds": {
+     "home": null,
+     "library": null,
+     "worship": null,
+     "academy": null
+    },
+    "pictures": {
+     "welcome": null,
+     "empty": null,
+     "problem": null
+    }
+   }
+  },
+  {
+   "name": "an unknown field",
+   "ok": false,
+   "style": {
+    "depth": "flat",
+    "dialog": "plain",
+    "sheet": "plain",
+    "veil": "normal",
+    "field": "outlined",
+    "focus": "thin",
+    "press": "normal",
+    "loader": "orbit",
+    "bar": "normal",
+    "screens": "platform",
+    "pace": "normal",
+    "backgrounds": {
+     "home": null,
+     "library": null,
+     "worship": null,
+     "academy": null
+    },
+    "pictures": {
+     "welcome": null,
+     "empty": null,
+     "problem": null
+    },
+    "css": "body{}"
+   }
+  },
+  {
+   "name": "a background",
+   "ok": true,
+   "style": {
+    "depth": "flat",
+    "dialog": "plain",
+    "sheet": "plain",
+    "veil": "normal",
+    "field": "outlined",
+    "focus": "thin",
+    "press": "normal",
+    "loader": "orbit",
+    "bar": "normal",
+    "screens": "platform",
+    "pace": "normal",
+    "backgrounds": {
+     "home": {
+      "light": {
+       "kind": "bundled",
+       "asset": "assets/brand/ramadan-screen-background-light.png"
+      },
+      "dark": {
+       "kind": "bundled",
+       "asset": "assets/brand/ramadan-screen-background-dark.png"
+      },
+      "veil": "soft"
+     },
+     "library": null,
+     "worship": null,
+     "academy": null
+    },
+    "pictures": {
+     "welcome": null,
+     "empty": null,
+     "problem": null
+    }
+   }
+  },
+  {
+   "name": "a background without a veil",
+   "ok": false,
+   "style": {
+    "depth": "flat",
+    "dialog": "plain",
+    "sheet": "plain",
+    "veil": "normal",
+    "field": "outlined",
+    "focus": "thin",
+    "press": "normal",
+    "loader": "orbit",
+    "bar": "normal",
+    "screens": "platform",
+    "pace": "normal",
+    "backgrounds": {
+     "home": {
+      "light": {
+       "kind": "bundled",
+       "asset": "assets/brand/ramadan-screen-background-light.png"
+      },
+      "dark": {
+       "kind": "bundled",
+       "asset": "assets/brand/ramadan-screen-background-dark.png"
+      }
+     },
+     "library": null,
+     "worship": null,
+     "academy": null
+    },
+    "pictures": {
+     "welcome": null,
+     "empty": null,
+     "problem": null
+    }
+   }
+  },
+  {
+   "name": "an unknown veil",
+   "ok": false,
+   "style": {
+    "depth": "flat",
+    "dialog": "plain",
+    "sheet": "plain",
+    "veil": "normal",
+    "field": "outlined",
+    "focus": "thin",
+    "press": "normal",
+    "loader": "orbit",
+    "bar": "normal",
+    "screens": "platform",
+    "pace": "normal",
+    "backgrounds": {
+     "home": {
+      "light": {
+       "kind": "bundled",
+       "asset": "assets/brand/ramadan-screen-background-light.png"
+      },
+      "dark": {
+       "kind": "bundled",
+       "asset": "assets/brand/ramadan-screen-background-dark.png"
+      },
+      "veil": "none"
+     },
+     "library": null,
+     "worship": null,
+     "academy": null
+    },
+    "pictures": {
+     "welcome": null,
+     "empty": null,
+     "problem": null
+    }
+   }
+  },
+  {
+   "name": "one side only",
+   "ok": false,
+   "style": {
+    "depth": "flat",
+    "dialog": "plain",
+    "sheet": "plain",
+    "veil": "normal",
+    "field": "outlined",
+    "focus": "thin",
+    "press": "normal",
+    "loader": "orbit",
+    "bar": "normal",
+    "screens": "platform",
+    "pace": "normal",
+    "backgrounds": {
+     "home": {
+      "light": {
+       "kind": "bundled",
+       "asset": "assets/brand/ramadan-screen-background-light.png"
+      },
+      "dark": null,
+      "veil": "soft"
+     },
+     "library": null,
+     "worship": null,
+     "academy": null
+    },
+    "pictures": {
+     "welcome": null,
+     "empty": null,
+     "problem": null
+    }
+   }
+  },
+  {
+   "name": "an unknown screen",
+   "ok": false,
+   "style": {
+    "depth": "flat",
+    "dialog": "plain",
+    "sheet": "plain",
+    "veil": "normal",
+    "field": "outlined",
+    "focus": "thin",
+    "press": "normal",
+    "loader": "orbit",
+    "bar": "normal",
+    "screens": "platform",
+    "pace": "normal",
+    "backgrounds": {
+     "home": null,
+     "library": null,
+     "worship": null,
+     "academy": null,
+     "settings": null
+    },
+    "pictures": {
+     "welcome": null,
+     "empty": null,
+     "problem": null
+    }
+   }
+  },
+  {
+   "name": "missing backgrounds",
+   "ok": false,
+   "style": {
+    "depth": "flat",
+    "dialog": "plain",
+    "sheet": "plain",
+    "veil": "normal",
+    "field": "outlined",
+    "focus": "thin",
+    "press": "normal",
+    "loader": "orbit",
+    "bar": "normal",
+    "screens": "platform",
+    "pace": "normal",
+    "pictures": {
+     "welcome": null,
+     "empty": null,
+     "problem": null
+    }
+   }
+  },
+  {
+   "name": "a missing screen",
+   "ok": false,
+   "style": {
+    "depth": "flat",
+    "dialog": "plain",
+    "sheet": "plain",
+    "veil": "normal",
+    "field": "outlined",
+    "focus": "thin",
+    "press": "normal",
+    "loader": "orbit",
+    "bar": "normal",
+    "screens": "platform",
+    "pace": "normal",
+    "backgrounds": {
+     "home": null
+    },
+    "pictures": {
+     "welcome": null,
+     "empty": null,
+     "problem": null
+    }
+   }
+  },
+  {
+   "name": "a state picture",
+   "ok": true,
+   "style": {
+    "depth": "flat",
+    "dialog": "plain",
+    "sheet": "plain",
+    "veil": "normal",
+    "field": "outlined",
+    "focus": "thin",
+    "press": "normal",
+    "loader": "orbit",
+    "bar": "normal",
+    "screens": "platform",
+    "pace": "normal",
+    "backgrounds": {
+     "home": null,
+     "library": null,
+     "worship": null,
+     "academy": null
+    },
+    "pictures": {
+     "welcome": null,
+     "empty": {
+      "light": {
+       "kind": "bundled",
+       "asset": "assets/brand/ramadan-screen-background-light.png"
+      },
+      "dark": {
+       "kind": "bundled",
+       "asset": "assets/brand/ramadan-screen-background-dark.png"
+      }
+     },
+     "problem": null
+    }
+   }
+  },
+  {
+   "name": "a state picture with a veil",
+   "ok": false,
+   "style": {
+    "depth": "flat",
+    "dialog": "plain",
+    "sheet": "plain",
+    "veil": "normal",
+    "field": "outlined",
+    "focus": "thin",
+    "press": "normal",
+    "loader": "orbit",
+    "bar": "normal",
+    "screens": "platform",
+    "pace": "normal",
+    "backgrounds": {
+     "home": null,
+     "library": null,
+     "worship": null,
+     "academy": null
+    },
+    "pictures": {
+     "welcome": null,
+     "empty": {
+      "light": {
+       "kind": "bundled",
+       "asset": "assets/brand/ramadan-screen-background-light.png"
+      },
+      "dark": {
+       "kind": "bundled",
+       "asset": "assets/brand/ramadan-screen-background-dark.png"
+      },
+      "veil": "soft"
+     },
+     "problem": null
+    }
+   }
+  },
+  {
+   "name": "an unknown state",
+   "ok": false,
+   "style": {
+    "depth": "flat",
+    "dialog": "plain",
+    "sheet": "plain",
+    "veil": "normal",
+    "field": "outlined",
+    "focus": "thin",
+    "press": "normal",
+    "loader": "orbit",
+    "bar": "normal",
+    "screens": "platform",
+    "pace": "normal",
+    "backgrounds": {
+     "home": null,
+     "library": null,
+     "worship": null,
+     "academy": null
+    },
+    "pictures": {
+     "welcome": null,
+     "empty": null,
+     "problem": null,
+     "consent": null
+    }
+   }
+  },
+  {
+   "name": "a picture of another site",
+   "ok": false,
+   "style": {
+    "depth": "flat",
+    "dialog": "plain",
+    "sheet": "plain",
+    "veil": "normal",
+    "field": "outlined",
+    "focus": "thin",
+    "press": "normal",
+    "loader": "orbit",
+    "bar": "normal",
+    "screens": "platform",
+    "pace": "normal",
+    "backgrounds": {
+     "home": null,
+     "library": null,
+     "worship": null,
+     "academy": null
+    },
+    "pictures": {
+     "welcome": null,
+     "empty": {
+      "light": {
+       "kind": "https",
+       "url": "https://example.com/a.png",
+       "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "dark": {
+       "kind": "bundled",
+       "asset": "assets/brand/ramadan-screen-background-dark.png"
+      }
+     },
+     "problem": null
+    }
+   }
+  },
+  {
+   "name": "a list",
+   "ok": false,
+   "style": []
+  },
+  {
+   "name": "a word",
+   "ok": false,
+   "style": "dark"
+  }
+ ],
+ "words": [
+  {
+   "name": "none",
+   "ok": true,
+   "words": null
+  },
+  {
+   "name": "empty",
+   "ok": false,
+   "words": {}
+  },
+  {
+   "name": "a list",
+   "ok": false,
+   "words": []
+  },
+  {
+   "name": "one word",
+   "ok": true,
+   "words": {
+    "retry": {
+     "ar": "أعد",
+     "en": "Again"
+    }
+   }
+  },
+  {
+   "name": "all of them",
+   "ok": true,
+   "words": {
+    "appName": {
+     "ar": "نص",
+     "en": "Text"
+    },
+    "welcomeTitle": {
+     "ar": "نص",
+     "en": "Text"
+    },
+    "welcomeBody": {
+     "ar": "نص",
+     "en": "Text"
+    },
+    "setupTitle": {
+     "ar": "نص",
+     "en": "Text"
+    },
+    "splashWelcome": {
+     "ar": "نص",
+     "en": "Text"
+    },
+    "loading": {
+     "ar": "نص",
+     "en": "Text"
+    },
+    "emptyText": {
+     "ar": "نص",
+     "en": "Text"
+    },
+    "problemText": {
+     "ar": "نص",
+     "en": "Text"
+    },
+    "retry": {
+     "ar": "نص",
+     "en": "Text"
+    }
+   }
+  },
+  {
+   "name": "one language",
+   "ok": false,
+   "words": {
+    "retry": {
+     "ar": "أعد",
+     "en": ""
+    }
+   }
+  },
+  {
+   "name": "without English",
+   "ok": false,
+   "words": {
+    "retry": {
+     "ar": "أعد"
+    }
+   }
+  },
+  {
+   "name": "a third language",
+   "ok": false,
+   "words": {
+    "retry": {
+     "ar": "أ",
+     "en": "A",
+     "fr": "A"
+    }
+   }
+  },
+  {
+   "name": "an unknown place",
+   "ok": false,
+   "words": {
+    "privacyNote": {
+     "ar": "أ",
+     "en": "A"
+    }
+   }
+  },
+  {
+   "name": "a consent",
+   "ok": false,
+   "words": {
+    "consentText": {
+     "ar": "أ",
+     "en": "A"
+    }
+   }
+  },
+  {
+   "name": "as long as allowed",
+   "ok": true,
+   "words": {
+    "retry": {
+     "ar": "أأأأأأأأأأأأأأأأأأأأأأأأ",
+     "en": "aaaaaaaaaaaaaaaaaaaaaaaa"
+    }
+   }
+  },
+  {
+   "name": "a letter too long",
+   "ok": false,
+   "words": {
+    "retry": {
+     "ar": "أأأأأأأأأأأأأأأأأأأأأأأأأ",
+     "en": "a"
+    }
+   }
+  },
+  {
+   "name": "a letter too long in English",
+   "ok": false,
+   "words": {
+    "retry": {
+     "ar": "أ",
+     "en": "aaaaaaaaaaaaaaaaaaaaaaaaa"
+    }
+   }
+  },
+  {
+   "name": "a line break",
+   "ok": false,
+   "words": {
+    "welcomeBody": {
+     "ar": "أ\nب",
+     "en": "a"
+    }
+   }
+  },
+  {
+   "name": "a turned direction",
+   "ok": false,
+   "words": {
+    "retry": {
+     "ar": "أ‮",
+     "en": "a"
+    }
+   }
+  },
+  {
+   "name": "a zero-width space",
+   "ok": false,
+   "words": {
+    "retry": {
+     "ar": "أ",
+     "en": "a​"
+    }
+   }
+  },
+  {
+   "name": "a joiner inside a Persian word",
+   "ok": true,
+   "words": {
+    "retry": {
+     "ar": "می‌شود",
+     "en": "a"
+    }
+   }
+  },
+  {
+   "name": "a number",
+   "ok": false,
+   "words": {
+    "retry": {
+     "ar": 1,
+     "en": "a"
+    }
+   }
+  }
+ ]
+}

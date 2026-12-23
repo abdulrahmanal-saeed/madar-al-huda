@@ -10,6 +10,7 @@ import '../../../core/localization/search_text.dart';
 import '../../../core/routing/app_sections.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../../core/widgets/app_style.dart';
 import '../../../core/widgets/madar_loader.dart';
 import '../../../core/widgets/madar_surfaces.dart';
 import '../../../core/widgets/responsive_content.dart';
@@ -501,7 +502,7 @@ class _HadithListScreenState extends ConsumerState<HadithListScreen> {
               TextButton(
                 onPressed: () =>
                     ref.invalidate(hadithPageProvider(query(_pages))),
-                child: Text(l10n.readerRetry),
+                child: Text(context.word(AppWord.retry, l10n.readerRetry)),
               ),
             ],
           ),
@@ -1218,7 +1219,7 @@ class _HadithUnavailable extends StatelessWidget {
           const SizedBox(height: AppSpacing.sm),
           FilledButton.tonal(
             onPressed: onRetry,
-            child: Text(context.l10n.readerRetry),
+            child: Text(context.word(AppWord.retry, context.l10n.readerRetry)),
           ),
         ],
       ),

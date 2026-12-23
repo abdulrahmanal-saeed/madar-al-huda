@@ -10,6 +10,7 @@ import '../../../core/content/managed_library.dart';
 import '../../../core/localization/l10n_extension.dart';
 import '../../../core/localization/numbers.dart';
 import '../../../core/localization/search_text.dart';
+import '../../../core/theme/app_look.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/madar_panel.dart';
 import '../../../core/widgets/madar_surfaces.dart';
@@ -290,7 +291,7 @@ class _DeviceSummary extends StatelessWidget {
       l10n.sectionQiblaTitle,
     ];
     return MadarPanel(
-      radius: BorderRadius.circular(23),
+      radius: context.corners(23),
       color: scheme.surfaceContainerHighest,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

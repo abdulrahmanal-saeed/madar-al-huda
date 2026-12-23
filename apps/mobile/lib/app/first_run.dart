@@ -9,7 +9,9 @@ import '../core/localization/l10n_extension.dart';
 import '../core/platform/web_app.dart';
 import '../core/storage/key_value_store.dart';
 import '../core/storage/storage_providers.dart';
+import '../core/theme/app_look.dart';
 import '../core/theme/app_tokens.dart';
+import '../core/widgets/app_style.dart';
 import '../core/widgets/madar_media.dart';
 import '../core/widgets/madar_surfaces.dart';
 import '../features/reminders/application/reminder_settings_controller.dart';
@@ -204,14 +206,15 @@ class _FirstRunFlowState extends ConsumerState<FirstRunFlow> {
                     for (final step in bars)
                       Expanded(
                         child: AnimatedContainer(
-                          duration: const Duration(milliseconds: 200),
+                          duration: AppLook.of(context)
+                              .time(const Duration(milliseconds: 200)),
                           height: 4,
                           margin: const EdgeInsets.symmetric(horizontal: 3),
                           decoration: BoxDecoration(
                             color: bars.indexOf(step) <= bars.indexOf(_step)
                                 ? scheme.primary
                                 : scheme.outlineVariant,
-                            borderRadius: AppRadii.xlAll,
+                            borderRadius: context.corners(AppRadii.xl),
                           ),
                         ),
                       ),
@@ -220,7 +223,8 @@ class _FirstRunFlowState extends ConsumerState<FirstRunFlow> {
               ),
             Expanded(
               child: AnimatedSwitcher(
-                duration: const Duration(milliseconds: 220),
+                duration: AppLook.of(context)
+                    .time(const Duration(milliseconds: 220)),
                 child: KeyedSubtree(key: ValueKey(_step), child: page),
               ),
             ),
@@ -262,7 +266,7 @@ class _FirstRunFlowState extends ConsumerState<FirstRunFlow> {
         clipBehavior: Clip.antiAlias,
         color: selected ? theme.colorScheme.primaryContainer : null,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: context.corners(18),
           side: BorderSide(
             color: selected
                 ? theme.colorScheme.primary
@@ -327,7 +331,10 @@ class _FirstRunFlowState extends ConsumerState<FirstRunFlow> {
         child: Text(l10n.firstRunNext),
       ),
       children: [
-        _heading(context, l10n.firstRunLookTitle),
+        _heading(
+          context,
+          context.word(AppWord.setupTitle, l10n.firstRunLookTitle),
+        ),
         const SizedBox(height: AppSpacing.xl),
         Text(l10n.settingsLanguage, style: kicker),
         const SizedBox(height: AppSpacing.sm),
@@ -335,7 +342,7 @@ class _FirstRunFlowState extends ConsumerState<FirstRunFlow> {
         DecoratedBox(
           decoration: BoxDecoration(
             color: theme.colorScheme.surfaceContainer,
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: context.corners(12),
           ),
           child: Padding(
             padding: const EdgeInsets.all(4),
@@ -642,14 +649,14 @@ class _PresetCard extends StatelessWidget {
       child: Material(
         color: selected ? scheme.primaryContainer : scheme.surfaceContainerLow,
         shape: RoundedRectangleBorder(
-          borderRadius: AppRadii.lgAll,
+          borderRadius: context.corners(AppRadii.lg),
           side: BorderSide(
             color: selected ? scheme.primary : scheme.outlineVariant,
             width: selected ? 2 : 1,
           ),
         ),
         child: InkWell(
-          borderRadius: AppRadii.lgAll,
+          borderRadius: context.corners(AppRadii.lg),
           onTap: onTap,
           child: Padding(
             padding: const EdgeInsets.symmetric(

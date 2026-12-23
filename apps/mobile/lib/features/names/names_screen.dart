@@ -5,6 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../core/content/managed_library.dart';
 import '../../core/localization/l10n_extension.dart';
 import '../../core/localization/search_text.dart';
+import '../../core/theme/app_look.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/app_tokens.dart';
 import '../../core/widgets/madar_loader.dart';
@@ -363,7 +364,7 @@ class NameDetailScreen extends StatelessWidget {
               spacing: AppSpacing.lg,
               children: [
                 ClipRRect(
-                  borderRadius: AppRadii.xlAll,
+                  borderRadius: context.corners(AppRadii.xl),
                   child: DecoratedBox(
                     decoration: BoxDecoration(
                       gradient: LinearGradient(

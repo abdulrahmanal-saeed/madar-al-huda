@@ -12,6 +12,7 @@ import '../../../core/localization/l10n_extension.dart';
 import '../../../core/platform/web_app.dart';
 import '../../../core/routing/app_routes.dart';
 import '../../../core/routing/app_sections.dart';
+import '../../../core/theme/app_look.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/madar_panel.dart';
 import '../../../core/widgets/madar_surfaces.dart';
@@ -281,7 +282,7 @@ class _DayBar extends ConsumerWidget {
         ),
         Expanded(
           child: InkWell(
-            borderRadius: AppRadii.lgAll,
+            borderRadius: context.corners(AppRadii.lg),
             onTap: offset == 0 ? null : () => onChange(0),
             child: Padding(
               padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
@@ -400,7 +401,7 @@ class _PrayerTimeRow extends StatelessWidget {
           decoration: active
               ? BoxDecoration(
                   color: now.background,
-                  borderRadius: BorderRadius.circular(14),
+                  borderRadius: context.corners(14),
                 )
               : null,
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),

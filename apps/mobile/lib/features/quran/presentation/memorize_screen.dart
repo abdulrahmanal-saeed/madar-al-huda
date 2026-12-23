@@ -8,6 +8,7 @@ import '../../../core/content/library_defaults.dart';
 import '../../../core/localization/l10n_extension.dart';
 import '../../../core/localization/numbers.dart';
 import '../../../core/localization/search_text.dart';
+import '../../../core/theme/app_look.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/madar_loader.dart';
@@ -124,7 +125,7 @@ class _MemorizeScreenState extends ConsumerState<MemorizeScreen> {
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
                     color: share == 1 ? tint.foreground : tint.background,
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: context.corners(12),
                   ),
                   child: share == 1
                       ? Icon(Icons.check, color: scheme.surface)
@@ -380,7 +381,7 @@ class _MemorizeSessionState extends ConsumerState<MemorizeSession> {
                         ),
                         const SizedBox(height: AppSpacing.sm),
                         InkWell(
-                          borderRadius: AppRadii.mdAll,
+                          borderRadius: context.corners(AppRadii.md),
                           onTap: _view == MemorizeView.full
                               ? null
                               : () => setState(() {

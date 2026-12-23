@@ -7,9 +7,11 @@ if ($code !== 0) { echo "academy builder script: NOT_RUN (no node)\n"; exit(0); 
 $work = tempnam(sys_get_temp_dir(), 'abjs');
 file_put_contents($work, <<<'JS'
 const fs = require('fs'), vm = require('vm'), crypto = require('crypto');
-const el = { elements: {}, addEventListener() {}, querySelector: () => ({}), dataset: {} };
+// Like a real form with a field named «action»: the property is the field, only the attribute is the address.
+const el = { action: {}, getAttribute: (name) => (name === 'action' ? './?x' : null), elements: {}, addEventListener() {}, querySelector: () => ({}), dataset: {} };
 const box = { document: { querySelector: () => el }, window: {}, console };
 vm.runInNewContext(fs.readFileSync(process.argv[2], 'utf8'), box);
+if (/form\.action\b(?!:)/.test(fs.readFileSync(process.argv[2], 'utf8').replace(/\/\/.*$/gm, ''))) { console.log('BAD form.action'); process.exit(1); }
 (async () => {
   for (const n of [0, 1, 55, 56, 57, 63, 64, 65, 119, 120, 128, 1000, 4194303, 4194304, 4194305, 9000001]) {
     const bytes = crypto.randomBytes(n);

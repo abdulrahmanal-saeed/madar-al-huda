@@ -1,0 +1,50 @@
+/* M5: the media center. Colours, spacing and dark mode come from dashboard.css. */
+.media-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: .75rem; }
+.media-facts div { display: grid; gap: .15rem; padding: .75rem; border: 1px solid var(--line); border-radius: 12px; }
+.media-facts strong { font-size: 1.25rem; }
+.media-facts span, .media-list small, .muted { color: var(--muted); }
+.media-layout { display: grid; grid-template-columns: minmax(12rem, 15rem) minmax(0, 1fr); gap: 1rem; align-items: start; }
+.media-tree h2 { font-size: 1rem; margin-block-start: 0; }
+.media-tree ul, .media-list, .media-places { list-style: none; margin: 0; padding: 0; }
+.media-tree a { display: flex; justify-content: space-between; align-items: center; gap: .5rem; min-height: 2.75rem; padding-inline: .6rem; border-radius: 10px; text-decoration: none; }
+.media-tree a[aria-current], .media-tabs a[aria-current] { background: var(--accent-soft); color: var(--accent-ink); font-weight: 700; }
+.media-tabs { display: flex; flex-wrap: wrap; gap: .35rem; margin-block-end: .75rem; }
+.media-tabs a { display: inline-flex; align-items: center; gap: .4rem; min-height: 2.75rem; padding-inline: .8rem; border: 1px solid var(--line); border-radius: 999px; text-decoration: none; }
+.media-list li { display: flex; align-items: center; gap: .75rem; padding-block: .6rem; border-block-end: 1px solid var(--line); }
+.media-list input[type=checkbox] { inline-size: 1.4rem; block-size: 1.4rem; flex: none; }
+.media-name { flex: 1 1 12rem; min-inline-size: 0; display: grid; overflow-wrap: anywhere; }
+.media-facts-line { display: flex; flex-wrap: wrap; gap: .3rem; justify-content: flex-end; }
+.media-thumb { inline-size: 3.25rem; block-size: 3.25rem; flex: none; object-fit: cover; border-radius: 10px; border: 1px solid var(--line); background: var(--page); }
+.media-type { display: grid; place-items: center; color: var(--muted); font-size: 1.3rem; }
+.media-asset-head { display: flex; gap: 1rem; align-items: flex-start; }
+.media-asset-head .media-thumb { inline-size: 9rem; block-size: 9rem; object-fit: contain; }
+.media-asset-head h2 { margin-block-start: 0; overflow-wrap: anywhere; }
+.media-key { overflow-wrap: anywhere; word-break: break-all; font-size: .85em; }
+.media-places li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .5rem; padding-block: .5rem; border-block-end: 1px solid var(--line); }
+.media-scroll { overflow-x: auto; }
+.media-compare { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: 1rem; }
+.media-compare img { max-inline-size: 100%; max-block-size: 20rem; border: 1px solid var(--line); border-radius: 10px; background: var(--page); }
+.media-queue { list-style: none; padding: 0; margin: 0; }
+.media-queue li { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; padding-block: .5rem; border-block-end: 1px solid var(--line); }
+.media-queue progress { flex: 1 1 8rem; }
+.media-queue li[data-state=failed] span:last-of-type { color: var(--red); }
+.media-tool { border: 1px solid var(--line); border-radius: 12px; padding: .25rem .9rem; margin-block: .75rem; }
+.media-tool summary { min-height: 2.75rem; display: flex; align-items: center; cursor: pointer; font-weight: 700; }
+.media-tool summary::before { content: "+"; inline-size: 1.4rem; color: var(--muted); }
+.media-tool[open] summary::before { content: "−"; }
+.media-tool[open] { padding-block-end: .9rem; }
+.media-tool fieldset { border: 0; padding: 0; margin-block: .5rem; }
+.media-pick { display: grid; grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr)); gap: .5rem; }
+.media-pick label { display: flex; align-items: center; gap: .6rem; min-block-size: 2.75rem; padding: .4rem; border: 1px solid var(--line); border-radius: 10px; overflow-wrap: anywhere; }
+.media-pick label:has(:checked) { border-color: var(--accent-ink); background: var(--accent-soft); }
+.media-pick input, .check input { inline-size: 1.3rem; block-size: 1.3rem; flex: none; }
+.check { display: flex; align-items: center; gap: .6rem; min-block-size: 2.75rem; }
+.media-compare figure { margin: 0; overflow-wrap: anywhere; }
+.media-bulk { margin-block-start: .75rem; }
+.badge.danger { background: var(--red-soft); color: var(--red); }
+@media (max-width: 88rem) {
+  .media-layout { grid-template-columns: minmax(0, 1fr); }
+  .media-tree ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); }
+  .media-list li { flex-wrap: wrap; }
+  .media-asset-head { flex-direction: column; }
+}

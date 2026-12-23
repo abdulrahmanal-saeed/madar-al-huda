@@ -36,8 +36,7 @@ ArticleCatalog _articles(String moment) =>
 /// The dashboard's prices as of today, whenever this test runs.
 Json _priced(int daysAgo) {
   final feed = jsonDecode(jsonEncode(_library('changed'))) as Json;
-  // The page counts the phone's own days, so not UTC: the two differ for a
-  // few hours around midnight.
+  // The reader's own calendar day, as the app counts the age of a price.
   final now = DateTime.now();
   final day = DateTime.utc(now.year, now.month, now.day - daysAgo);
   final zakat =

@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:crypto/crypto.dart';
 import 'package:madar_al_huda/core/config/m3_config.dart';
 import 'package:madar_al_huda/core/config/m3_crypto.dart';
+import 'package:madar_al_huda/core/theme/app_look.dart';
 import 'package:madar_al_huda/core/theme/brand_colors.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -450,6 +451,50 @@ String m3TestSign(String message) {
   return base64Encode(_toBytes(signature, k));
 }
 
+/// One block of a screen, as the dashboard writes it.
+Map<String, Object?> m3TestBlock(
+  String type, {
+  String? id,
+  String ar = '',
+  String en = '',
+  String bodyAr = '',
+  String bodyEn = '',
+  String? icon,
+  String surface = 'none',
+  int columns = 1,
+  Map<String, Object?>? when,
+  String? target,
+  Map<String, Object?>? asset,
+  List<Object?> items = const [],
+}) => {
+  'id': id ?? type,
+  'type': type,
+  'visible': true,
+  'title': {'ar': ar, 'en': en},
+  'body': {'ar': bodyAr, 'en': bodyEn},
+  'icon': icon,
+  'surface': surface,
+  'columns': columns,
+  'when': when,
+  'target': target,
+  'asset': asset,
+  'crop': 'center',
+  'items': items,
+};
+
+/// Today's look spelled out, with what [changes] names in place of its own.
+Map<String, Object?> m3TestStyle([Map<String, Object?> changes = const {}]) => {
+  for (final MapEntry(:key, :value) in appLookChoices.entries) key: value.first,
+  'backgrounds': {
+    for (final screen in ['home', 'library', 'worship', 'academy'])
+      screen: null,
+  },
+  'pictures': {
+    for (final place in ['welcome', 'empty', 'problem']) place: null,
+  },
+  ...changes,
+};
+
 Map<String, Object?> m3TestEnvelope({
   int generation = 1,
   bool preview = false,
@@ -478,7 +523,18 @@ Map<String, Object?> m3TestEnvelope({
   Map<String, Map<String, String>>? darkPalettes,
   Map<String, Object?>? highContrast,
   int draftRevision = 7,
+  List<Object?>? campaigns,
+  Map<String, Object?>? layouts,
+  Map<String, Object?>? navigation,
+  Map<String, Object?>? style,
+  Map<String, Object?>? words,
 }) {
+  final newer =
+      campaigns != null ||
+      layouts != null ||
+      navigation != null ||
+      style != null ||
+      words != null;
   final payload = m3TestPayload(
     generation: preview ? 0 : generation,
     preview: preview,
@@ -496,10 +552,26 @@ Map<String, Object?> m3TestEnvelope({
     darkPalettes: darkPalettes,
     highContrast: highContrast,
   );
+  if (newer) {
+    payload.addAll({
+      'schemaVersion': 2,
+      'campaigns': campaigns ?? const <Object?>[],
+      'layouts': {
+        'home': null,
+        'library': null,
+        'worship': null,
+        'academy': null,
+        ...?layouts,
+      },
+      'navigation': navigation,
+      'style': style,
+      'words': words,
+    });
+  }
   if (payloadOverrides != null) payload.addAll(payloadOverrides);
   final now = issuedAt ?? DateTime.now().toUtc().millisecondsSinceEpoch ~/ 1000;
   final manifest = <String, Object?>{
-    'schemaVersion': 1,
+    'schemaVersion': newer ? 2 : 1,
     'kind': 'madar-config-manifest',
     'preview': preview,
     'generation': preview ? 0 : generation,

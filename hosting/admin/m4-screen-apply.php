@@ -25,6 +25,7 @@ function m4ScreenChange(array $in): array
         'journey' => ['kind' => 'journey', 'mode' => $text('mode'), 'journey' => $text('journey'), 'event' => $int('event')],
         'journey-release' => ['kind' => 'journey-release', 'mode' => $text('mode'), 'journey' => $text('journey'), 'expected' => $int('expected') ?? 0],
         'journey-lesson' => ['kind' => 'journey-lesson', 'mode' => $text('mode'), 'lesson' => $text('lesson'), 'version' => $int('version') ?? 0],
+        'publication' => ['kind' => 'publication', 'request' => array_filter(array_intersect_key(is_array($in['request'] ?? null) ? $in['request'] : [], array_flip(['ref', 'generation', 'start', 'end', 'priority', 'replaces'])), 'is_string')],
         'curriculum' => ['kind' => 'curriculum', 'version' => $int('version') ?? 0, 'action' => $text('action')],
         'certificate' => ['kind' => 'certificate', 'version' => $int('version') ?? 0, 'action' => $text('action')],
         'assessment' => ['kind' => 'assessment', 'of' => $text('of'), 'id' => $text('id')],
@@ -45,7 +46,7 @@ function m4ScreenLabel(array $change): string
     $id = mb_strimwidth((string) ($change['id'] ?? $change['journey'] ?? $change['lesson'] ?? ($change['post']['id'] ?? $change['request']['id'] ?? '')), 0, 60, '…');
     $name = match ($change['kind']) {
         'live' => 'التطبيق كما هو الآن', 'library' => 'مسودة المكتبة كلها', 'article' => 'المقال', 'journey' => 'ظهور الرحلة', 'journey-release' => 'إصدار الرحلة', 'journey-lesson' => 'درس الرحلة',
-        'curriculum' => 'المنهج', 'certificate' => 'قالب الشهادة', 'assessment' => 'الاختبار', 'lifecycle' => 'نشر الأكاديمية', 'queue' => 'اختيار قائمة المراجعة',
+        'publication' => 'نشر في موعد', 'curriculum' => 'المنهج', 'certificate' => 'قالب الشهادة', 'assessment' => 'الاختبار', 'lifecycle' => 'نشر الأكاديمية', 'queue' => 'اختيار قائمة المراجعة',
         default => 'التغيير المطلوب',
     };
     return $id === '' ? $name : "{$name}: {$id}";
@@ -89,6 +90,12 @@ function m4ScreenApply(PDO $copy, array $user, array $change): void
             case 'journey-lesson':
                 $preview = jrnEditorLessonPreview($copy, $user, $change['mode'], $change['lesson'], $change['version']);
                 jrnEditorLessonConfirm($copy, $user, $change['mode'], $change['lesson'], $change['version'], $token($preview), true, 'معاينة خاصة');
+                break;
+            case 'publication':
+                // What readers will have once the time comes: the schedule, then the worker's own run at that minute.
+                $preview = publicationPreview($copy, $user, $change['request']);
+                publicationSchedule($copy, $user, $change['request'], $token($preview, $preview['problems']));
+                publicationTick($copy, $preview['start']['at']);
                 break;
             case 'curriculum':
                 academyMigrate($copy);
@@ -204,6 +211,7 @@ function m4ScreenStart(array $change, array $needs): string
     return match ($change['kind']) {
         'library' => '/library',
         'article' => '/library/articles',
+        'publication' => str_starts_with((string) ($change['request']['ref'] ?? ''), 'article:') ? '/library/articles' : (str_starts_with((string) ($change['request']['ref'] ?? ''), 'card:') ? '/library' : '/home'),
         'journey', 'journey-release' => '/journeys/' . rawurlencode($change['journey']),
         'journey-lesson' => '/journeys',
         'curriculum', 'certificate', 'assessment', 'lifecycle' => '/academy',

@@ -505,16 +505,44 @@ function agentTools(string $mode = 'chat'): array
     return m1Enabled() ? array_values(array_filter($tools, 'm1AgentTool')) : $tools;
 }
 
+/**
+ * The write tools the restricted connector offers. Each was read down to the rows it writes: it prepares a draft (or
+ * the working lists behind one) and leaves everything readers receive as it was. See docs/admin-platform/M5_10_CONNECTOR_TOOLS.md.
+ */
+const M1_AGENT_WRITES = [
+    // Library, episodes, articles, widget lines
+    'save_item', 'attach_dua_audio', 'update_episode_text', 'bulk_update_episode_texts', 'update_episode',
+    'bulk_update_episode_titles', 'article_commit_import', 'request_publish', 'widget_content_add',
+    // Fiqh: a changed source gives the issues that cite it a new draft revision; the published one keeps its own copy
+    'fiqh_commit_import', 'fiqh_create_source', 'fiqh_update_source', 'fiqh_bulk_upsert_sources',
+    // Hadith
+    'hadith_commit_import', 'hadith_commit_relationships', 'hadith_commit_reviews',
+    // Academy: drafts, the Drive inventory and its jobs. Media of a lesson learners already have waits for the owner (m1AttachmentAssert)
+    'academy_commit_import', 'academy_drive_scan', 'academy_drive_job_step', 'academy_drive_job_control', 'academy_drive_reclassify',
+    'academy_drive_import_preview', 'academy_drive_import_commit', 'academy_bulk_import_preview', 'academy_bulk_import_commit',
+    'academy_complete_missing', 'academy_media_import_from_drive', 'academy_media_select_active', 'academy_exam_import',
+    'academy_activity_backfill', 'academy_ai_submit', 'academy_storage_health',
+    // Catalog, topics and relationships. A decision inside the payload is refused (catalogRefuseDecisions); published relationships are owner only
+    'catalog_commit_metadata_updates', 'catalog_commit_import', 'catalog_drive_commit_import',
+    'topics_commit_upsert', 'topics_commit_content_mapping',
+    'relationships_commit_create', 'relationships_commit_update', 'relationships_commit_batch', 'relationships_commit_import',
+    'relationships_commit_broken_queue', 'relationships_commit_remediation', 'relationships_commit_remediation_rollback',
+];
+
+/** Reviewed and kept out of the restricted connector: a person does these in the dashboard. */
+const M1_AGENT_WITHHELD = [
+    'publish' => 'changes what readers see',
+    'delete_item' => 'removes an item',
+    'relationships_commit_archive' => 'takes a relationship out, and the connector cannot bring it back',
+    'relationships_commit_rollback' => 'deletes the imported rows and their history',
+    'academy_ai_run' => 'sends lesson text to an outside provider and spends its quota',
+];
+
 function m1AgentTool(array $tool): bool
 {
-    // Fail closed for new write tools until their effects have been reviewed.
-    if (in_array($tool['name'], ['publish','approve','agent_publish_approve'], true)) return false;
-    return ($tool['annotations']['readOnlyHint'] ?? false) === true ||
-        in_array($tool['name'], [
-            'save_item', 'update_episode_text', 'bulk_update_episode_texts', 'update_episode',
-            'bulk_update_episode_titles', 'article_commit_import', 'fiqh_commit_import',
-            'academy_commit_import', 'request_publish', 'widget_content_add',
-        ], true);
+    if (isset(M1_AGENT_WITHHELD[$tool['name']]) || in_array($tool['name'], ['approve', 'agent_publish_approve'], true)) return false;
+    // Fail closed: a write tool in neither list stays hidden until its effects have been reviewed.
+    return ($tool['annotations']['readOnlyHint'] ?? false) === true || in_array($tool['name'], M1_AGENT_WRITES, true);
 }
 
 function agentCall(PDO $db, array $key, string $tool, array $args): array

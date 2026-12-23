@@ -1,0 +1,23 @@
+/* M5-07: the look of the app. Forms, comparison and preview come from publication.css, campaign.css and screens.css, loaded with it. */
+.dsg-themes { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr)); gap: 1rem; align-items: start; }
+.dsg-theme { border: 1px solid var(--line); border-radius: 12px; padding: 1rem; min-inline-size: 0; scroll-margin-block-start: 6rem; }
+.dsg-theme.is-chosen { outline: 2px solid var(--accent, #0b5d4b); }
+.dsg-theme h3 { margin-block: 0 .25rem; overflow-wrap: anywhere; }
+.dsg-theme > p { margin-block: 0 .5rem; min-block-size: 1.5rem; }
+.dsg-pair { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; margin-block-end: .75rem; }
+.dsg-sample { inline-size: 100%; block-size: auto; border: 1px solid var(--line); border-radius: 10px; }
+.dsg-swatch { vertical-align: middle; border: 1px solid var(--line); border-radius: 6px; }
+.dsg-theme summary { min-block-size: 2.75rem; align-content: center; cursor: pointer; }
+.dsg-theme button { inline-size: auto; }
+.dsg-theme > .pub-buttons { margin-block-end: .75rem; }
+.dsg-colours { grid-template-columns: repeat(3, minmax(0, 1fr)); padding-block: .75rem; border-block-start: 1px solid var(--line); }
+.dsg-colours > :is(strong, button, p) { grid-column: 1 / -1; margin: 0; }
+.dsg-colours input[type="color"] { padding: .25rem; cursor: pointer; }
+#dsg-form fieldset { border: 1px solid var(--line); border-radius: 12px; padding: 1rem; margin-block: 0 1rem; min-inline-size: 0; }
+#dsg-form fieldset label { min-inline-size: 0; }
+.dsg-places > .pub-form { padding-block: .75rem; border-block-start: 1px solid var(--line); }
+.dsg-places > .pub-form > strong { grid-column: 1 / -1; }
+.dsg-back { margin-block-end: 1rem; }
+.dsg-facts { display: grid; gap: .35rem; margin: 0; white-space: normal; }
+.dsg-facts > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .25rem .75rem; border-block-end: 1px solid var(--line); padding-block-end: .35rem; }
+.dsg-facts dd { margin: 0; overflow-wrap: anywhere; }

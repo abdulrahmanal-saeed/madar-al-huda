@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/localization/generated/app_localizations.dart';
 import '../../../core/localization/l10n_extension.dart';
 import '../../../core/localization/numbers.dart';
+import '../../../core/theme/app_look.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../quran/data/mushaf_edition.dart';
@@ -185,7 +186,7 @@ class _JourneyLessonViewState extends State<JourneyLessonView> {
           color: practice
               ? scheme.secondaryContainer.withValues(alpha: 0.5)
               : scheme.surfaceContainerHigh,
-          borderRadius: AppRadii.mdAll,
+          borderRadius: context.corners(AppRadii.md),
         ),
         child: Padding(
           padding: const EdgeInsets.all(AppSpacing.md),
@@ -430,7 +431,7 @@ class _Quote extends StatelessWidget {
       child: DecoratedBox(
         decoration: BoxDecoration(
           color: scheme.surfaceContainerLow,
-          borderRadius: AppRadii.mdAll,
+          borderRadius: context.corners(AppRadii.md),
           border: BorderDirectional(
             start: BorderSide(color: scheme.primary, width: 3),
           ),

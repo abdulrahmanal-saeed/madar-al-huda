@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../app/screen_blocks.dart';
 import '../../../core/audio/audio_playback.dart';
 import '../../../core/content/app_settings.dart';
 import '../../../core/content/feature_preview.dart';
@@ -10,10 +11,11 @@ import '../../../core/localization/l10n_extension.dart';
 import '../../../core/platform/web_app.dart';
 import '../../../core/routing/app_routes.dart';
 import '../../../core/routing/app_sections.dart';
+import '../../../core/theme/app_look.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../../core/widgets/app_style.dart';
 import '../../../core/widgets/cover_image.dart';
 import '../../../core/widgets/madar_loader.dart';
-import '../../../core/widgets/madar_panel.dart';
 import '../../../core/widgets/madar_surfaces.dart';
 import '../../../core/widgets/responsive_content.dart';
 import '../../../core/widgets/settings_button.dart';
@@ -92,9 +94,15 @@ class LibraryHubScreen extends ConsumerWidget {
         title: Text(l10n.navLibrary),
         actions: const [SettingsButton()],
       ),
-      body: MadarBackdrop(
+      body: ScreenBackground(
+        screen: M3Screen.library,
         child: CustomScrollView(
           slivers: [
+            const SliverToBoxAdapter(
+              child: ResponsiveContent(
+                child: ScreenBlocks(M3Screen.library, BlockSide.before),
+              ),
+            ),
             SliverResponsiveContent(
               sliver: SliverList.list(
                 children: [
@@ -120,6 +128,11 @@ class LibraryHubScreen extends ConsumerWidget {
                 ),
                 itemCount: tiles.length,
                 itemBuilder: (context, index) => tiles[index],
+              ),
+            ),
+            const SliverToBoxAdapter(
+              child: ResponsiveContent(
+                child: ScreenBlocks(M3Screen.library, BlockSide.after),
               ),
             ),
             const SliverToBoxAdapter(child: SizedBox(height: AppSpacing.xl)),
@@ -202,7 +215,7 @@ class _SearchField extends StatelessWidget {
         key: const ValueKey('library-search'),
         color: scheme.surfaceContainerLow,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: context.corners(14),
           side: BorderSide(color: scheme.outlineVariant),
         ),
         clipBehavior: Clip.antiAlias,

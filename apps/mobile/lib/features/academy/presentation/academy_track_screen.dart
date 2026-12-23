@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/localization/generated/app_localizations.dart';
 import '../../../core/localization/l10n_extension.dart';
 import '../../../core/localization/numbers.dart';
+import '../../../core/theme/app_look.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/madar_loader.dart';
 import '../data/academy_data.dart';
@@ -157,7 +158,7 @@ class AcademyTrackScreen extends ConsumerWidget {
               Material(
                 color: Colors.transparent,
                 child: InkWell(
-                  borderRadius: AppRadii.xlAll,
+                  borderRadius: context.corners(AppRadii.xl),
                   onTap: () => showAcademyTrackLocked(
                     context,
                     catalog,
@@ -168,7 +169,7 @@ class AcademyTrackScreen extends ConsumerWidget {
                   child: Ink(
                     padding: const EdgeInsets.all(AppSpacing.md),
                     decoration: BoxDecoration(
-                      borderRadius: AppRadii.xlAll,
+                      borderRadius: context.corners(AppRadii.xl),
                       border: Border.all(
                         color: Theme.of(context).colorScheme.outlineVariant,
                       ),
@@ -227,7 +228,7 @@ class AcademyTrackHeader extends StatelessWidget {
       padding: const EdgeInsets.all(AppSpacing.lg),
       decoration: BoxDecoration(
         color: scheme.primaryContainer,
-        borderRadius: AppRadii.xlAll,
+        borderRadius: context.corners(AppRadii.xl),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -239,7 +240,7 @@ class AcademyTrackHeader extends StatelessWidget {
                 height: 56,
                 decoration: BoxDecoration(
                   color: scheme.surface,
-                  borderRadius: AppRadii.lgAll,
+                  borderRadius: context.corners(AppRadii.lg),
                 ),
                 child: Icon(icon, color: scheme.primary, size: 28),
               ),
@@ -386,7 +387,7 @@ class AcademyLessonRow extends StatelessWidget {
                   ? Card(
                       margin: EdgeInsets.zero,
                       shape: RoundedRectangleBorder(
-                        borderRadius: AppRadii.xlAll,
+                        borderRadius: context.corners(AppRadii.xl),
                         side: BorderSide(
                           color: scheme.primary.withValues(alpha: .4),
                           width: 1.5,
@@ -403,7 +404,7 @@ class AcademyLessonRow extends StatelessWidget {
                     )
                   : InkWell(
                       onTap: onTap,
-                      borderRadius: AppRadii.lgAll,
+                      borderRadius: context.corners(AppRadii.lg),
                       child: Padding(
                         padding: const EdgeInsets.symmetric(
                           vertical: AppSpacing.md,

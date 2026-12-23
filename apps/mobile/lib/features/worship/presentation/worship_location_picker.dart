@@ -5,6 +5,7 @@ import 'package:geolocator/geolocator.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/localization/l10n_extension.dart';
+import '../../../core/theme/app_look.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/madar_loader.dart';
 import '../application/worship_location.dart';
@@ -53,7 +54,7 @@ class WorshipLocationPicker extends ConsumerWidget {
         alignment: AlignmentDirectional.centerStart,
         child: InkWell(
           key: const Key('worship-location'),
-          borderRadius: AppRadii.lgAll,
+          borderRadius: context.corners(AppRadii.lg),
           onTap: () => showWorshipLocationSheet(context),
           child: Padding(
             padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),

@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/content/feature_preview.dart';
 import '../../../core/localization/l10n_extension.dart';
 import '../../../core/routing/app_sections.dart';
+import '../../../core/widgets/app_style.dart';
 import '../../../core/widgets/madar_loader.dart';
 import '../../../core/widgets/section_detail_scaffold.dart';
 import '../data/adhkar_catalog.dart';
@@ -39,7 +40,9 @@ class AdhkarScreen extends ConsumerWidget {
             body: Center(
               child: TextButton(
                 onPressed: () => ref.invalidate(adhkarCatalogProvider),
-                child: Text(context.l10n.readerRetry),
+                child: Text(
+                  context.word(AppWord.retry, context.l10n.readerRetry),
+                ),
               ),
             ),
           ),

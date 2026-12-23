@@ -72,9 +72,65 @@ m3SaveDraft($db, $owner, $body2, m3Draft($db)['revision'], 'interop second draft
 $second = m3CreateRelease($db, $owner, 'play', 'android', 1, null, 'interop generation 2');
 $gen2 = (int) $second['release']['generation'];
 m3ActivateRelease($db, $owner, $gen2);
+// What the feed sends a device that says which release it holds (REQ-142).
+$difference = static function (int $base) use ($db): string {
+    $answer = m3ConfigResponse($db, ['channel' => 'play', 'platform' => 'android', 'renderer' => 'flutter', 'build' => 3, 'schema' => 1, 'delta' => true, 'base' => m3ReleaseRow($db, $base)['manifest_sha256']]);
+    if (($answer['delta'] ?? false) !== true) throw new RuntimeException("No difference from generation $base");
+    return $answer['body'];
+};
+$delta12 = $difference($gen1);
 
 $rollback = m3RollbackTo($db, $owner, $gen1, 'interop higher-generation rollback');
 $gen3 = (int) $rollback['release']['generation'];
+$delta23 = $difference($gen2);
+$delta13 = $difference($gen1);
+
+// Batch 05: a campaign approved by the real dashboard. A build that reads schema 2 gets it; an older one gets the twin without it.
+require_once __DIR__ . '/../admin/governance.php';
+require_once __DIR__ . '/../admin/campaign-release.php';
+campaignTables($db);
+$campaign = campaignCreate($db, $owner, m3Draft($db)['revision'], 'ramadan');
+$edited = campaignFind(m3Draft($db)['body'], $campaign);
+$edited['banners'] = [['id' => 'b-1', 'title' => ['ar' => 'اقرأ وردك', 'en' => 'Read today'], 'body' => ['ar' => '', 'en' => ''], 'asset' => null, 'crop' => 'center', 'route' => '/quran']];
+$edited['layout'] = screenTemplate('simple', m3Draft($db)['body']);
+$edited['layout'][3]['when'] = ['season' => 'ramadan', 'weekdays' => [], 'from' => null, 'to' => null];
+campaignSave($db, $owner, m3Draft($db)['revision'], $edited);
+$feed = static function (int $schema, ?int $base = null) use ($db): string {
+    $answer = m3ConfigResponse($db, ['channel' => 'play', 'platform' => 'android', 'renderer' => 'flutter', 'build' => 7, 'schema' => $schema] + ($base === null ? [] : ['delta' => true, 'base' => m3ReleaseRow($db, $base)['manifest_sha256']]));
+    if ($base !== null && ($answer['delta'] ?? false) !== true) throw new RuntimeException("No schema-$schema difference from generation $base");
+    return $answer['body'];
+};
+$approve = static function (string $mode, ?string $what = null) use ($db, $owner, $campaign): void {
+    $campaign = $what ?? $campaign;
+    if ($mode === 'publish') m3PreviewResponse($db, campaignPreviewToken($db, $owner, $campaign, 'play/android'), $owner);
+    $preview = campaignPreview($db, $owner, $campaign, 'play/android', $mode);
+    if ($preview['confirmation'] === null) throw new RuntimeException("No confirmation to $mode: " . json_encode([$preview['problems'], $preview['publication']], JSON_UNESCAPED_UNICODE));
+    campaignConfirm($db, $owner, $campaign, 'play/android', $mode, $preview['confirmation']['token']);
+};
+$approve('publish');
+$withCampaign = $feed(2);
+$twin = $feed(1);
+$gen4 = json_decode($withCampaign, true)['manifest']['generation'];
+$edited['banners'][0]['title']['en'] = 'Read a page today';
+campaignSave($db, $owner, m3Draft($db)['revision'], $edited);
+$approve('publish');
+$changed = $feed(2, $gen4);
+$approve('withdraw');
+$stopped = $feed(2);
+// Batch 07: the theme, the drawing of the parts and the changed words, each approved alone.
+require_once __DIR__ . '/../admin/design-admin.php';
+$green = themeCopy($db, $owner, '', 'أخضر', 'Green');
+themeColoursSave($db, $owner, $green, 'light', themeOf($db, $green)['light']['revision'], ['primary' => '#0F6A43', 'secondary' => '#8A5A00', 'surface' => '#FFFFFF']);
+themeUse($db, $owner, m3Draft($db)['revision'], $green);
+screenEdit($db, $owner, m3Draft($db)['revision'], 'style', static fn (): array => array_replace(styleStart(), ['depth' => 'raised', 'field' => 'line', 'backgrounds' => ['library' => ['light' => ['kind' => 'bundled', 'asset' => 'assets/brand/ramadan-screen-background-light.png'], 'dark' => ['kind' => 'bundled', 'asset' => 'assets/brand/ramadan-screen-background-dark.png'], 'veil' => 'soft']] + array_fill_keys(SCREENS, null)]));
+screenEdit($db, $owner, m3Draft($db)['revision'], 'words', static fn (): array => ['retry' => ['ar' => 'أعد', 'en' => 'Again']]);
+foreach (['screen:theme', 'screen:style', 'screen:words'] as $part) {
+    $before = json_decode($feed(2), true)['manifest']['generation'];
+    $approve('publish', $part);
+    if ($part === 'screen:style') $lookBase = $feed(2);
+}
+$look = $feed(2, $before);
+$lookTwin = $feed(1);
 
 $keyRow = m3KeyRow($db, $keyId);
 $publicKeys = [[
@@ -97,6 +153,16 @@ $json = static fn (mixed $value): string => json_encode($value, JSON_UNESCAPED_U
 $write('public_keys.json', $json($publicKeys));
 $write('envelope1.json', $json($first['envelope']));
 $write('envelope2.json', $json($second['envelope']));
+$write('delta12.json', $delta12);
+$write('delta23.json', $delta23);
+$write('delta13.json', $delta13);
+$write('campaign2.json', $withCampaign);
+$write('campaign1.json', $twin);
+$write('campaign_changed_delta.json', $changed);
+$write('campaign_stopped.json', $stopped);
+$write('look_base.json', $lookBase);
+$write('look_delta.json', $look);
+$write('look1.json', $lookTwin);
 $write('rollback.json', $json($rollback['envelope']));
 $write('payload1_canonical.txt', m3CanonicalJson($first['envelope']['payload']));
 $vectorRaw = '{"empty":{},"flags":{"search":false,"quran":true},"arabic":"مرحبا — مدار الهدى","list":[3,1,2],"nested":{"b":1.0,"a":"x/y"}}';
@@ -106,5 +172,7 @@ $write('meta.json', $json([
     'gen1' => $gen1,
     'gen2' => $gen2,
     'gen3' => $gen3,
+    'gen4' => $gen4,
+    'campaign' => $campaign,
     'flagsEmptyInPayload' => str_contains($json($rollback['envelope']), '"flags":{}'),
 ]));

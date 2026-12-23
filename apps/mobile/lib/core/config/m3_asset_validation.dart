@@ -31,7 +31,14 @@ const m3MaxArtworkPixels = 4 * 1024 * 1024;
 const m3MaxArtworkDimension = 8192;
 // Ten brand slots plus at most sixteen independently referenced Home cards.
 const m3MaxCardSlots = 16;
-const m3MaxArtworkSlots = 10 + m3MaxCardSlots;
+
+/// Different pictures of all campaigns together (M5-05).
+const m3MaxCampaignSlots = 24;
+
+/// A campaign's picture is kept under its own digest: adding or reordering
+/// campaigns never makes a device fetch a picture it already has.
+String m3CampaignArtworkKey(String sha256) => 'campaign-$sha256';
+const m3MaxArtworkSlots = 10 + m3MaxCardSlots + m3MaxCampaignSlots;
 
 /// Content-addressed, per-generation key. Keeping the generation in the key
 /// means a failed or superseded activation can never overwrite the artwork

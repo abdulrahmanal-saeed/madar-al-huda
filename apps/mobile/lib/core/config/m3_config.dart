@@ -6,14 +6,26 @@ import 'package:material_ui/material_ui.dart' show Color;
 
 import '../theme/brand_colors.dart';
 import '../theme/design_contract.dart';
+import 'm3_campaign.dart';
 import 'm3_crypto.dart';
 import 'm3_design.dart';
+import 'm3_layout.dart';
 import 'm3_parse.dart';
+import 'm3_style.dart';
 
-const m3SchemaVersion = 1;
+/// The newest configuration this build reads. Schema 2 (M5) adds campaigns,
+/// screens and tabs; schema 1 stays readable, so a release without them serves
+/// every build.
+const m3SchemaVersion = 2;
 const m3Renderer = 'flutter';
 
 const m3SupportedCapabilities = {
+  'config-v2',
+  'campaigns-v1',
+  'layouts-v1',
+  'navigation-v1',
+  'style-v1',
+  'words-v1',
   'config-v1',
   'theme-pair-v1',
   'home-layout-v1',
@@ -332,6 +344,69 @@ class M3HomeCard {
 
 const m3HomeTabOrder = ['home', 'quran', 'adhkar', 'academy', 'library'];
 
+/// The ordered sections of Home in schema 1; a layout (M5-06) goes before them.
+List<M3HomeSection> m3ParseHomeSections(Object? value) {
+  final rawSections = m3Array(value, 'Home sections');
+  if (rawSections.isEmpty || rawSections.length > 20) {
+    throw const FormatException(
+      'Home sections must be a bounded non-empty list',
+    );
+  }
+  final seenIds = <String>{};
+  final counts = <String, int>{};
+  var visibleSections = 0;
+  final sections = <M3HomeSection>[];
+  for (final raw in rawSections) {
+    final item = m3Object(raw, 'Home section');
+    m3ExactKeys(item, const {
+      'id',
+      'component',
+      'visible',
+      'title',
+    }, 'Home section');
+    final id = m3String(item['id'], 'Home section id', maxBytes: 64);
+    if (!RegExp(r'^[A-Za-z0-9._-]{1,64}$').hasMatch(id) || !seenIds.add(id)) {
+      throw const FormatException('Home section id is invalid or duplicated');
+    }
+    final component = m3String(
+      item['component'],
+      'Home component',
+      maxBytes: 64,
+    );
+    if (!m3HomeComponents.contains(component)) {
+      throw const FormatException(
+        'Home section uses an unregistered component',
+      );
+    }
+    final count = (counts[component] ?? 0) + 1;
+    counts[component] = count;
+    if (count > (m3DuplicatableComponents.contains(component) ? 2 : 1)) {
+      throw FormatException('Home component repeated too often: $component');
+    }
+    final visible = m3Bool(item['visible'], 'Home section visible');
+    if (visible) visibleSections++;
+    final title = m3Bilingual(
+      item['title'],
+      'Home section title',
+      160,
+      required: false,
+    );
+    sections.add(
+      M3HomeSection(
+        id: id,
+        component: component,
+        visible: visible,
+        titleAr: title['ar']!,
+        titleEn: title['en']!,
+      ),
+    );
+  }
+  if (visibleSections < 1) {
+    throw const FormatException('Home must keep one visible section');
+  }
+  return List.unmodifiable(sections);
+}
+
 class M3HomeSpec {
   const M3HomeSpec({
     required this.enabled,
@@ -562,64 +637,7 @@ class M3HomeSpec {
         'Custom tab order is preview-only in M3; restore the bundled tab order before publishing',
       );
     }
-    final rawSections = m3Array(map['sections'], 'Home sections');
-    if (rawSections.isEmpty || rawSections.length > 20) {
-      throw const FormatException(
-        'Home sections must be a bounded non-empty list',
-      );
-    }
-    final seenIds = <String>{};
-    final counts = <String, int>{};
-    var visibleSections = 0;
-    final sections = <M3HomeSection>[];
-    for (final raw in rawSections) {
-      final item = m3Object(raw, 'Home section');
-      m3ExactKeys(item, const {
-        'id',
-        'component',
-        'visible',
-        'title',
-      }, 'Home section');
-      final id = m3String(item['id'], 'Home section id', maxBytes: 64);
-      if (!RegExp(r'^[A-Za-z0-9._-]{1,64}$').hasMatch(id) || !seenIds.add(id)) {
-        throw const FormatException('Home section id is invalid or duplicated');
-      }
-      final component = m3String(
-        item['component'],
-        'Home component',
-        maxBytes: 64,
-      );
-      if (!m3HomeComponents.contains(component)) {
-        throw const FormatException(
-          'Home section uses an unregistered component',
-        );
-      }
-      final count = (counts[component] ?? 0) + 1;
-      counts[component] = count;
-      if (count > (m3DuplicatableComponents.contains(component) ? 2 : 1)) {
-        throw FormatException('Home component repeated too often: $component');
-      }
-      final visible = m3Bool(item['visible'], 'Home section visible');
-      if (visible) visibleSections++;
-      final title = m3Bilingual(
-        item['title'],
-        'Home section title',
-        160,
-        required: false,
-      );
-      sections.add(
-        M3HomeSection(
-          id: id,
-          component: component,
-          visible: visible,
-          titleAr: title['ar']!,
-          titleEn: title['en']!,
-        ),
-      );
-    }
-    if (visibleSections < 1) {
-      throw const FormatException('Home must keep one visible section');
-    }
+    final sections = m3ParseHomeSections(map['sections']);
 
     final rawShortcuts = m3Array(map['shortcuts'], 'Home shortcuts');
     if (rawShortcuts.length > 24) {
@@ -739,7 +757,7 @@ class M3HomeSpec {
     }
     return M3HomeSpec(
       enabled: enabled,
-      sections: List.unmodifiable(sections),
+      sections: sections,
       shortcuts: List.unmodifiable(shortcuts),
       cards: List.unmodifiable(cards),
       tabs: List.unmodifiable(tabs),
@@ -1303,6 +1321,11 @@ class M3RuntimeConfig {
     required this.updatePolicy,
     required this.search,
     required this.rollout,
+    this.campaigns = const [],
+    this.layouts = const {},
+    this.navigation,
+    this.style = const M3Style(),
+    this.words = const {},
   });
 
   final int generation;
@@ -1313,6 +1336,38 @@ class M3RuntimeConfig {
   final M3UpdatePolicy updatePolicy;
   final M3SearchSpec search;
   final M3RolloutSpec rollout;
+  final List<M3Campaign> campaigns;
+
+  /// Screens with an arrangement of their own (M5-06).
+  final Map<M3Screen, List<M3Block>> layouts;
+
+  /// Null for the tabs this build came with.
+  final M3Navigation? navigation;
+
+  /// How the app draws its shared parts, and the owner's words (M5-07).
+  final M3Style style;
+  final Map<AppWord, Map<String, String>> words;
+
+  /// This configuration with an open campaign laid over it: its pictures in the
+  /// ordinary slots and its own order of Home, if it has one.
+  M3RuntimeConfig withCampaign({
+    required Map<String, M3ArtworkRef> artwork,
+    required List<M3Block>? layout,
+  }) => M3RuntimeConfig(
+    generation: generation,
+    preview: preview,
+    design: artwork.isEmpty ? design : design.withArtwork(artwork),
+    home: home,
+    features: features,
+    updatePolicy: updatePolicy,
+    search: search,
+    rollout: rollout,
+    campaigns: campaigns,
+    layouts: layout == null ? layouts : {...layouts, M3Screen.home: layout},
+    navigation: navigation,
+    style: style,
+    words: words,
+  );
 
   static M3RuntimeConfig? _bundled;
 
@@ -1374,7 +1429,8 @@ class M3RuntimeConfig {
     Map<String, Object?> payload, {
     required DateTime now,
   }) {
-    m3ExactKeys(payload, const {
+    final schema = payload['schemaVersion'];
+    m3ExactKeys(payload, {
       'schemaVersion',
       'kind',
       'generation',
@@ -1386,9 +1442,15 @@ class M3RuntimeConfig {
       'updatePolicy',
       'search',
       'rollout',
+      if (schema == 2) ...[
+        'campaigns',
+        'layouts',
+        'navigation',
+        'style',
+        'words',
+      ],
     }, 'Payload');
-    if (payload['schemaVersion'] != m3SchemaVersion ||
-        payload['kind'] != 'madar-config') {
+    if ((schema != 1 && schema != 2) || payload['kind'] != 'madar-config') {
       throw const FormatException('Unsupported configuration payload schema');
     }
     final generation = m3IntRange(
@@ -1404,6 +1466,7 @@ class M3RuntimeConfig {
     final updatePolicy = M3UpdatePolicy.parse(payload['updatePolicy']);
     final search = M3SearchSpec.parse(payload['search']);
     final rollout = M3RolloutSpec.parse(payload['rollout']);
+    final pictures = M3PictureReader();
     return M3RuntimeConfig(
       generation: generation,
       preview: preview,
@@ -1413,6 +1476,19 @@ class M3RuntimeConfig {
       updatePolicy: updatePolicy,
       search: search,
       rollout: rollout,
+      campaigns: schema == 2
+          ? M3Campaign.parseAll(payload['campaigns'], pictures)
+          : const [],
+      layouts: schema == 2
+          ? m3ParseLayouts(payload['layouts'], pictures)
+          : const {},
+      navigation: schema == 2
+          ? M3Navigation.parse(payload['navigation'])
+          : null,
+      style: schema == 2
+          ? M3Style.parse(payload['style'], pictures)
+          : const M3Style(),
+      words: schema == 2 ? m3ParseWords(payload['words']) : const {},
     );
   }
 
@@ -1566,7 +1642,8 @@ abstract final class M3EnvelopeVerifier {
             'algorithm',
           };
     m3ExactKeys(manifest, manifestKeys, 'Manifest');
-    if (manifest['schemaVersion'] != m3SchemaVersion ||
+    if ((manifest['schemaVersion'] != 1 && manifest['schemaVersion'] != 2) ||
+        manifest['schemaVersion'] != payload['schemaVersion'] ||
         manifest['kind'] != 'madar-config-manifest') {
       throw const FormatException('Unsupported manifest schema');
     }

@@ -7,8 +7,12 @@ import 'package:intl/intl.dart' show DateFormat;
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../../app/app_tabs.dart';
+import '../../../app/screen_blocks.dart';
+import '../../../app/season_view.dart';
 import '../../../core/audio/audio_playback.dart';
 import '../../../core/audio/devotional_audio_button.dart';
+import '../../../core/config/m3_campaign.dart';
 import '../../../core/config/m3_config.dart';
 import '../../../core/config/m3_config_controller.dart';
 import '../../../core/config/m3_runtime_scope.dart';
@@ -20,13 +24,14 @@ import '../../../core/localization/l10n_extension.dart';
 import '../../../core/platform/web_app.dart';
 import '../../../core/routing/app_routes.dart';
 import '../../../core/routing/app_sections.dart';
+import '../../../core/theme/app_look.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/theme/brand_season.dart';
 import '../../../core/theme/design_contract.dart';
+import '../../../core/widgets/app_style.dart';
 import '../../../core/widgets/fit_longest_word.dart';
 import '../../../core/widgets/madar_media.dart';
-import '../../../core/widgets/madar_panel.dart';
 import '../../../core/widgets/madar_surfaces.dart';
 import '../../../core/widgets/responsive_content.dart';
 import '../../../core/widgets/settings_button.dart';
@@ -49,6 +54,7 @@ import '../../worship/domain/worship_moment.dart';
 import '../../worship_log/application/worship_log_controller.dart';
 import '../../worship_log/presentation/worship_today_card.dart';
 import '../data/daily_duas.dart';
+import 'campaign_banners.dart';
 import 'widget_content_screen.dart';
 import 'worship_now_card.dart';
 
@@ -97,7 +103,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         ? PrayerSchedule.calculate(place: place, now: now, hanafi: hanafi)
         : null;
     final date = schedule?.today.first.time ?? now;
-    final season = ref.watch(brandSeasonProvider);
+    final view = ref.watch(seasonViewProvider);
+    final backdrop = view.background(dark: theme.brightness == Brightness.dark);
     final hijri = civilHijriDate(
       date,
       locale.languageCode,
@@ -132,6 +139,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final homeLayout = runtime?.home;
     final customHome =
         runtime != null && homeLayout != null && homeLayout.enabled;
+    final blocks = runtime?.layouts[M3Screen.home];
     final spacing = MadarDesignExtension.tokensOf(context).spacingScale;
     final m3Client = ref.read(m3ClientContextProvider);
     final m3InstallId = ref.read(m3ConfigControllerProvider).installId;
@@ -164,7 +172,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         : rise(WorshipTodayCard(schedule: schedule, now: now));
 
     Widget header({String titleOverride = ''}) => _HomeHeader(
-      season: season,
+      season: view.season,
+      greeting: view.greeting(arabic: locale.languageCode == 'ar'),
       date: dateLabel,
       city: city,
       titleOverride: titleOverride,
@@ -188,10 +197,16 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       ],
     );
 
+    final banners = [
+      for (final banner in view.campaign?.banners ?? const <M3CampaignBanner>[])
+        if (routeOpen(banner.route)) banner,
+    ];
+
     List<Widget> legacyChildren() => [
       gapSm,
       header(),
       gap,
+      if (banners.isNotEmpty) ...[CampaignBanners(banners: banners), gap],
       const HomeUpdateBanner(),
       if (settings.announcement case final announcement?) ...[
         _AnnouncementCard(announcement: announcement),
@@ -374,36 +389,92 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         if (widgets.isEmpty) continue;
         if (list.length > 1) list.add(gap);
         list.addAll(widgets);
+        if (banners.isNotEmpty && item.component == 'header') {
+          list.addAll([gap, CampaignBanners(banners: banners)]);
+        }
+      }
+      if (banners.isNotEmpty &&
+          !list.any((widget) => widget is CampaignBanners)) {
+        list.insertAll(1, [CampaignBanners(banners: banners), gap]);
       }
       list.add(gapXl);
       return list;
     }
 
+    // The published arrangement (M5-06). The parts above keep their own rules
+    // about when they have something to show.
+    List<Widget> arrangedChildren() {
+      final at = layoutNow(ref, now);
+      final space = AppSpacing.lg * spacing;
+      final list = <Widget>[gapSm];
+      for (final block in blocks!) {
+        if (!block.isOpen(at)) continue;
+        final part = block.type == 'campaign'
+            ? [if (banners.isNotEmpty) CampaignBanners(banners: banners)]
+            : customSectionWidgets(
+                M3HomeSection(
+                  id: block.id,
+                  component: block.type,
+                  visible: true,
+                  titleAr: block.titleAr,
+                  titleEn: block.titleEn,
+                ),
+              );
+        final child = part.isNotEmpty
+            ? KeyedSubtree(
+                key: ValueKey('block-${block.id}'),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: part,
+                ),
+              )
+            : screenBlock(context, ref, block, at);
+        if (child == null) continue;
+        list.add(
+          list.length == 1
+              ? child
+              : GapAbove(
+                  key: ValueKey('gap-${block.id}'),
+                  gap: space,
+                  child: child,
+                ),
+        );
+      }
+      list.add(gapXl);
+      return list;
+    }
+
+    final children = blocks != null
+        ? arrangedChildren()
+        : customHome
+        ? customChildren()
+        : legacyChildren();
+    if (PagesOutsideBar.of(context).isNotEmpty) {
+      children.addAll([const PagesOutsideBar(), gapXl]);
+    }
+
     return Scaffold(
       body: DecoratedBox(
         decoration: BoxDecoration(
-          image: season == BrandSeason.regular
+          image: backdrop == null
               ? null
               : DecorationImage(
-                  image: AssetImage(
-                    season.asset(
-                      'screen-background',
-                      dark: theme.brightness == Brightness.dark,
-                    ),
-                  ),
+                  image: backdrop,
+                  // A picture that cannot be drawn leaves the plain page.
+                  onError: (_, _) {},
                   fit: BoxFit.cover,
                   alignment: Alignment.topCenter,
                 ),
         ),
-        child: MadarBackdrop(
+        child: ScreenBackground(
+          screen: M3Screen.home,
+          covered: backdrop != null,
           child: CustomScrollView(
             slivers: [
               SliverSafeArea(
                 bottom: false,
                 sliver: SliverResponsiveContent(
-                  sliver: SliverList.list(
-                    children: customHome ? customChildren() : legacyChildren(),
-                  ),
+                  sliver: SliverList.list(children: children),
                 ),
               ),
             ],
@@ -420,6 +491,7 @@ class _HomeHeader extends StatelessWidget {
   const _HomeHeader({
     required this.date,
     required this.season,
+    required this.greeting,
     required this.actions,
     this.city,
     this.name,
@@ -427,6 +499,9 @@ class _HomeHeader extends StatelessWidget {
   });
 
   final BrandSeason season;
+
+  /// The open campaign's own words; empty for the ones of the season.
+  final String greeting;
   final String date;
   final String? city;
 
@@ -462,7 +537,9 @@ class _HomeHeader extends StatelessWidget {
               ),
               FitLongestWord(
                 child: Text(
-                  titleOverride.isNotEmpty
+                  greeting.isNotEmpty
+                      ? greeting
+                      : titleOverride.isNotEmpty
                       ? titleOverride
                       : switch (season) {
                           BrandSeason.regular => switch (name) {
@@ -687,21 +764,6 @@ class _M3HomeCards extends StatelessWidget {
   final List<M3HomeCard> cards;
   final DateTime now;
 
-  bool _pushRoute(String route) =>
-      route.startsWith(AppRoutes.settings) ||
-      route == AppRoutes.dailyReading ||
-      route == AppRoutes.qibla ||
-      route == AppRoutes.worship ||
-      route == AppRoutes.tasbih ||
-      route == AppRoutes.memorize ||
-      route == AppRoutes.stats ||
-      route == AppRoutes.progress ||
-      route == AppRoutes.travel ||
-      route == AppRoutes.tools ||
-      route == AppRoutes.zakat ||
-      route == AppRoutes.ramadan ||
-      route == AppRoutes.widgetContent;
-
   Widget _remoteCard(BuildContext context, M3HomeCard card) {
     final scope = M3RuntimeScope.maybeOf(context);
     final index = scope?.runtime.home.cards.indexWhere(
@@ -738,17 +800,11 @@ class _M3HomeCards extends StatelessWidget {
               padding: const EdgeInsets.only(bottom: AppSpacing.md),
               child: MadarCard(
                 key: ValueKey('m3-home-card-${card.id}'),
-                onTap: () {
-                  if (_pushRoute(card.route)) {
-                    context.push(card.route);
-                  } else {
-                    context.go(card.route);
-                  }
-                },
+                onTap: () => openHomeRoute(context, card.route),
                 child: Row(
                   children: [
                     ClipRRect(
-                      borderRadius: BorderRadius.circular(12),
+                      borderRadius: context.corners(12),
                       child: card.asset.isRemote
                           ? _remoteCard(context, card)
                           : Image.asset(
@@ -877,9 +933,7 @@ class _PrayerSetupHero extends StatelessWidget {
               backgroundColor: colors.ink,
               foregroundColor: colors.end,
               minimumSize: const Size(64, 40),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
-              ),
+              shape: RoundedRectangleBorder(borderRadius: context.corners(12)),
             ),
             child: Text(l10n.sectionPrayerTimesTitle),
           ),

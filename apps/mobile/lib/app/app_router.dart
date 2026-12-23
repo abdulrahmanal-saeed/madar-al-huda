@@ -57,6 +57,7 @@ import '../features/worship/presentation/worship_hub_screen.dart';
 import '../features/worship_log/presentation/progress_screen.dart';
 import '../features/zakat/presentation/zakat_screen.dart';
 import 'app_shell.dart';
+import 'look_gallery.dart';
 import 'not_found_screen.dart';
 import 'route_unavailable_screen.dart';
 
@@ -114,6 +115,18 @@ GoRouter buildAppRouter({
       final path => m3RouteRedirect(context, path),
     },
     routes: [
+      // The owner's gallery of parts; for anyone else the address is Home.
+      GoRoute(
+        path: AppRoutes.lookGallery,
+        redirect: (context, _) =>
+            ProviderScope.containerOf(
+              context,
+              listen: false,
+            ).read(m3ConfigControllerProvider).isPreview
+            ? null
+            : AppRoutes.home,
+        builder: (_, _) => const LookGallery(),
+      ),
       StatefulShellRoute.indexedStack(
         builder: (_, _, shell) => AppShell(navigationShell: shell),
         branches: [
