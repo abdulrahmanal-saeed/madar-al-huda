@@ -134,6 +134,7 @@ function screenPlan(PDO $db, string $id, string $target, string $mode, ?int $now
     $campaigns = array_values(array_filter($live['campaigns'], static fn (array $c): bool => campaignNext($c['window'], campaignToday($now)) !== null));
     $payload = campaignPayload($db, $live, $campaigns, false, $change);
     try { m3ValidatePayloadForActivation($db, $payload); } catch (InvalidArgumentException $e) { $problems[] = $e->getMessage(); }
+    if ($mode === 'publish') array_push($problems, ...m3RouteBuildProblems($payload, campaignTarget($target)[0], (int) ($live['row']['min_app_build'] ?? 0)));
     try { $key = m3ResolveSigner($db)[0]; } catch (Throwable) { $key = ''; $problems[] = m2L('مفتاح التوقيع غير جاهز على الخادم.', 'The signing key is not ready on the server.'); }
     $parts = ['revision' => ['screen' => hash('sha256', m3CanonicalJson(['is' => $after])), 'mode' => $mode], 'assets' => array_map(static fn (array $p): array => [$p['place'], $p['ref']['sha256'] ?? $p['ref']['asset']], $pictures),
         'dependencies' => ['campaigns' => array_column($campaigns, 'id'), 'key' => $key], 'liveBase' => $live['row'] === null ? 'none' : (string) $live['row']['manifest_sha256'],

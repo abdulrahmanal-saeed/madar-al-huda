@@ -102,6 +102,7 @@ function campaignPlan(PDO $db, string $id, string $target, string $mode, ?int $n
     }
     $payload = campaignPayload($db, $live, $campaigns);
     try { m3ValidatePayloadForActivation($db, $payload); } catch (InvalidArgumentException $e) { $problems[] = $e->getMessage(); }
+    if ($mode === 'publish') array_push($problems, ...m3RouteBuildProblems($payload, campaignTarget($target)[0], (int) ($live['row']['min_app_build'] ?? 0)));
     try { $key = m3ResolveSigner($db)[0]; } catch (Throwable) { $key = ''; $problems[] = m2L('مفتاح التوقيع غير جاهز على الخادم.', 'The signing key is not ready on the server.'); }
     $parts = ['revision' => ['campaign' => hash('sha256', m3CanonicalJson($after ?? ['id' => $id])), 'mode' => $mode], 'assets' => array_map(static fn (array $p): array => [$p['campaign'], $p['place'], $p['ref']['sha256'] ?? $p['ref']['asset']], campaignPictures($campaigns)),
         'dependencies' => ['others' => array_column($others, 'id'), 'key' => $key], 'liveBase' => $live['row'] === null ? 'none' : (string) $live['row']['manifest_sha256'],

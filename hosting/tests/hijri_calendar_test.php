@@ -25,6 +25,7 @@ foreach ($months as $i => [$start, $year, $month]) {
 hc(hijriOf('2026-12-22') === ['year' => 1448, 'month' => 7, 'day' => 13], '22 December 2026 is 13 Rajab 1448');
 hc(hijriOf('0600-01-01') === null && hijriToCivil(1448, 13, 1) === null, 'no date outside the calendar');
 hc(hijriToCivil(1200, 1, 1) !== null && hijriToCivil(1700, 9, 1) !== null, 'the tabular calendar answers outside the table');
+hc(hijriTabular('2027-03-09') === ['year' => 1448, 'month' => 9, 'day' => 30] && hijriOf('2027-03-09') === ['year' => 1448, 'month' => 10, 'day' => 1], 'builds up to 7 count one more day of Ramadan 1448');
 
 // Both copies of the table are the same characters.
 $dart = (string) file_get_contents(__DIR__ . '/../../apps/mobile/lib/core/localization/civil_hijri_date.dart');

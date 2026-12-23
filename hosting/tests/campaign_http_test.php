@@ -43,6 +43,9 @@ $open = "section=campaigns&id=$id";
 $page = $site->get($open);
 $edit = M4Site::form($page, 'value="cmp_save"');
 gh($edit !== null && str_contains($page, 'رمضان كريم'), 'the editor opens');
+gh(str_contains($page, 'name="date_from" value="2027-02-08"') && str_contains($page, 'name="date_to" value="2027-03-08"'), 'the same days by date are ready to choose');
+gh(preg_match('#cmp-older">[^<]*<bdi class="cmp-date">2027-02-08</bdi>[^<]*<bdi class="cmp-date">2027-03-09</bdi>#u', $page) === 1, 'and the days of build 7 are written out');
+gh(str_contains($page, 'value="/worship/fajr-alarm" label="من نسخة 8"') && str_contains($page, 'value="/worship">'), 'a new screen says from which build');
 $site->send(...$fill($edit, ['greeting_ar' => 'رمضان <مبارك>', 'greeting_en' => '']));
 gh(str_contains($site->last, 'التحية بالعربية والإنجليزية'), 'a greeting in one language is refused, with its reason');
 $site->send(...$fill($edit, ['greeting_ar' => 'رمضان <مبارك>', 'greeting_en' => 'Ramadan Mubarak', 'banner[0][title_ar]' => 'اقرأ وردك', 'banner[0][title_en]' => 'Read today', 'banner[0][route]' => '/quran', 'art[garlandLight]' => 'bundled:assets/brand/eid-top-garland-light.png']));
@@ -73,6 +76,7 @@ gh($site->status === 200 && ($preview['payload']['campaigns'][0]['id'] ?? null) 
 gh($feed(2) === null, 'readers have nothing yet');
 $shown = $site->send(...$approve);
 $confirm = M4Site::form($shown, 'value="cmp_approve"');
+gh(str_contains($shown, 'cmp-older'), 'the confirmation repeats the days of build 7');
 gh($confirm !== null && str_contains($shown, 'لا توجد هذه الحملة عند المستخدمين') && str_contains($shown, 'Read today'), 'now it shows before and after, and asks');
 $site->send(...$fill($confirm, ['target' => 'web/web']));
 gh($site->status === 200 && $feed(2) === null, 'the confirmation is for one destination');

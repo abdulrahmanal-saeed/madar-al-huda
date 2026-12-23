@@ -60,6 +60,12 @@ function hijriOf(string $ymd): ?array
         }
         return ['year' => HIJRI_TABLE_YEAR + intdiv($low, 12), 'month' => $low % 12 + 1, 'day' => $since - $starts[$low] + 1];
     }
+    return hijriTabular($ymd);
+}
+
+/** The Hijri date by the tabular calendar alone, which is what the app counted with up to Play build 7. @return array{year:int, month:int, day:int}|null */
+function hijriTabular(string $ymd): ?array
+{
     $elapsed = hijriDaysBetween('0622-07-19', $ymd);
     if ($elapsed < 0) return null;
     $year = intdiv(30 * $elapsed + 10646, 10631);

@@ -27,11 +27,11 @@ function campaignWindow(mixed $w): array
     return ['type' => 'dates', 'from' => $from, 'to' => $to];
 }
 
-/** Is [$window] open on [$day] (Y-m-d, the device's own date)? */
-function campaignOpen(array $window, string $day): bool
+/** Is [$window] open on [$day] (Y-m-d, the device's own date)? [$hijri] is the calendar of the device: the app's own unless another is named. */
+function campaignOpen(array $window, string $day, string $hijri = 'defaultsHijri'): bool
 {
     if ($window['type'] === 'dates') return $window['from'] <= $day && $day <= $window['to'];
-    $h = defaultsHijri($day);
+    $h = $hijri($day);
     if ($h === null) return false;
     $at = sprintf('%02d-%02d', $h['month'], $h['day']);
     $crosses = $window['to'] < $window['from'];

@@ -60,15 +60,21 @@ function campaignToday(?int $now = null): string
 }
 
 /** The first run of days from [$today] on which the window is open. @return array{from: string, to: string}|null */
-function campaignNext(array $window, string $today, int $days = 800): ?array
+function campaignNext(array $window, string $today, int $days = 800, string $hijri = 'defaultsHijri'): ?array
 {
     $from = null;
     for ($i = 0; $i < $days; $i++) {
-        $open = campaignOpen($window, $day = defaultsAddDays($today, $i));
+        $open = campaignOpen($window, $day = defaultsAddDays($today, $i), $hijri);
         if ($open && $from === null) $from = $day;
         if (!$open && $from !== null) return ['from' => $from, 'to' => defaultsAddDays($day, -1)];
     }
     return $from === null ? null : ['from' => $from, 'to' => defaultsAddDays($today, $days - 1)];
+}
+
+/** Build 7 from Google Play shows campaigns but counts Hijri days with the older calendar. True while such a phone may be among the readers. */
+function campaignOlderCalendar(PDO $db, string $target): bool
+{
+    return $target === 'play/android' && (int) (campaignLive($db, $target)['row']['min_app_build'] ?? 0) < 8;
 }
 
 /** One campaign, checked field by field. [$signed] is the shape inside a release: no draft fields, colours already resolved. */

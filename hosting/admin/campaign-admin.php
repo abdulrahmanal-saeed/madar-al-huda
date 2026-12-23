@@ -137,8 +137,26 @@ function campaignSpan(?array $span): string
     return $span === null ? m2L('انتهى موعدها', 'Its time is over') : m2L('من', 'From') . " \u{2066}{$span['from']}\u{2069} " . m2L('إلى', 'to') . " \u{2066}{$span['to']}\u{2069}";
 }
 
-/** The same words with each date kept whole on one line. */
-function campaignSpanHtml(?array $span): string { return (string) preg_replace('/\x{2066}([0-9-]+)\x{2069}/u', '<bdi class="cmp-date">$1</bdi>', e(campaignSpan($span))); }
+/** Words with each date kept whole on one line. */
+function campaignDatesHtml(string $words): string { return (string) preg_replace('/\x{2066}([0-9-]+)\x{2069}/u', '<bdi class="cmp-date">$1</bdi>', e($words)); }
+
+function campaignSpanHtml(?array $span): string { return campaignDatesHtml(campaignSpan($span)); }
+
+/** What to tell the owner when build 7 shows [$window] on other days, or null when the days are the same. */
+function campaignOlderNote(array $window, string $today): ?string
+{
+    if ($window['type'] !== 'hijri' || ($then = campaignNext($window, $today, 800, 'hijriTabular')) === campaignNext($window, $today)) return null;
+    $span = campaignSpan($then);
+    return m2L("نسخة التطبيق 7 تحسب الأيام الهجرية بتقويم أقدم، فموعد الحملة عليها: {$span}. لتظهر في نفس الأيام عند الجميع اختر «أيام ميلادية».",
+        "Build 7 of the app counts Hijri days with an older calendar, so there the campaign runs: {$span}. To show it on the same days for everyone, choose “Calendar days”.");
+}
+
+/** The days on phones with the older calendar, when they are not the days shown here. */
+function campaignOlderView(PDO $db, array $window, string $target, string $today): void
+{
+    if (!campaignOlderCalendar($db, $target) || ($note = campaignOlderNote($window, $today)) === null) return;
+    ?><p class="alert warn cmp-older"><?= campaignDatesHtml($note) ?></p><?php
+}
 
 function campaignTargetName(string $target): string { return m2L(...CAMPAIGN_TARGET_NAMES[$target]); }
 
@@ -158,6 +176,7 @@ function campaignCalendarView(PDO $db, string $target, string $today): void
     <section class="panel" aria-label="<?= e(m2L('ما سيظهر على الهاتف', 'What a phone will show')) ?>">
       <h2><?= e(m2L('ما سيظهر على الهاتف', 'What a phone will show')) ?></h2>
       <p class="muted"><?= e(campaignTargetName($target)) ?>. <?= e(m2L('التبديل عند منتصف الليل بتوقيت كل جهاز، ويعمل بلا إنترنت. من أغلق «الزينة الموسمية» يبقى على التصميم العادي وتظهر له البنرات والتنبيهات.', 'The change is at midnight on each device and needs no connection. A reader who turned “Seasonal decorations” off keeps the ordinary design and still gets the banners.')) ?></p>
+      <?php if (campaignOlderCalendar($db, $target)): ?><p class="muted cmp-older"><?= e(m2L('الأيام هنا بحساب نسخة 8. نسخة 7 قد تبدأ الموسم الهجري أو تنهيه بفرق يوم، والحملة بأيام ميلادية واحدة على الاثنتين.', 'The days here are those of build 8. Build 7 may start or end a Hijri season a day apart; a campaign with calendar days is the same on both.')) ?></p><?php endif; ?>
       <ol class="cmp-days"><?php foreach ($rows as [$day, $shown]): ?><li><time datetime="<?= e($day) ?>"><bdi><?= e($day) ?></bdi></time> <?php
         if ($shown['kind'] === 'campaign'): ?><strong><?= e(m2L(...array_values($names[$shown['id']]))) ?></strong> <span class="badge published"><?= e(m2L('حملة', 'Campaign')) ?></span><?php
         elseif ($shown['kind'] === 'season'): ?><?= e(m2L(...CAMPAIGN_LOOK_NAMES[$shown['id']])) ?><?php
@@ -181,7 +200,7 @@ function campaignFactsView(?array $c, string $today): void
     </ul><?php
 }
 
-function campaignConfirmView(array $p, string $today): void
+function campaignConfirmView(PDO $db, array $p, string $today): void
 {
     $stop = $p['mode'] === 'withdraw';
     ?>
@@ -195,6 +214,7 @@ function campaignConfirmView(array $p, string $today): void
       <p class="muted"><?= e($stop ? m2L('يخرج إصدار موقّع بدون هذه الحملة وحدها. الجهاز المقفول أو بلا إنترنت يوقفها عند أول اتصال.', 'A signed release goes out without this one campaign. A device that is off or offline drops it at its next connection.')
           : m2L('يخرج إصدار موقّع فيه ما عند المستخدمين الآن مع هذه الحملة وحدها. باقي تعديلات المسودة لا تخرج معها. يحتاج التطبيق نسخة 7 أو أحدث؛ النسخ الأقدم تبقى على مواسمها المدمجة.', 'A signed release goes out with what readers have now plus this one campaign. Nothing else of the draft goes with it. It needs app build 7 or later; older builds keep their built-in seasons.')) ?></p>
       <?php if ($p['others'] !== []): ?><p><?= e(m2L('تبقى معها: ', 'These stay: ')) ?><?= e(implode('، ', array_map(static fn (array $c): string => m2L(...array_values($c['name'])), $p['others']))) ?></p><?php endif; ?>
+      <?php if (!$stop) campaignOlderView($db, $p['after']['window'], $p['target'], $today); ?>
       <?php if ($p['problems'] !== []): ?><div class="alert warn" role="alert"><strong><?= e(m2L('لا يمكن التنفيذ:', 'It cannot be done:')) ?></strong><ul><?php foreach ($p['problems'] as $why): ?><li><?= e($why) ?></li><?php endforeach; ?></ul></div>
       <?php elseif ($p['confirmation'] === null): ?><p class="alert warn" role="alert"><?= e(m2L('افتح المعاينة الخاصة لهذه النسخة أولًا، ثم ارجع واعتمدها. أي تعديل بعد المعاينة يحتاج معاينة جديدة.', 'Open the private preview of this version first, then come back and approve it. Any later edit needs a new preview.')) ?></p>
       <?php else: ?><form method="post" class="row" action="<?= e(campaignLink(['id' => $p['id'], 'target' => $p['target']])) ?>"><?php controls($stop ? 'cmp_stop' : 'cmp_approve'); ?><input type="hidden" name="id" value="<?= e($p['id']) ?>"><input type="hidden" name="target" value="<?= e($p['target']) ?>"><input type="hidden" name="m4_token" value="<?= e($p['confirmation']['token']) ?>">
@@ -215,6 +235,7 @@ function campaignListView(PDO $db, array $campaigns, int $revision, string $toda
             <?php if ($with !== []): ?><span class="badge published"><?= e($span !== null && $span['from'] <= $today ? m2L('تُعرض الآن', 'Showing now') : m2L('معتمدة وتنتظر يومها', 'Approved, waiting for its day')) ?></span><?php else: ?><span class="badge"><?= e(m2L('مسودة', 'Draft')) ?></span><?php endif; ?>
             <?php if (!$c['enabled']): ?><span class="badge warn"><?= e(m2L('موقوفة', 'Off')) ?></span><?php endif; ?></p>
           <p><?= campaignSpanHtml($span) ?> · <?= e(m2L('الأولوية', 'Priority')) ?> <?= e((string) $c['priority']) ?></p>
+          <?php campaignOlderView($db, $c['window'], 'play/android', $today); ?>
           <?php foreach ($problems[$c['id']] ?? [] as $why): ?><p class="alert warn"><?= e($why) ?></p><?php endforeach; ?></div>
         <div class="pub-buttons"><a class="button quiet" href="<?= e(campaignLink(['id' => $c['id']])) ?>"><?= e(m2L('افتح', 'Open')) ?></a>
           <form method="post" action="<?= e(campaignLink()) ?>"><?php controls('cmp_copy'); ?><input type="hidden" name="draft" value="<?= $revision ?>"><input type="hidden" name="id" value="<?= e($c['id']) ?>"><button class="quiet"><?= e(m2L('انسخ', 'Copy')) ?></button></form></div>
@@ -232,6 +253,8 @@ function campaignEditorView(PDO $db, array $c, array $body, int $revision): void
     $routes = array_keys(m3RouteRegistry($db));
     $w = $c['window'];
     $hijri = $w['type'] === 'hijri';
+    // The same days by date, ready for an owner who changes to them.
+    $dates = $hijri ? campaignNext($w, campaignToday()) : $w;
     [$fromMonth, $fromDay] = $hijri ? array_map('intval', explode('-', $w['from'])) : [9, 1];
     [$toMonth, $toDay] = $hijri ? array_map('intval', explode('-', $w['to'])) : [9, 30];
     $blank = ['id' => '', 'title' => ['ar' => '', 'en' => ''], 'body' => ['ar' => '', 'en' => ''], 'asset' => null, 'crop' => 'center', 'route' => '/home'];
@@ -256,8 +279,9 @@ function campaignEditorView(PDO $db, array $c, array $body, int $revision): void
           <span class="cmp-pair"><label><?= e(m2L('إلى يوم', 'To day')) ?> <input type="number" name="to_day" min="1" max="30" value="<?= $toDay ?>"></label> <label><?= e(m2L('شهر', 'month')) ?> <?php $months('to_month', $toMonth); ?></label></span>
           <label><?= e(m2L('سنة هجرية واحدة', 'One Hijri year')) ?> <input type="number" name="year" min="1400" max="1600" value="<?= e((string) ($w['year'] ?? '')) ?>"> <small><?= e(m2L('فارغ: كل سنة', 'Empty: every year')) ?></small></label>
           <label class="check cmp-option"><input type="radio" name="window" value="dates" <?= $hijri ? '' : 'checked' ?>> <?= e(m2L('أيام ميلادية', 'Calendar days')) ?></label>
-          <label><?= e(m2L('من', 'From')) ?> <input type="date" name="date_from" value="<?= e($hijri ? '' : $w['from']) ?>"></label>
-          <label><?= e(m2L('إلى', 'To')) ?> <input type="date" name="date_to" value="<?= e($hijri ? '' : $w['to']) ?>"></label></fieldset>
+          <label><?= e(m2L('من', 'From')) ?> <input type="date" name="date_from" value="<?= e($dates['from'] ?? '') ?>"></label>
+          <label><?= e(m2L('إلى', 'To')) ?> <input type="date" name="date_to" value="<?= e($dates['to'] ?? '') ?>"></label>
+          <?php campaignOlderView($db, $w, 'play/android', campaignToday()); ?></fieldset>
         <fieldset class="pub-form"><legend><?= e(m2L('المظهر', 'Look')) ?></legend>
           <label><?= e(m2L('يبدأ من', 'Starts from')) ?> <select name="look"><?php foreach (CAMPAIGN_LOOK_NAMES as $id => $n): ?><option value="<?= e($id) ?>" <?= $c['look'] === $id ? 'selected' : '' ?>><?= e(m2L(...$n)) ?></option><?php endforeach; ?></select> <small><?= e(m2L('ما تتركه فارغًا بالأسفل يأتي من هنا', 'Whatever you leave empty below comes from here')) ?></small></label>
           <label><?= e(m2L('الألوان', 'Colours')) ?> <select name="pair"><option value=""><?= e(m2L('ألوان المظهر نفسه', 'The colours of that look')) ?></option><?php foreach (m3PairList($db) as $p): ?><option value="<?= e($p['id']) ?>" <?= $c['pairId'] === $p['id'] ? 'selected' : '' ?>><?= e(m2L($p['name_ar'], $p['name_en'])) ?></option><?php endforeach; ?></select> <small><?= e(m2L('زوج فاتح وداكن من استوديو التصميم', 'A light and dark pair from the design studio')) ?></small></label>
@@ -274,7 +298,7 @@ function campaignEditorView(PDO $db, array $c, array $body, int $revision): void
               <label><?= e(m2L('يفتح شاشة', 'Opens')) ?> <input type="text" name="banner[<?= $i ?>][route]" dir="ltr" list="cmp-routes" value="<?= e($b['route']) ?>"></label>
               <label><?= e(m2L('الترتيب', 'Order')) ?> <input type="number" name="banner[<?= $i ?>][order]" min="1" max="9" value="<?= $i + 1 ?>"></label>
               <?php if ($b['id'] !== ''): ?><label class="check"><input type="checkbox" name="banner[<?= $i ?>][drop]" value="1"> <?= e(m2L('احذف هذا البنر', 'Remove this banner')) ?></label><?php endif; ?></div></details><?php endforeach; ?>
-          <datalist id="cmp-routes"><?php foreach ($routes as $route): ?><option value="<?= e((string) $route) ?>"><?php endforeach; ?></datalist></fieldset>
+          <datalist id="cmp-routes"><?php foreach ($routes as $route): ?><option value="<?= e((string) $route) ?>"<?= m3RouteSinceLabel((string) $route) ?>><?php endforeach; ?></datalist></fieldset>
         <button class="primary"><?= e(m2L('احفظ المسودة', 'Save the draft')) ?></button>
       </form>
       <p><strong><?= e(m2L('الرئيسية أثناء الحملة', 'Home during the campaign')) ?></strong>: <?= e($c['layout'] === null ? m2L('كما هي في الأيام العادية', 'As on ordinary days') : screenWords($c['layout'])) ?>
@@ -322,7 +346,7 @@ function campaignAdminView(PDO $db, array $user, ?array $result = null): void
     $draft = m3Draft($db);
     $campaigns = $draft['body']['campaigns'] ?? [];
     $target = in_array($get('target'), CAMPAIGN_TARGETS, true) ? $get('target') : ($result['preview']['target'] ?? CAMPAIGN_TARGETS[0]);
-    if (isset($result['preview'])) campaignConfirmView($result['preview'], $today);
+    if (isset($result['preview'])) campaignConfirmView($db, $result['preview'], $today);
     $open = array_values(array_filter($campaigns, static fn (array $c): bool => $c['id'] === $get('id')))[0] ?? null;
     if ($open !== null) {
         campaignPublishView($db, $open, $target, $draft['revision'], $today);
