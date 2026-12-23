@@ -142,6 +142,14 @@ foreach (['renderer','quran','mushaf','play','script','location','launcher','boo
 }
 hreject(fn()=>m1CheckPayload(['appearance'=>['sections'=>[['kind'=>'custom-code']]]]));
 m1CheckPayload(['appearance'=>['sections'=>defaultSections()]]);
+// A retired built-in section that readers already have is carried forward as it is; adding or altering one is refused.
+$retired = ['appearance'=>['sections'=>[...defaultSections(), ['id'=>'lessons','kind'=>'builtin','visible'=>true]]]];
+m1CheckPayload($retired, $retired);
+hreject(fn()=>m1CheckPayload($retired));
+hreject(fn()=>m1CheckPayload($retired, ['appearance'=>['sections'=>defaultSections()]]));
+$altered = $retired; $altered['appearance']['sections'][count(defaultSections())]['visible'] = false;
+hreject(fn()=>m1CheckPayload($altered, $retired));
+hreject(fn()=>m1CheckPayload(['appearance'=>['sections'=>[['kind'=>'custom-code']]]], ['appearance'=>['sections'=>[['kind'=>'custom-code']]]]));
 hreject(fn()=>$db->exec("UPDATE academy_media_variants SET path='other'"),'Retained');
 hreject(fn()=>$db->exec("DELETE FROM academy_media_variants"),'Unresolved');
 hreject(fn()=>$db->exec("UPDATE m1_log SET reference=''"),'append-only');
