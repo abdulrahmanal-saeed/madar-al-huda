@@ -261,8 +261,31 @@ function m1LibraryFiles(array $body): Generator
     }
 }
 
+/**
+ * The media readers already have, as the live library names it: file => reference.
+ *
+ * A publication reads every byte of the media it adds or changes. Media that is live and stays the same is answered from the
+ * validation cache, which holds only while the file's device, inode, size, mtime and ctime are untouched; any write to it means a
+ * full read again. Reading the whole library (gigabytes) on each confirmation outlived the web server's time limit, so nothing
+ * could be published at all.
+ *
+ * @return array<string, array{bytes: int, sha256: ?string}>
+ */
+function m1LiveMedia(?string $published): array
+{
+    if (!is_string($published)) return [];
+    $live = [];
+    try {
+        $body = json_decode($published, true, 64, JSON_THROW_ON_ERROR);
+        if (is_array($body)) foreach (m1LibraryFiles($body) as $name => $reference) $live[$name] = $reference;
+    } catch (Throwable) {
+        return [];
+    }
+    return $live;
+}
+
 /** Actual media bytes for a publication candidate, including legacy references without a stored digest. */
-function m1MediaFingerprint(string $json, ?PDO $db = null, bool $forceFresh = false): array
+function m1MediaFingerprint(string $json, ?PDO $db = null, bool $forceFresh = false, array $live = []): array
 {
     $references = [];
     try {
@@ -274,7 +297,8 @@ function m1MediaFingerprint(string $json, ?PDO $db = null, bool $forceFresh = fa
                 $path = storage() . '/library-media/' . $name;
                 $size = !is_link($path) && is_file($path) ? @filesize($path) : false;
                 if (is_int($size) && $size > 0 && $db !== null && function_exists('libraryMediaInspect')) {
-                    $checked = libraryMediaInspect($db, $name, ['bytes' => $size, 'sha256' => null], $forceFresh, true);
+                    $checked = libraryMediaInspect($db, $name, ['bytes' => $size, 'sha256' => null],
+                        $forceFresh && ($live[$name] ?? null) !== $reference, true);
                     if (($checked['ok'] ?? false) && is_string($checked['actual'] ?? null)) $actual = $checked['actual'];
                 } elseif (is_int($size) && $size > 0) {
                     $hashed = hash_file('sha256', $path);
@@ -315,11 +339,12 @@ function m1DependencyCounts(PDO $db): array
     return $counts;
 }
 
-function m1ValidateFiles(array $body, ?PDO $db = null, bool $forceFresh = false): void
+function m1ValidateFiles(array $body, ?PDO $db = null, bool $forceFresh = false, array $live = []): void
 {
     foreach (m1LibraryFiles($body) as $name => $reference) {
         if ($db !== null && function_exists('libraryMediaInspect')) {
-            $checked = libraryMediaInspect($db, $name, $reference, $forceFresh, false);
+            $checked = libraryMediaInspect($db, $name, $reference,
+                $forceFresh && ($live[$name] ?? null) !== $reference, false);
             if (!($checked['ok'] ?? false)) {
                 if (($checked['reason'] ?? '') === 'reference') {
                     throw new InvalidArgumentException('بيانات ملف المكتبة غير مكتملة.');
@@ -377,10 +402,11 @@ function m1CheckPayload(array $body): void
 // Include both the published base and the ordered bilingual transcript revisions.
 function m1Digest(PDO $db, array $state, bool $forceFreshMedia = false): string
 {
+    $live = $forceFreshMedia ? m1LiveMedia($state['published']) : [];
     $hash = hash_init('sha256');
     hash_update($hash, serialize(['library-v2', (int) $state['revision'], $state['draft'], $state['published'],
-        m1MediaFingerprint(is_string($state['draft']) ? $state['draft'] : '', $db, $forceFreshMedia),
-        m1MediaFingerprint(is_string($state['published']) ? $state['published'] : '', $db, $forceFreshMedia)]));
+        m1MediaFingerprint(is_string($state['draft']) ? $state['draft'] : '', $db, $forceFreshMedia, $live),
+        m1MediaFingerprint(is_string($state['published']) ? $state['published'] : '', $db, $forceFreshMedia, $live)]));
     $rows = $db->query('SELECT series,episode,draft_ar,draft_en,published_ar,published_en,
         (SELECT max(id) FROM m1_texts h WHERE h.series=t.series AND h.episode=t.episode)
         FROM episode_texts t ORDER BY series,episode');
@@ -397,7 +423,7 @@ function m1Review(PDO $db, string $section, string $digest, bool $publish): void
     if (!hash_equals(m1Digest($db, $state, true), $digest)) throw new InvalidArgumentException('تغيّرت النسخة. راجعها مجددًا.');
     $body = json_decode($state['draft'], true, 64, JSON_THROW_ON_ERROR);
     m1CheckPayload($body);
-    m1ValidateFiles($body, $db, true);
+    m1ValidateFiles($body, $db, true, m1LiveMedia($state['published']));
     if (m1Inventory() === null && (PHP_SAPI !== 'cli' || $db->query('PRAGMA database_list')->fetch(PDO::FETCH_ASSOC)['file'] !== '')) {
         throw new RuntimeException('Build inventory unavailable');
     }
