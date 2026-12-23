@@ -27,7 +27,7 @@ final class Blocks
         $html = '';
         $headed = false;
         foreach ($blocks as $block) {
-            $one = self::one($block, $site, $locale, !$headed);
+            $one = self::one($block, $site, $locale, !$headed, $pageTitle);
             $headed = $headed || str_contains($one, '<h1');
             $html .= $one;
         }
@@ -35,7 +35,7 @@ final class Blocks
         return $headed ? $html : '<header class="wrap block page-head"><h1>' . self::e($pageTitle) . '</h1></header>' . $html;
     }
 
-    private static function one(array $b, Site $site, string $locale, bool $first): string
+    private static function one(array $b, Site $site, string $locale, bool $first, string $pageTitle): string
     {
         $t = static fn (string $field): string => (string) ($b[$field][$locale] ?? '');
         $level = $first && $b['type'] !== 'shared' ? 'h1' : 'h2';
@@ -53,6 +53,9 @@ final class Blocks
             'shared' => self::shared($b, $site, $locale, $title),
             'academy' => self::academy($b, $site, $locale, $title . $text),
             'download' => $title . $text . self::downloads($site, $locale),
+            'help' => $title . $text . Help::questions($b, $site, $locale),
+            'contact' => $title . $text . Help::contact($b, $locale),
+            'legal' => Help::legal($b, $site->day(), $locale, $pageTitle),
             default => '',
         };
         if ($body === '' || $body === $title) {
@@ -149,7 +152,7 @@ final class Blocks
             . ($eager ? ' fetchpriority="high"' : ' loading="lazy"') . '>';
     }
 
-    private static function paragraphs(string $text): string
+    public static function paragraphs(string $text): string
     {
         $html = '';
         foreach (preg_split('/\n\s*\n/', trim($text)) ?: [] as $part) {

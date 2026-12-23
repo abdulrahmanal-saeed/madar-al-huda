@@ -247,6 +247,71 @@ $draft = $make('blank', 'nobody');
 $site->send(...$form($site->get('section=site&record=pages'), 'value="site_page_delete"', 'value="' . $draft . '"'));
 sh($site->status === 303 && !str_contains($site->get('section=site&record=pages'), $draft), 'a draft nobody saw is deleted: ' . $site->complaints());
 
+// ---- M6-04: help, contact and the legal texts
+$policy = static fn (): string => $site->get('privacy=1');
+$before = $policy();
+sh($site->status === 200 && str_contains($before, 'Madar Al-Huda Privacy Policy') && str_contains($before, 'id="privacy-request"') && str_contains($before, 'December 23, 2026'), 'the policy from before M6: ' . $site->complaints());
+$site->send(...$fill($form($site->get('section=site&record=help&question=new'), 'value="site_question_save"'), ['title_ar' => 'سؤال <جديد>', 'title_en' => 'New <question>', 'text_ar' => 'جواب', 'text_en' => 'Zebra answer', 'to[url]' => 'javascript:alert(1)']));
+sh($site->status === 200 && str_contains($site->last, 'الرابط لا يفتح شاشة') && str_contains($site->last, 'Zebra answer'), 'an unsafe link in an answer is refused, and the form keeps the text');
+$site->send(...$fill($form($site->get('section=site&record=help&question=new'), 'value="site_question_save"'), ['title_ar' => 'سؤال <جديد>', 'title_en' => 'New <question>', 'text_ar' => 'جواب', 'text_en' => 'Zebra answer']));
+sh($site->status === 303, 'a question is added: ' . $site->complaints());
+sh($visit('/en/help/')[0] === 404, 'help is a draft');
+$go('help');
+[$status, $html] = $visit('/en/help/');
+sh($status === 200 && str_contains($html, 'New &lt;question&gt;') && str_contains($html, 'action="/en/help/"'), 'help');
+[$status, $html, $headers] = $visit('/en/help/?q=zebra');
+sh($status === 200 && str_contains($html, 'Zebra answer') && substr_count($html, '<details') === 1 && str_contains($headers, 'X-Robots-Tag: noindex') && str_contains($headers, "form-action 'self'"), "a search answers with what it found, and is not indexed: $status $headers");
+[$status, $html] = $visit('/en/help/?q=' . rawurlencode('"><script>alert(1)</script>'));
+sh($status === 200 && !str_contains($html, '<script>alert'), 'what is typed stays text');
+foreach (['?q=', '?q=a&x=1', '?x=1', '?q[]=a'] as $q) sh($visit("/en/help/$q")[0] === 308, "no other query is answered: $q");
+sh($visit('/en/?q=zebra')[0] === 308 && str_contains($visit('/en/')[2], "form-action 'none'"), 'and only on the help page');
+$site->send(...$fill($form($site->get('section=site&record=contact'), 'value="site_contact_save"'), ['way[1][address]' => 'me@office.local', 'way[1][label_ar]' => 'بريد', 'way[1][label_en]' => 'Mail']));
+sh($site->status === 200 && str_contains($site->last, 'عنوان داخلي') && str_contains($site->last, 'me@office.local'), 'an internal address is refused: ' . $site->complaints());
+$site->send(...$fill($form($site->get('section=site&record=contact'), 'value="site_contact_save"'), ['way[1][address]' => 'hello@madar-contact.com', 'way[1][label_ar]' => 'بريد', 'way[1][label_en]' => 'Mail']));
+$go('contact');
+sh(str_contains($visit('/ar/contact/')[1], 'href="mailto:hello@madar-contact.com"') && str_contains($visit('/ar/contact/')[1], 'href="/settings/feedback"'), 'contact');
+$send = $form($site->get('section=site&record=contact'), 'value="site_contact_save"');
+$site->send(...$fill($send, ['way[1][down]' => '1']));
+$go('contact');
+sh(!str_contains($visit('/en/contact/')[1], 'hello@madar-contact.com') && str_contains($visit('/en/contact/')[1], 'Use instead'), 'a way out of order gives its place to another');
+
+$save = static fn (array $values): string => $site->send(...$fill($form($site->get('section=site&record=legal-privacy'), 'value="site_legal_save"'), $values));
+$review = static fn (string ...$more): string => $site->send(...$form($site->get('section=site&record=legal-privacy'), 'value="site_preview"', ...$more));
+sh(!str_contains($review(), 'value="site_legal_approve"') && str_contains($site->last, 'مرجع الاعتماد'), 'the policy is not approved without a reference and a day');
+$today = (new DateTimeImmutable('now', new DateTimeZone('Africa/Cairo')))->format('Y-m-d');
+$later = (new DateTimeImmutable('+9 days', new DateTimeZone('Africa/Cairo')))->format('Y-m-d');
+$old = $form($site->get('section=site&record=legal-privacy'), 'value="site_legal_save"');
+$save(['effective' => $today, 'reference' => 'REF-PRIVATE', 'text_ar' => "## عنوان\n\nنص VERSION-A", 'text_en' => "## Heading\n\nText VERSION-A"]);
+sh($site->status === 303 && !str_contains($policy(), 'VERSION-A'), 'saving is not approving: ' . $site->complaints());
+$site->send(...$fill($old, ['text_en' => 'From an old tab']));
+sh(str_contains($site->last, 'تغيّرت المسودة') && str_contains($site->last, 'From an old tab'), 'two people editing: the second is told, and loses nothing');
+$shown = $review();
+sh(str_contains($shown, 'path=%2Fprivacy%2F') && str_contains($shown, 'diff-added') && str_contains($shown, 'name="legal_ok"') && !str_contains($shown, 'value="site_publish"'), 'compared, drawn, and asked for a statement');
+$approve = $form($shown, 'value="site_legal_approve"');
+$bare = [$approve[0], array_values(array_filter($approve[1], static fn (array $f): bool => $f[0] !== 'legal_ok'))];
+$site->send(...$bare);
+sh(str_contains($site->last, 'علّم على إقرار') && !str_contains($policy(), 'VERSION-A'), 'without the statement nothing happens');
+$asPublish = $bare; foreach ($asPublish[1] as &$f) if ($f[0] === 'action') $f[1] = 'site_publish'; unset($f);
+$site->send(...$asPublish);
+sh(str_contains($site->last, 'يُعتمد من صفحته') && !str_contains($policy(), 'VERSION-A'), 'nor by ordinary publishing');
+$site->send(...$fill($bare, ['legal_ok' => '1']));
+$now = $policy();
+sh($site->status === 200 && str_contains($now, 'VERSION-A') && !str_contains($now, 'REF-PRIVATE') && str_contains($now, 'Madar Al-Huda Privacy Policy') && str_contains($now, 'id="privacy-request"'), 'in effect at the old address, and what the deployment checks is there: ' . $site->complaints());
+$save(['effective' => $later, 'reference' => 'REF-2', 'text_en' => "## Heading\n\nText VERSION-B"]);
+$site->send(...$fill($form($review(), 'value="site_legal_approve"'), ['legal_ok' => '1']));
+$now = $policy();
+sh(str_contains($now, 'VERSION-A') && str_contains($now, 'VERSION-B') && strpos($now, 'class="next"') !== false, 'a later version is announced');
+sh(str_contains($site->get('section=site&record=legal-privacy'), 'REF-2') && str_contains($site->last, 'معتمدة وتنتظر يومها'), 'the record says who, when and why');
+$site->send(...$fill($form($review('value="withdraw"'), 'value="site_legal_approve"'), ['legal_ok' => '1']));
+sh(str_contains($policy(), 'VERSION-A') && !str_contains($policy(), 'VERSION-B'), 'the last one is taken back');
+// The file is lost: the built policy is there all the same.
+$kept = [];
+foreach (['live.json', 'previous.json'] as $n) { $f = "{$site->tmp}/.madar-admin/site/$n"; $kept[$f] = (string) file_get_contents($f); file_put_contents($f, 'damaged'); }
+sh(str_contains($policy(), 'December 23, 2026') && $site->status === 200, 'with a damaged file the page still answers');
+foreach ($kept as $f => $body) file_put_contents($f, $body);
+sh((int) $db->query("SELECT COUNT(*) FROM audit WHERE action = 'site_legal_approve'")->fetchColumn() >= 3, 'approvals are in the log');
+sh($visit('/ar/terms/')[0] === 404 && !str_contains($visit('/ar/')[1], '/terms/'), 'no terms before the owner approves them');
+
 // ---- Off again
 $site->send(...$form($site->send(...$form($site->get('section=site'), 'value="site_switch_preview"')), 'value="site_switch"'));
 sh($visit('/en/')[0] === 404 && $visit('/')[0] === 404 && $live() !== null, 'off, and nothing published was lost');

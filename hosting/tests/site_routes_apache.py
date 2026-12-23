@@ -96,10 +96,10 @@ def main() -> None:
                 (root / ".madar-site-on").touch()
                 states.append({p: ask(port, p) for p in ROUTES})
                 # M6-03: a page of the owner's takes the old download address, and a page that moved keeps its earlier one.
-                more = {"schema": 1, "pages": {"home": page, "p-00000001": page | {"slug": "download"}, "p-00000002": page | {"slug": "learn"}}, "menus": {}, "redirects": {"academy": "p-00000002"}}
+                more = {"schema": 1, "pages": {"home": page, "p-00000001": page | {"slug": "download"}, "p-00000002": page | {"slug": "learn"}, "help": page | {"slug": "help"}}, "menus": {}, "redirects": {"academy": "p-00000002"}}
                 more = json.dumps(more, ensure_ascii=False)
                 write(Path(temp) / ".madar-admin/site/live.json", json.dumps({"sha256": hashlib.sha256(more.encode()).hexdigest(), "body": more}, ensure_ascii=False))
-                pages = {p: ask(port, p) for p in ("/download/", "/ar/download/", "/ar/learn/", "/ar/academy/", "/en/academy", "/academy")}
+                pages = {p: ask(port, p) for p in ("/download/", "/ar/download/", "/ar/learn/", "/ar/academy/", "/en/academy", "/academy", "/ar/help/", "/ar/help/?q=a", "/ar/help/?x=a", "/privacy/")}
                 write(Path(temp) / ".madar-admin/site/live.json", json.dumps({"sha256": hashlib.sha256(body.encode()).hexdigest(), "body": body}, ensure_ascii=False))
                 (root / ".madar-site-on").unlink()
                 back = {p: ask(port, p) for p in ROUTES}
@@ -127,7 +127,7 @@ def main() -> None:
     # Before M6 the two files of the package were not there: everything else must be what it was.
     changed = [f"{p}: was {states[0][p]!r}, is {off[p]!r} with the website off" for p in ROUTES if a.before and not p.startswith("/madar-public/") and states[0][p] != off[p]]
     assert not wrong and not changed and back == off, "\n".join(wrong + changed + ([] if back == off else ["turning it off did not bring everything back"]))
-    assert pages == {"/download/": "302 /ar/download/", "/ar/download/": SITE, "/ar/learn/": SITE, "/ar/academy/": "301 /ar/learn/", "/en/academy": "301 /en/learn/", "/academy": APP}, pages
+    assert pages == {"/download/": "302 /ar/download/", "/ar/download/": SITE, "/ar/learn/": SITE, "/ar/academy/": "301 /ar/learn/", "/en/academy": "301 /en/learn/", "/academy": APP, "/ar/help/": SITE, "/ar/help/?q=a": SITE, "/ar/help/?x=a": "308 /ar/help/", "/privacy/": REAL}, pages
     assert quiet == built and gone == built, "without its file the identity changes nothing"
     for p in ("/", "/home", "/index.html", "/quran/read?surah=2", "/?m3_preview=abc"):
         assert 'content="#ABCDEF"' in own[p] and "THE-APP-SHELL" in own[p], f"identity at {p}"

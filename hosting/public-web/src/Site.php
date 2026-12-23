@@ -12,12 +12,17 @@ final class Site implements SitemapProvider
     public const SCHEMA = 1;
     public const BRAND = ['ar' => 'مدار الهدى', 'en' => 'Madar Al-Huda'];
     /** Addresses of the site that are not pages of the editor. */
-    public const FIXED = ['/privacy/', '/download/'];
+    public const FIXED = ['/privacy/', '/download/', '/help/', '/contact/', '/terms/'];
+    /** Those that answer at this very address when the website has no page of the name. */
+    private const STANDING = ['/privacy/', '/download/'];
     /** The public page of the app on Google Play. Built here, so that a testing link can never take its place. */
     public const PLAY = 'https://play.google.com/store/apps/details?id=com.abdulrahmanalsaeed.madaralhuda';
     /** First words of an address that belong to the content of the app (docs/seo-geo/ROUTE_MAP.md) or to pages with their own rules. */
     public const RESERVED = ['quran', 'tafsir', 'recitations', 'adhkar', 'hisnul-muslim', 'duas', 'names-of-allah', 'hadith', 'fiqh', 'prophets', 'seerah', 'companions', 'prayer-times', 'articles', 'lessons', 'library', 'search',
         'ar', 'en', 'home', 'admin', 'app', 'privacy', 'terms', 'help', 'support', 'contact', 'faq', 'sitemap', 'robots'];
+
+    /** What the visitor looks for on the help page. */
+    public string $search = '';
 
     public function __construct(private readonly array $body, public readonly ?Shared $shared = null, public readonly string $assetVersion = '')
     {
@@ -110,15 +115,14 @@ final class Site implements SitemapProvider
         if (str_starts_with($target, 'app:/')) {
             return substr($target, 4);
         }
-        if ($target === 'site:/download/') {
-            foreach ($this->body['pages'] as $page) {
-                if (($page['slug'] ?? '') === 'download' && in_array($locale, $page['locales'], true)) {
-                    return self::path('download', $locale);
+        if (str_starts_with($target, 'site:')) {
+            $path = substr($target, 5);
+            foreach (in_array($path, self::FIXED, true) ? $this->body['pages'] : [] as $page) {
+                if (($page['slug'] ?? '') === trim($path, '/') && in_array($locale, $page['locales'], true)) {
+                    return self::path($page['slug'], $locale);
                 }
             }
-        }
-        if (str_starts_with($target, 'site:')) {
-            return in_array(substr($target, 5), self::FIXED, true) ? substr($target, 5) : null;
+            return in_array($path, self::STANDING, true) ? $path : null;
         }
         return SourceLink::fromHttps('link', $target)?->url;
     }
@@ -133,6 +137,12 @@ final class Site implements SitemapProvider
         $locale = PublicPath::locale($path);
         $page = $this->body['pages'][$this->body['redirects'][trim(substr($path, 3), '/')] ?? ''] ?? null;
         return $page === null || !in_array($locale, $page['locales'], true) ? null : self::path($page['slug'] ?? '', $locale);
+    }
+
+    /** The day the terms are read on: today, or the day a preview is for. */
+    public function day(): string
+    {
+        return is_string($this->body['previewDay'] ?? null) ? $this->body['previewDay'] : Legal::today();
     }
 
     /** Google Play's address once the owner has published that the app is open to everyone there. */

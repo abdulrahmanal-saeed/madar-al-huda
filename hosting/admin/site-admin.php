@@ -3,10 +3,11 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/site-model.php';
 require_once __DIR__ . '/campaign-admin.php';
+require_once __DIR__ . '/site-content-admin.php';
 
 /* M6-01: the page «الموقع». It works without scripts: every step is a form or a link. site-model.php does the work. */
 
-const SITE_ACTIONS = ['site_page_new', 'site_page_delete', 'site_downloads_save', 'site_page_save', 'site_block_add', 'site_block_save', 'site_block_do', 'site_menu_save', 'site_identity_save', 'site_restore', 'site_preview', 'site_publish', 'site_switch_preview', 'site_switch', 'site_rewrite'];
+const SITE_ACTIONS = ['site_page_new', 'site_page_delete', 'site_downloads_save', 'site_page_save', 'site_block_add', 'site_block_save', 'site_block_do', 'site_menu_save', 'site_identity_save', 'site_help_save', 'site_question_save', 'site_question_do', 'site_contact_save', 'site_legal_save', 'site_legal_approve', 'site_restore', 'site_preview', 'site_publish', 'site_switch_preview', 'site_switch', 'site_rewrite'];
 
 function siteHandles(string $action): bool { return in_array($action, SITE_ACTIONS, true); }
 
@@ -17,7 +18,7 @@ function siteLink(array $query = []): string
 
 function siteRecordName(string $id, array $doc = []): string
 {
-    return ['home' => m2L('الرئيسية', 'Home'), 'menus' => m2L('القوائم', 'Menus'), 'identity' => m2L('الهوية', 'Identity'), 'downloads' => m2L('التحميل', 'Downloads')][$id] ?? siteTitle($doc['title'] ?? []) ?: m2L('صفحة بلا عنوان', 'Untitled page');
+    return ['home' => m2L('الرئيسية', 'Home'), 'menus' => m2L('القوائم', 'Menus'), 'identity' => m2L('الهوية', 'Identity'), 'downloads' => m2L('التحميل', 'Downloads'), 'help' => siteRecordTitle('help'), 'contact' => siteRecordTitle('contact'), 'legal-privacy' => siteRecordTitle('legal-privacy'), 'legal-terms' => siteRecordTitle('legal-terms')][$id] ?? siteTitle($doc['title'] ?? []) ?: m2L('صفحة بلا عنوان', 'Untitled page');
 }
 
 function siteTitle(array $title): string { return m2L(($title['ar'] ?? '') ?: ($title['en'] ?? ''), ($title['en'] ?? '') ?: ($title['ar'] ?? '')); }
@@ -72,11 +73,37 @@ function siteAction(PDO $db, array $user, string $action): array
             $made = siteIdentityPosted($db, siteRecord($db, 'identity')['draft']);
             siteEdit($db, $user, 'identity', $revision(), static fn (): array => $made);
             return ['notice' => m2L('حُفظت المسودة وصُنعت المقاسات. لم يتغير شيء عند الزوار.', 'Draft saved and the sizes were made. Nothing changed for visitors.'), 'to' => ['record' => 'identity']];
+        case 'site_help_save': case 'site_contact_save': case 'site_legal_save':
+            $kind = substr($action, 5, -5);
+            if (siteKind($id) !== $kind) throw new InvalidArgumentException(m2L('هذا الجزء من الموقع غير موجود.', 'There is no such part of the website.'));
+            siteEdit($db, $user, $id, $revision(), static fn (array $doc): array => siteContentPosted($kind, $doc));
+            return ['notice' => $saved, 'to' => ['record' => $id]];
+        case 'site_question_save':
+            siteEdit($db, $user, 'help', $revision(), static fn (array $doc): array => siteQuestionPosted($doc, field('question')));
+            return ['notice' => $saved, 'to' => ['record' => 'help'], 'at' => 'site-questions'];
+        case 'site_question_do':
+            [$q, $do] = [field('question'), field('do')];
+            siteEdit($db, $user, 'help', $revision(), static fn (array $doc): array => match ($do) {
+                'up', 'down' => siteQuestionMove($doc, $q, $do === 'up' ? -1 : 1),
+                'hide', 'show' => siteQuestionChange($doc, $q, static fn (array $x): array => ['hidden' => $do === 'hide'] + $x),
+                'remove' => siteQuestionChange($doc, $q, static fn (): ?array => null),
+                default => throw new InvalidArgumentException(m2L('الإجراء غير متاح.', 'This action is not available.')),
+            });
+            return ['notice' => $saved, 'to' => ['record' => 'help'], 'at' => $do === 'remove' ? 'site-questions' : $q];
+        case 'site_legal_approve':
+            if (siteKind($id) !== 'legal') throw new InvalidArgumentException(m2L('هذا الجزء ليس نصًا قانونيًا.', 'This part is not a legal text.'));
+            $mode = field('mode') === 'withdraw' ? 'withdraw' : 'publish';
+            if (field('legal_ok') === '') throw new InvalidArgumentException(m2L('علّم على إقرار الاعتماد أولًا. لم يتغير شيء.', 'Tick the approval statement first. Nothing was changed.'));
+            $done = siteConfirm($db, $user, $id, $mode, field('m4_token'));
+            return ['notice' => $mode === 'withdraw' ? m2L('سُحبت النسخة. بقيت في السجل مع من سحبها ومتى.', 'The version was withdrawn. It stays in the record, with who withdrew it and when.')
+                : ($done['after']['effective'] > Madar\PublicWeb\Legal::today() ? m2L('اعتُمدت. الإعلان عنها يظهر الآن، وتسري وحدها في يومها.', 'Approved. It is announced now, and takes effect by itself on its day.') : m2L('اعتُمدت وهي سارية الآن.', 'Approved, and in effect now.')), 'to' => ['record' => $id]];
         case 'site_restore':
-            siteRestore($db, $user, $id, $revision(), integer(field('version'), 1, 2100000000));
+            siteRestore($db, $user, $id, $revision(), integer(field('version'), 0, 2100000000));
+            if (siteKind($id) === 'legal') return ['notice' => m2L('نُسخ النص إلى المسودة. اكتب تاريخ سريان ومرجعًا جديدين ثم راجع الاعتماد.', 'The text was copied to the draft. Write a new effective date and reference, then review the approval.'), 'to' => ['record' => $id]];
             return ['notice' => m2L('عادت النسخة إلى المسودة. عاينها ثم انشرها ليراها الزوار.', 'The version is back in the draft. Preview it, then publish it for visitors.'), 'to' => ['record' => $id]];
         case 'site_preview': return ['preview' => sitePreview($db, $user, $id, field('mode') === 'withdraw' ? 'withdraw' : 'publish', null, siteWhenPosted())];
         case 'site_publish':
+            if (siteKind($id) === 'legal') throw new InvalidArgumentException(m2L('النص القانوني يُعتمد من صفحته، لا من النشر العادي.', 'A legal text is approved from its own page, not by ordinary publishing.'));
             $mode = field('mode') === 'withdraw' ? 'withdraw' : 'publish';
             $done = siteConfirm($db, $user, $id, $mode, field('m4_token'), null, siteWhenPosted());
             if (isset($done['job'])) return ['notice' => m2L('حُدد الموعد: ', 'Scheduled: ') . publicationWhen($done['when']['start']['at']) . '. ' . m2L('لم يتغير شيء عند الزوار الآن.', 'Nothing changed for visitors now.'), 'to' => ['record' => $id]];
@@ -223,7 +250,7 @@ function siteAdminView(PDO $db, array $user, ?array $result = null): void
     $list = $id === 'pages';
     if (!$list) try { siteRecord($db, $id); } catch (InvalidArgumentException) { $id = 'home'; }
     if (isset($result['switch'])) siteSwitchView($result['switch']);
-    if (isset($result['preview'])) sitePreviewView($result['preview']);
+    if (isset($result['preview'])) sitePreviewView($db, $result['preview']);
     $live = siteLive($db);
     ?>
     <p class="<?= siteIsOn() ? 'muted' : 'alert warn' ?>" role="status"><?= e(siteIsOn() ? m2L('الموقع يعمل: ', 'The website is on: ') : m2L('الموقع متوقف: الزوار يفتحون التطبيق مباشرة من كل العناوين، وما تنشره هنا ينتظر التشغيل.', 'The website is off: visitors open the app at every address, and what you publish here waits for it to be turned on.')) ?>
@@ -232,13 +259,16 @@ function siteAdminView(PDO $db, array $user, ?array $result = null): void
     <nav class="site-tabs" aria-label="<?= e(m2L('أجزاء الموقع', 'Parts of the website')) ?>"><?php foreach (['home', 'menus'] as $r): $rec = siteRecord($db, $r); $state = siteState($rec, $live[$r] ?? null); ?>
       <a href="<?= e(siteLink(['record' => $r])) ?>" <?= $r === $id ? 'aria-current="page"' : '' ?>><?= e(siteRecordName($r)) ?> <?= siteBadge($state) ?></a><?php endforeach; ?>
       <a href="<?= e(siteLink(['record' => 'pages'])) ?>" <?= $list ? 'aria-current="page"' : (str_starts_with($id, 'p-') ? 'aria-current="true"' : '') ?>><?= e(m2L('الصفحات', 'Pages')) ?> <span class="badge"><?= count(sitePages($db)) ?></span></a>
+      <?php foreach (['help', 'contact'] as $r): $rec = siteRecord($db, $r); ?><a href="<?= e(siteLink(['record' => $r])) ?>" <?= $r === $id ? 'aria-current="page"' : '' ?>><?= e(siteRecordName($r)) ?> <?= siteBadge(siteState($rec, $live[$r] ?? null)) ?></a><?php endforeach; ?>
+      <a href="<?= e(siteLink(['record' => 'legal-privacy'])) ?>" <?= str_starts_with($id, 'legal-') ? 'aria-current="page"' : '' ?>><?= e(m2L('السياسات', 'Policies')) ?></a>
       <?php foreach (['downloads', 'identity'] as $r): $rec = siteRecord($db, $r); ?><a href="<?= e(siteLink(['record' => $r])) ?>" <?= $r === $id ? 'aria-current="page"' : '' ?>><?= e(siteRecordName($r)) ?> <?= siteBadge(siteState($rec, $live[$r] ?? null)) ?></a><?php endforeach; ?></nav>
     <?php
     if ($list) { sitePagesView($db, $live); siteSwitchPanel($live); return; }
     $record = siteRecord($db, $id);
     if (str_starts_with($id, 'p-')) { ?><h2><bdi><?= e(siteRecordName($id, $record['draft'])) ?></bdi></h2><?php }
+    if ($record['kind'] === 'legal') { siteLegalView($db, $record); siteSwitchPanel($live); return; }
     sitePublishPanel($db, $record, $live[$id] ?? null);
-    match ($record['kind']) { 'menus' => siteMenusView($db, $record), 'downloads' => siteDownloadsView($db, $record), 'identity' => siteIdentityView($db, $record), default => sitePageView($db, $record, $get('block')) };
+    match ($record['kind']) { 'menus' => siteMenusView($db, $record), 'downloads' => siteDownloadsView($db, $record), 'identity' => siteIdentityView($db, $record), 'help' => siteHelpView($db, $record, $get('question'), $get('find')), 'contact' => siteContactView($db, $record), default => sitePageView($db, $record, $get('block')) };
     siteHistoryView($db, $record, $live[$id] ?? null);
     siteSwitchPanel($live);
 }
@@ -258,7 +288,7 @@ function sitePublishPanel(PDO $db, array $record, ?array $live): void
     $job = siteJob($db, $record['id']);
     $timed = field('timed') !== '';
     ?><section class="panel site-publish"><p><?= siteBadge($state) ?> <?= e($live === null ? m2L('لم يُنشر بعد. ما تراه هنا اقتراح للبداية، عدّله كما تريد.', 'Not published yet. What you see is a starting proposal; change it as you like.') : m2L('آخر نشر: ', 'Last published: ') . publicationWhen($live['at'])) ?></p>
-      <?php if ($live !== null && $record['kind'] === 'page'): foreach ($live['body']['locales'] as $l): $path = Madar\PublicWeb\Site::path($live['body']['slug'], $l); ?><p><?php if (siteIsOn()): ?><a href="<?= e($path) ?>" target="_blank" rel="noopener"><bdi dir="ltr"><?= e($path) ?></bdi></a><?php else: ?><bdi dir="ltr"><?= e($path) ?></bdi><?php endif; ?></p><?php endforeach; endif; ?>
+      <?php $slug = SITE_TEXT_PAGES[$record['id']] ?? $live['body']['slug'] ?? null; if ($live !== null && $slug !== null): foreach ($live['body']['locales'] ?? ['ar', 'en'] as $l): $path = Madar\PublicWeb\Site::path($slug, $l); ?><p><?php if (siteIsOn()): ?><a href="<?= e($path) ?>" target="_blank" rel="noopener"><bdi dir="ltr"><?= e($path) ?></bdi></a><?php else: ?><bdi dir="ltr"><?= e($path) ?></bdi><?php endif; ?></p><?php endforeach; endif; ?>
       <?php if ($job !== null): ?><p class="alert warn"><?= e(($job['status'] === 'live' ? m2L('تُعرض الآن بموعد ينتهي: ', 'Showing on a schedule that ends: ') . publicationWhen((int) $job['end_at']) : m2L('تُنشر في موعد: ', 'Goes out on a schedule: ') . publicationWhen((int) $job['start_at']))) ?> <a href="./?section=publication#<?= e($job['id']) ?>"><?= e(m2L('مواعيد النشر', 'Schedules')) ?></a></p><?php endif; ?>
       <?php if ($state !== 'live' && $job === null): ?><form method="post" action="<?= e(siteLink(['record' => $record['id']])) ?>#confirm-action"><?php controls('site_preview'); ?><input type="hidden" name="record" value="<?= e($record['id']) ?>"><button class="primary"><?= e(m2L('عاين قبل النشر', 'Preview before publishing')) ?></button></form>
       <?php if ($record['kind'] === 'page'): ?><details<?= $timed ? ' open' : '' ?>><summary><?= e(m2L('انشر في موعد', 'Publish at a time')) ?></summary><form method="post" class="pub-form" action="<?= e(siteLink(['record' => $record['id']])) ?>#confirm-action"><?php controls('site_preview'); ?><input type="hidden" name="record" value="<?= e($record['id']) ?>"><input type="hidden" name="timed" value="1">
@@ -266,7 +296,7 @@ function sitePublishPanel(PDO $db, array $record, ?array $live): void
         <label><?= e(m2L('النهاية بتوقيت القاهرة', 'End, Cairo time')) ?> <input type="datetime-local" name="end" value="<?= e(field('end')) ?>"> <small><?= e(m2L('فارغ: تبقى منشورة. عند النهاية يعود ما كان قبلها.', 'Empty: it stays published. At the end, what was there before comes back.')) ?></small></label>
         <button><?= e(m2L('عاين الموعد', 'Preview the schedule')) ?></button></form></details><?php endif; endif; ?>
       <?php if ($live !== null && $record['kind'] === 'identity'): ?><form method="post" action="<?= e(siteLink(['record' => $record['id']])) ?>#confirm-action"><?php controls('site_preview'); ?><input type="hidden" name="record" value="<?= e($record['id']) ?>"><input type="hidden" name="mode" value="withdraw"><button class="quiet"><?= e(m2L('ارجع إلى الهوية الأصلية', 'Go back to the built identity')) ?></button></form><?php endif; ?>
-      <?php if ($live !== null && $job === null && str_starts_with($record['id'], 'p-')): ?><form method="post" action="<?= e(siteLink(['record' => $record['id']])) ?>#confirm-action"><?php controls('site_preview'); ?><input type="hidden" name="record" value="<?= e($record['id']) ?>"><input type="hidden" name="mode" value="withdraw"><button class="quiet"><?= e(m2L('راجع سحبها من الموقع', 'Review withdrawing it')) ?></button></form><?php endif; ?></section><?php
+      <?php if ($live !== null && $job === null && (str_starts_with($record['id'], 'p-') || isset(SITE_TEXT_PAGES[$record['id']]))): ?><form method="post" action="<?= e(siteLink(['record' => $record['id']])) ?>#confirm-action"><?php controls('site_preview'); ?><input type="hidden" name="record" value="<?= e($record['id']) ?>"><input type="hidden" name="mode" value="withdraw"><button class="quiet"><?= e(m2L('راجع سحبها من الموقع', 'Review withdrawing it')) ?></button></form><?php endif; ?></section><?php
 }
 
 /** Every page the owner made, and the way to begin another. */
@@ -491,7 +521,8 @@ function siteSwitchPanel(array $live): void
 /** The draft as visitors would get it: the website's own HTML on a phone and on a computer. */
 function siteFrames(string $token, string $slug = '', array $locales = ['ar', 'en']): void
 {
-    $paths = array_map(static fn (string $l): string => Madar\PublicWeb\Site::path($slug, $l), array_combine($locales, $locales));
+    // The policy is one page for both languages.
+    $paths = $slug === '/privacy/' ? ['ar' => $slug] : array_map(static fn (string $l): string => Madar\PublicWeb\Site::path($slug, $l), array_combine($locales, $locales));
     $path = $paths['ar'] ?? $paths['en'];
     $shown = array_filter([isset($paths['ar']) ? ['phone', 390, 'هاتف — عربي', 'Phone — Arabic', $paths['ar']] : null, isset($paths['en']) ? ['phone', 390, 'هاتف — إنجليزي', 'Phone — English', $paths['en']] : null, ['wide', 1280, 'كمبيوتر', 'Computer', $path]]);
     $src = static fn (string $p): string => './?site_view=' . $token . '&path=' . rawurlencode($p);
@@ -505,7 +536,7 @@ function siteWhat(string $path): string
     static $words = ['title' => ['العنوان', 'title'], 'text' => ['النص', 'text'], 'description' => ['الوصف', 'description'], 'eyebrow' => ['السطر الصغير', 'small line'], 'blocks' => ['الأقسام', 'sections'], 'items' => ['العناصر', 'items'], 'buttons' => ['الأزرار', 'buttons'],
         'label' => ['الاسم', 'name'], 'target' => ['الوجهة', 'destination'], 'image' => ['الصورة', 'picture'], 'alt' => ['وصف الصورة', 'picture description'], 'hidden' => ['مخفي', 'hidden'], 'share' => ['صورة المشاركة', 'share picture'], 'header' => ['أعلى الصفحة', 'top menu'], 'footer' => ['أسفل الصفحة', 'bottom menu'],
         'theme' => ['لون شريط المتصفح', 'browser bar colour'], 'loader' => ['شاشة التحميل', 'loading screen'], 'light' => ['الفاتح', 'light'], 'dark' => ['الداكن', 'dark'], 'background' => ['الخلفية', 'background'], 'ink' => ['الكلام', 'text'], 'logoLight' => ['الشعار الفاتح', 'light logo'], 'logoDark' => ['الشعار الداكن', 'dark logo'],
-        'logo' => ['الشعار', 'logo'], 'icon' => ['الأيقونة', 'icon'], 'iconBackground' => ['خلفية الأيقونة', 'icon background'], 'iconFull' => ['تملأ الأيقونة', 'fills the icon'], 'source' => ['الأصل', 'original'], 'made' => ['المقاس', 'size'], 'type' => ['النوع', 'kind'], 'slug' => ['العنوان في الرابط', 'address'], 'locales' => ['اللغات', 'languages'], 'subjects' => ['المواد', 'subjects'], 'play' => ['مفتوح على Google Play', 'open on Google Play'], 'style' => ['الشكل', 'style'], 'limit' => ['العدد', 'count'], 'ar' => ['عربي', 'Arabic'], 'en' => ['إنجليزي', 'English']];
+        'logo' => ['الشعار', 'logo'], 'icon' => ['الأيقونة', 'icon'], 'iconBackground' => ['خلفية الأيقونة', 'icon background'], 'iconFull' => ['تملأ الأيقونة', 'fills the icon'], 'source' => ['الأصل', 'original'], 'made' => ['المقاس', 'size'], 'type' => ['النوع', 'kind'], 'slug' => ['العنوان في الرابط', 'address'], 'locales' => ['اللغات', 'languages'], 'subjects' => ['المواد', 'subjects'], 'play' => ['مفتوح على Google Play', 'open on Google Play'], 'style' => ['الشكل', 'style'], 'limit' => ['العدد', 'count'], 'categories' => ['الأقسام', 'topics'], 'category' => ['القسم', 'topic'], 'questions' => ['الأسئلة', 'questions'], 'methods' => ['الوسائل', 'ways'], 'address' => ['العنوان', 'address'], 'note' => ['الشرح', 'description'], 'down' => ['متوقفة', 'out of order'], 'ar' => ['عربي', 'Arabic'], 'en' => ['إنجليزي', 'English']];
     return implode(' › ', array_map(static fn (string $p): string => isset($words[$p]) ? m2L(...$words[$p]) : $p, explode(' › ', $path)));
 }
 
@@ -517,12 +548,13 @@ function siteProblemList(array $problems): void
 /** The page that shows a change best: the page itself, the download page for its channels, and Home for the rest. @return array{0: string, 1: list<string>} */
 function sitePreviewPlace(array $p, string $in): array
 {
+    if ($p['id'] === 'legal-privacy') return ['/privacy/', ['ar']];
     $pages = $p[$in]['pages'];
     $page = $p['record']['kind'] === 'downloads' ? (array_values(array_filter($pages, static fn (array $x): bool => in_array('download', array_column($x['blocks'], 'type'), true)))[0] ?? null) : ($pages[$p['id']] ?? null);
     return $page === null ? ['', ['ar', 'en']] : [$page['slug'], $page['locales'] === [] ? ['ar', 'en'] : $page['locales']];
 }
 
-function sitePreviewView(array $p): void
+function sitePreviewView(PDO $db, array $p): void
 {
     ?>
     <section class="panel" id="confirm-action" tabindex="-1"><h2><?= e(($p['mode'] === 'withdraw' ? m2L('مراجعة السحب: ', 'Review withdrawing: ') : m2L('معاينة قبل النشر: ', 'Preview before publishing: ')) . siteRecordName($p['id'], $p['record']['draft'])) ?></h2>
@@ -530,13 +562,15 @@ function sitePreviewView(array $p): void
       <?php if ($p['quiet'] !== []): ?><p class="alert warn"><?= e(m2L('هذا القسم لا يظهر الآن لأن مصدره لا يحتوي شيئًا منشورًا، ويظهر وحده عند النشر هناك: ', 'This section shows nothing now, because its source has nothing published. It appears by itself once it does: ') . implode('، ', array_map(siteTitle(...), $p['quiet']))) ?></p><?php endif; ?>
       <?php if ($p['linked'] !== []): ?><p class="alert warn"><?= e(m2L('روابط هذه الصفحة تختفي وحدها من: ', 'Links to this page disappear by themselves from: ')) ?><?= e(implode('، ', array_map(static fn (string $r): string => siteRecordName($r, $p['projection']['pages'][$r] ?? []), $p['linked']))) ?></p><?php endif; ?>
       <?php if ($p['problems'] !== []) siteProblemList($p['problems']); m4PreviewBlockedNotice($p['publication']); ?>
-      <h3><?= e(m2L('بعد النشر', 'After publishing')) ?></h3><p class="muted"><?= e(m2L('هذه صفحة الموقع نفسها بنفس الكود، وليست صورة لها. الرابط خاص بك وينتهي بعد 15 دقيقة.', 'This is the website’s own page, drawn by the same code, not a picture of it. The link is yours only and ends in 15 minutes.')) ?></p>
+      <?php if ($p['legal'] !== null) siteLegalReview($db, $p); ?>
+      <h3><?= e($p['legal'] !== null && $p['mode'] !== 'withdraw' ? m2L('الصفحة في يوم سريانها', 'The page on the day it takes effect') : m2L('بعد النشر', 'After publishing')) ?></h3><p class="muted"><?= e(m2L('هذه صفحة الموقع نفسها بنفس الكود، وليست صورة لها. الرابط خاص بك وينتهي بعد 15 دقيقة.', 'This is the website’s own page, drawn by the same code, not a picture of it. The link is yours only and ends in 15 minutes.')) ?></p>
       <?php $p['record']['kind'] === 'identity' ? siteIdentityFrames($p, true) : siteFrames($p['views']['after'], ...sitePreviewPlace($p, 'projection')); if ($p['record']['kind'] === 'page' && $p['after'] !== null) siteShareCards($p['projection'], $p['id']); ?>
       <?php if ($p['views']['before'] !== null): ?><details><summary><?= e(m2L('ما يراه الزوار الآن', 'What visitors see now')) ?></summary><?php $p['record']['kind'] === 'identity' ? siteIdentityFrames($p, false) : siteFrames($p['views']['before'], ...sitePreviewPlace($p, 'now')); ?></details><?php endif; ?>
       <?php if ($p['before'] !== null && $p['diff'] !== []): ?><details open><summary><?= e(m2L('ما سيتغير', 'What changes')) ?> (<?= count($p['diff']) ?>)</summary><div class="table-wrap site-table"><table><thead><tr><th><?= e(m2L('المكان', 'Place')) ?></th><th><?= e(m2L('الآن', 'Now')) ?></th><th><?= e(m2L('بعد النشر', 'After')) ?></th></tr></thead><tbody><?php foreach (array_slice($p['diff'], 0, 60) as $d): ?><tr><td><bdi><?= e(siteWhat($d['what'])) ?></bdi></td><td><?= e(mb_strimwidth($d['before'], 0, 160, '…')) ?></td><td><?= e(mb_strimwidth($d['after'], 0, 160, '…')) ?></td></tr><?php endforeach; ?></tbody></table></div></details><?php endif; ?>
       <p class="muted"><?= e(m2L('يصل لكل زوار الموقع بالعربية والإنجليزية. تطبيق الهاتف لا يتأثر.', 'It reaches every visitor of the website, in Arabic and English. The phone app is not affected.')) ?></p>
-      <?php if ($p['confirmation'] !== null): ?><form method="post" class="row" action="<?= e(siteLink(['record' => $p['id']])) ?>"><?php controls('site_publish'); ?><input type="hidden" name="record" value="<?= e($p['id']) ?>"><input type="hidden" name="mode" value="<?= e($p['mode']) ?>"><?php if ($p['when'] !== null): ?><input type="hidden" name="timed" value="1"><input type="hidden" name="start" value="<?= e($p['when']['start']['local']) ?>"><input type="hidden" name="end" value="<?= e($p['when']['end']['local'] ?? '') ?>"><?php endif; ?><input type="hidden" name="m4_token" value="<?= e($p['confirmation']['token']) ?>">
-        <button class="primary"><?= e($p['mode'] === 'withdraw' ? m2L('اسحبه من الموقع', 'Withdraw it') : ($p['when'] !== null ? m2L('أكّد الموعد', 'Confirm the time') : m2L('انشر هذه النسخة', 'Publish this version'))) ?></button> <a class="button quiet" href="<?= e(siteLink(['record' => $p['id']])) ?>"><?= e(m2L('ارجع بدون نشر', 'Go back without publishing')) ?></a></form><?php endif; ?></section>
+      <?php if ($p['confirmation'] !== null): ?><form method="post" class="row" action="<?= e(siteLink(['record' => $p['id']])) ?>"><?php controls($p['legal'] === null ? 'site_publish' : 'site_legal_approve'); ?><input type="hidden" name="record" value="<?= e($p['id']) ?>"><input type="hidden" name="mode" value="<?= e($p['mode']) ?>"><?php if ($p['when'] !== null): ?><input type="hidden" name="timed" value="1"><input type="hidden" name="start" value="<?= e($p['when']['start']['local']) ?>"><input type="hidden" name="end" value="<?= e($p['when']['end']['local'] ?? '') ?>"><?php endif; ?><input type="hidden" name="m4_token" value="<?= e($p['confirmation']['token']) ?>">
+        <?php if ($p['legal'] !== null): ?><label class="check"><input type="checkbox" name="legal_ok" value="1" required> <?= e($p['mode'] === 'withdraw' ? m2L('أقر أنني راجعت أثر السحب وأتحمله', 'I have reviewed what withdrawing does, and I take responsibility for it') : m2L('أقر أن هذا النص رُوجع باللغتين وأعتمده', 'I confirm this text was reviewed in both languages, and I approve it')) ?></label><?php endif; ?>
+        <button class="primary"><?= e($p['legal'] !== null && $p['mode'] !== 'withdraw' ? m2L('اعتمد هذه النسخة', 'Approve this version') : ($p['mode'] === 'withdraw' ? m2L('اسحبه من الموقع', 'Withdraw it') : ($p['when'] !== null ? m2L('أكّد الموعد', 'Confirm the time') : m2L('انشر هذه النسخة', 'Publish this version')))) ?></button> <a class="button quiet" href="<?= e(siteLink(['record' => $p['id']])) ?>"><?= e(m2L('ارجع بدون نشر', 'Go back without publishing')) ?></a></form><?php endif; ?></section>
     <?php
 }
 

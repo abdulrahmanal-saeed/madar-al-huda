@@ -132,3 +132,20 @@ figcaption { margin-block-start: .6rem; color: var(--muted); }
 .breadcrumbs a { display: inline-block; padding-block: .25rem; }
 .block-academy { background: var(--panel); border-block: 1px solid var(--line); }
 .downloads .actions { margin-block: .75rem 0; }
+/* M6-04: help, contact and terms. */
+.find { margin-block: 1.5rem; }
+.find label { display: block; margin-block-end: .4rem; font-weight: 700; }
+.find div { display: flex; gap: .6rem; max-inline-size: 34rem; }
+.find input { flex: 1 1 auto; min-inline-size: 0; min-block-size: 2.75rem; padding: .4rem .9rem; border: 1px solid var(--muted); border-radius: .7rem; background: var(--surface); color: inherit; font: inherit; }
+.find button { font-family: inherit; font-size: inherit; cursor: pointer; }
+.topics { display: flex; flex-wrap: wrap; gap: .25rem 1.25rem; }
+.topics a { display: inline-flex; align-items: center; min-block-size: 2.75rem; }
+.block-help h2 { margin-block: 2.5rem .5rem; scroll-margin-block-start: 1rem; }
+.ways h2 { margin: 0 0 .25rem; font-size: 1.15rem; line-height: 1.4; }
+.ways .actions { margin-block: .75rem 0; }
+.privacy-way { margin-block-start: 2rem; }
+.sr { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.legal { max-inline-size: 44rem; }
+.legal h2 { margin-block: 2rem .5rem; font-size: 1.35rem; }
+.next { margin-block: 1rem; padding: .25rem 1rem; border: 1px solid var(--line); border-radius: .7rem; }
+.next summary { min-block-size: 2.75rem; padding-block: .6rem; font-weight: 700; cursor: pointer; }

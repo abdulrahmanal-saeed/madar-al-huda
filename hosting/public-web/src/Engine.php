@@ -7,7 +7,7 @@ namespace Madar\PublicWeb;
 final class Engine
 {
     /** In the order they need each other: the dashboard's copy is these files one after another. */
-    public const FILES = ['src/Content.php', 'src/Registry.php', 'src/Seo.php', 'src/Sitemap.php', 'src/Store.php', 'src/Shell.php', 'src/Shared.php', 'src/Blocks.php', 'src/Site.php', 'src/Renderer.php', 'src/Engine.php', 'site.css'];
+    public const FILES = ['src/Content.php', 'src/Registry.php', 'src/Seo.php', 'src/Sitemap.php', 'src/Store.php', 'src/Shell.php', 'src/Shared.php', 'src/Legal.php', 'src/Help.php', 'src/Blocks.php', 'src/Site.php', 'src/Renderer.php', 'src/Engine.php', 'site.css'];
 
     public static function version(string $folder): string
     {

@@ -123,6 +123,18 @@ try {
         }
         respondError(404, $arabic);
     }
+    // The one question a page answers: a search in the help page. Its answer is never kept by search engines.
+    if ($site !== null && $path === $resolved->page->path && $path === $site->href('site:/help/', substr($path, 1, 2)) && preg_match('/^q=([^&]{1,900})$/D', (string) $query, $asked) === 1) {
+        $words = urldecode($asked[1]);
+        $site->search = mb_check_encoding($words, 'UTF-8') ? mb_substr(trim(preg_replace('/[\p{C}\s]+/u', ' ', $words) ?? ''), 0, 80) : '';
+        if ($site->search !== '') {
+            header('X-Robots-Tag: noindex, follow');
+            $query = null;
+        }
+    }
+    if ($path === $site?->href('site:/help/', substr($path, 1, 2))) {
+        header("Content-Security-Policy: default-src 'none'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'");
+    }
     if ($path !== $resolved->page->path || $query !== null) {
         header('Location: ' . $resolved->page->path, true, 308);
         exit;

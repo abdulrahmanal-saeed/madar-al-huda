@@ -7,6 +7,8 @@ if (is_file(__DIR__ . '/site-engine.php')) require_once __DIR__ . '/site-engine.
 else { require_once __DIR__ . '/../public-web/src/bootstrap.php'; require_once __DIR__ . '/../public-web/src/Renderer.php'; }
 
 require_once __DIR__ . '/site-identity.php';
+require_once __DIR__ . '/site-content.php';
+require_once __DIR__ . '/privacy-page.php';
 
 use Madar\PublicWeb\{Engine, Registry, Renderer, Seo, Shared, Site, Store};
 
@@ -37,7 +39,7 @@ const SITE_BLOCKS = [
 ];
 const SITE_SHARED = ['library-cards' => ['بطاقات المكتبة التي صنعتها', 'The library cards you made'], 'announcement' => ['إعلان الرئيسية', 'The Home announcement']];
 const SITE_MENUS = ['header' => ['قائمة أعلى الصفحة', 'Top menu'], 'footer' => ['قائمة أسفل الصفحة', 'Bottom menu']];
-const SITE_FIXED_NAMES = ['/privacy/' => ['سياسة الخصوصية', 'Privacy policy'], '/download/' => ['تحميل التطبيق', 'Get the app']];
+const SITE_FIXED_NAMES = ['/privacy/' => ['سياسة الخصوصية', 'Privacy policy'], '/download/' => ['تحميل التطبيق', 'Get the app'], '/help/' => ['المساعدة', 'Help'], '/contact/' => ['تواصل معنا', 'Contact us'], '/terms/' => ['شروط الاستخدام', 'Terms of use']];
 /** The app's screens as the website calls them: one list, used by menus, buttons and cards alike. A menu may show another name, for itself only. */
 const SITE_ROUTE_NAMES = [
     '/home' => ['افتح التطبيق في المتصفح', 'Open the web app'], '/quran' => ['القرآن الكريم', 'Quran'], '/quran/read' => ['قراءة المصحف', 'Read the Quran'], '/quran/recitations' => ['التلاوات', 'Recitations'],
@@ -63,6 +65,7 @@ function siteTables(PDO $db): void
     $db->exec('CREATE TABLE IF NOT EXISTS site_versions(id INTEGER PRIMARY KEY AUTOINCREMENT, record TEXT NOT NULL, body TEXT NOT NULL, sha TEXT NOT NULL, revision INTEGER NOT NULL, actor TEXT NOT NULL, created_at INTEGER NOT NULL)');
     $db->exec('CREATE INDEX IF NOT EXISTS site_versions_record ON site_versions(record, id)');
     $db->exec('CREATE TABLE IF NOT EXISTS site_live(record TEXT PRIMARY KEY, version INTEGER NOT NULL, first_at INTEGER NOT NULL, at INTEGER NOT NULL)');
+    siteLegalTable($db);
     $db->exec('CREATE TABLE IF NOT EXISTS site_views(token_hash TEXT PRIMARY KEY, actor TEXT NOT NULL, body TEXT NOT NULL, created_at INTEGER NOT NULL, expires_at INTEGER NOT NULL)');
 }
 
@@ -86,6 +89,7 @@ function siteStart(string $id): array
     }
     if ($id === 'identity') return SITE_IDENTITY_START;
     if ($id === 'downloads') return ['play' => false];
+    if (in_array(siteKind($id), ['help', 'contact', 'legal'], true)) return siteContentStart($id);
     $card = static fn (string $target, string $ar, string $en): array => ['id' => 'i-' . substr(hash('sha256', $target), 0, 8), 'title' => $t(...SITE_ROUTE_NAMES[$target]), 'text' => $t($ar, $en), 'image' => null, 'alt' => ['ar' => '', 'en' => ''], 'target' => 'app:' . $target];
     return ['slug' => '', 'locales' => ['ar', 'en'], 'share' => null, 'title' => $t('مدار الهدى', 'Madar Al-Huda'),
         'description' => $t('مدار الهدى منصة إسلامية مجانية بلا إعلانات لقراءة القرآن والاستماع إليه، ومتابعة الأذكار ومواقيت الصلاة.', 'Madar Al-Huda is a free, ad-free Islamic platform for reading and listening to the Quran, finding adhkar, and checking prayer times.'),
@@ -107,7 +111,7 @@ function siteStart(string $id): array
 function siteKind(string $id): string
 {
     if (preg_match('/^p-[a-f0-9]{8}$/D', $id) === 1) return 'page';
-    return ['home' => 'page', 'menus' => 'menus', 'identity' => 'identity', 'downloads' => 'downloads'][$id] ?? throw new InvalidArgumentException(m2L('هذا الجزء من الموقع غير موجود.', 'There is no such part of the website.'));
+    return ['home' => 'page', 'menus' => 'menus', 'identity' => 'identity', 'downloads' => 'downloads', 'help' => 'help', 'contact' => 'contact', 'legal-privacy' => 'legal', 'legal-terms' => 'legal'][$id] ?? throw new InvalidArgumentException(m2L('هذا الجزء من الموقع غير موجود.', 'There is no such part of the website.'));
 }
 
 /** @return array{id: string, kind: string, revision: int, draft: array, updated_at: ?int, updated_by: ?string} revision 0: only the proposal exists */
@@ -187,6 +191,7 @@ function siteShape(PDO $db, string $kind, array $doc): array
     };
     if ($kind === 'identity') return siteIdentityShape($doc);
     if ($kind === 'downloads') return ['play' => ($doc['play'] ?? false) === true];
+    if (in_array($kind, ['help', 'contact', 'legal'], true)) return siteContentShape($db, $kind, $doc);
     $seen = [];
     if ($kind === 'menus') {
         $out = [];
@@ -379,6 +384,11 @@ function siteMove(array $list, string $id, int $by): array
 /** Puts a published version back in the draft. Readers keep what they have until it is published again. */
 function siteRestore(PDO $db, array $user, string $id, int $revision, int $version): array
 {
+    // An earlier wording comes back as a draft that needs its own approval: a new day and a new reference.
+    if (siteKind($id) === 'legal') {
+        $old = $version === 0 && $id === 'legal-privacy' ? siteBuiltPolicy() : (array_column(siteLegalVersions($db, $id, true), 'body', 'version')[$version] ?? throw new InvalidArgumentException(m2L('النسخة غير موجودة.', 'There is no such version.')));
+        return siteEdit($db, $user, $id, $revision, static fn (): array => ['effective' => '', 'reference' => ''] + $old);
+    }
     $q = $db->prepare('SELECT body FROM site_versions WHERE id = ? AND record = ?');
     $q->execute([$version, $id]);
     $body = $q->fetchColumn();
@@ -403,6 +413,7 @@ function siteProjection(PDO $db, array $change = [], ?int $now = null): array
     $now ??= time();
     $live = siteLive($db);
     foreach ($change as $id => $doc) {
+        if (siteKind($id) === 'legal') continue;
         if ($doc === null) unset($live[$id]);
         else $live[$id] = ['version' => 0, 'body' => $doc, 'first_at' => $live[$id]['first_at'] ?? $now, 'at' => $now];
     }
@@ -411,6 +422,8 @@ function siteProjection(PDO $db, array $change = [], ?int $now = null): array
     foreach ($live as $id => $r) if (siteKind($id) === 'page') {
         $pages[$id] = ['slug' => $r['body']['slug'], 'locales' => $r['body']['locales'], 'title' => $r['body']['title'], 'description' => $r['body']['description'], 'share' => $r['body']['share']['made']['share'] ?? null, 'blocks' => $shown($r['body']['blocks']), 'publishedAt' => $r['first_at'], 'modifiedAt' => $r['at']];
     }
+    $texts = siteContentProjection($db, $live, $change, $now, $shown, $pages);
+    $pages += $texts['pages'];
     $menus = [];
     foreach (isset($live['menus']) ? SITE_MENUS : [] as $menu => $_) {
         $menus[$menu] = array_map(static function (array $item) use ($pages): array {
@@ -422,7 +435,7 @@ function siteProjection(PDO $db, array $change = [], ?int $now = null): array
     // Every earlier address of a published page still leads to it.
     $redirects = [];
     foreach ($db->query("SELECT record, json_extract(body, '$.slug') AS slug FROM site_versions WHERE record LIKE 'p-%' GROUP BY record, slug ORDER BY slug")->fetchAll(PDO::FETCH_NUM) as [$id, $slug]) if (isset($pages[$id]) && $pages[$id]['slug'] !== $slug) $redirects[(string) $slug] = (string) $id;
-    return ['schema' => Site::SCHEMA, 'pages' => $pages, 'menus' => $menus] + ($redirects === [] ? [] : ['redirects' => $redirects]) + (isset($live['downloads']) ? ['downloads' => $live['downloads']['body']] : []) + (isset($live['identity']) ? ['identity' => siteIdentityShown($live['identity']['body'])] : []);
+    return ['schema' => Site::SCHEMA, 'pages' => $pages, 'menus' => $menus] + ($redirects === [] ? [] : ['redirects' => $redirects]) + (isset($live['downloads']) ? ['downloads' => $live['downloads']['body']] : []) + ($texts['legal'] === [] ? [] : ['legal' => $texts['legal']]) + (isset($live['identity']) ? ['identity' => siteIdentityShown($live['identity']['body'])] : []);
 }
 
 function siteFolder(): string { return storage() . '/site'; }
@@ -463,9 +476,11 @@ function siteServedRight(PDO $db): bool
     $served = siteServed();
     $live = siteLive($db);
     // Nothing published yet, or everything withdrawn.
-    if ($served === null) return $live === [];
+    if ($served === null) return $live === [] && !siteHasLegal($db);
     return hash_equals(hash('sha256', m4PreviewCanonical(siteProjection($db))), hash('sha256', m4PreviewCanonical($served)));
 }
+
+function siteHasLegal(PDO $db): bool { foreach (array_keys(SITE_LEGAL) as $id) if (siteLegalVersions($db, $id) !== []) return true; return false; }
 
 // ---- Drawing a page ------------------------------------------------------------------------------------------------------------------------
 
@@ -505,6 +520,7 @@ function siteProblems(PDO $db, string $id, array $doc): array
         return [...array_values(array_unique($why)), ...($why === [] ? siteIdentityProblems($doc) : [])];
     }
     if (siteKind($id) === 'downloads') return [];
+    if (in_array(siteKind($id), ['help', 'contact', 'legal'], true)) return siteContentProblems($db, $id, $doc);
     $live = siteLive($db);
     $pages = siteProjection($db, siteKind($id) === 'page' ? [$id => $doc] : [])['pages'];
     $langs = ['ar' => m2L('العربية', 'Arabic'), 'en' => m2L('الإنجليزية', 'English')];
@@ -516,12 +532,7 @@ function siteProblems(PDO $db, string $id, array $doc): array
         foreach ($locales as $l) if ($text[$l] === '') $why[] = m2L("ناقص بلغة {$langs[$l]}: ", "Missing in {$langs[$l]}: ") . $what;
     };
     $partial = static function (array $text, string $what) use ($missing, $locales): void { if (implode('', array_intersect_key($text, array_flip($locales))) !== '') $missing($text, $what); };
-    $leads = static function (string $target, string $what) use (&$why, $pages, $locales): void {
-        if (!str_starts_with($target, 'page:')) return;
-        $page = $pages[substr($target, 5)] ?? null;
-        if ($page === null) $why[] = m2L('رابط لصفحة غير منشورة: ', 'A link to a page that is not published: ') . $what;
-        elseif (array_diff($locales, $page['locales']) !== []) $why[] = m2L('رابط لصفحة ليست بكل لغات هذه الصفحة: ', 'A link to a page that lacks one of these languages: ') . $what;
-    };
+    $leads = static function (string $target, string $what) use (&$why, $db, $pages, $locales): void { if (($bad = siteLeadProblem($db, $target, $locales, $pages)) !== null) $why[] = $bad . $what; };
     if (siteKind($id) === 'menus') {
         foreach (SITE_MENUS as $menu => $name) foreach ($doc[$menu] as $item) {
             if ($item['hidden']) continue;
@@ -556,7 +567,8 @@ function siteProblems(PDO $db, string $id, array $doc): array
 function siteLinkedFrom(PDO $db, string $id): array
 {
     $out = [];
-    foreach (siteLive($db) as $from => $r) if ($from !== $id && str_contains(m4PreviewCanonical($r['body']), '"page:' . $id . '"')) $out[] = $from;
+    $names = ['"page:' . $id . '"', ...(isset(SITE_TEXT_PAGES[$id]) ? ['"site:/' . SITE_TEXT_PAGES[$id] . '/"'] : [])];
+    foreach (siteLive($db) as $from => $r) if ($from !== $id && array_filter($names, static fn (string $n): bool => str_contains(m4PreviewCanonical($r['body']), $n)) !== []) $out[] = $from;
     return $out;
 }
 
@@ -577,7 +589,7 @@ function siteDiff(?array $before, ?array $after): array
         return array_filter($out, static fn (string $k): bool => !str_ends_with($k, '› id'), ARRAY_FILTER_USE_KEY);
     };
     [$a, $b] = [$flat($before), $flat($after)];
-    $order = static fn (?array $doc): string => implode(' ← ', array_map(static fn (array $x): string => (string) $x['id'], [...($doc['blocks'] ?? []), ...($doc['header'] ?? []), ...($doc['footer'] ?? [])]));
+    $order = static fn (?array $doc): string => implode(' ← ', array_map(static fn (array $x): string => (string) $x['id'], [...($doc['blocks'] ?? []), ...($doc['header'] ?? []), ...($doc['footer'] ?? []), ...($doc['categories'] ?? []), ...($doc['questions'] ?? []), ...($doc['methods'] ?? [])]));
     $out = [];
     if ($before !== null && $after !== null && $order($before) !== $order($after)) $out[] = ['what' => m2L('الترتيب', 'Order'), 'before' => $order($before), 'after' => $order($after)];
     foreach (array_unique([...array_keys($a), ...array_keys($b)]) as $k) if (($a[$k] ?? null) !== ($b[$k] ?? null)) $out[] = ['what' => $k, 'before' => $a[$k] ?? '', 'after' => $b[$k] ?? ''];
@@ -588,7 +600,7 @@ function siteDiff(?array $before, ?array $after): array
 function siteReadiness(PDO $db, string $id, array $doc): array
 {
     $why = siteProblems($db, $id, $doc);
-    if (!in_array($id, ['home', 'identity'], true) && !isset(siteLive($db)['home'])) $why[] = m2L('انشر الرئيسية أولًا.', 'Publish Home first.');
+    if (!in_array($id, ['home', 'identity', 'legal-privacy'], true) && !isset(siteLive($db)['home'])) $why[] = m2L('انشر الرئيسية أولًا.', 'Publish Home first.');
     return [...$why, ...siteCodeProblems()];
 }
 
@@ -620,7 +632,8 @@ function sitePlan(PDO $db, string $id, string $mode = 'publish', ?array $when = 
     if (!in_array($mode, ['publish', 'withdraw'], true)) throw new InvalidArgumentException('Unknown mode');
     $record = siteRecord($db, $id);
     $live = siteLive($db);
-    $before = $live[$id]['body'] ?? null;
+    $legal = $record['kind'] === 'legal';
+    $before = $legal ? siteLegalNow($db, $id, $now)['body'] ?? null : $live[$id]['body'] ?? null;
     $after = $mode === 'withdraw' ? null : $record['draft'];
     $problems = $mode === 'publish' ? siteReadiness($db, $id, $after) : siteCodeProblems();
     if (siteJob($db, $id) !== null) $problems[] = m2L('لهذا الجزء موعد نشر مفتوح. ألغه أو أوقفه من صفحة «مواعيد النشر» أولًا.', 'This part has an open schedule. Cancel or stop it on the schedules page first.');
@@ -629,16 +642,18 @@ function sitePlan(PDO $db, string $id, string $mode = 'publish', ?array $when = 
         $when = siteWhen($when, $now ?? time(), $tolerance);
         if ($id === 'home' && $before === null && $when['end'] !== null) $problems[] = m2L('الرئيسية لم تُنشر من قبل، فلا شيء يعود بعد النهاية. انشرها مرة أولًا، أو اترك النهاية فارغة.', 'Home was never published, so there is nothing to go back to at the end. Publish it once first, or leave the end empty.');
     }
-    if ($mode === 'withdraw' && $before === null) $problems[] = m2L('هذا الجزء غير منشور.', 'This part is not published.');
+    $approved = $legal ? siteLegalVersions($db, $id) : [];
+    if ($legal && $mode === 'withdraw' && $approved === []) $problems[] = m2L('لا توجد نسخة معتمدة لسحبها.', 'There is no approved version to withdraw.');
+    if (!$legal && $mode === 'withdraw' && $before === null) $problems[] = m2L('هذا الجزء غير منشور.', 'This part is not published.');
     if ($mode === 'withdraw' && $id === 'home') $problems[] = m2L('الرئيسية لا تُسحب. أوقف الموقع كله، أو انشر نسخة سابقة.', 'Home cannot be withdrawn. Turn the website off, or publish an earlier version.');
-    if ($mode === 'publish' && $before !== null && m4PreviewCanonical($before) === m4PreviewCanonical($after)) $problems[] = m2L('المسودة مثل المنشور تمامًا.', 'The draft is the same as what readers have.');
+    if ($mode === 'publish' && ($legal ? $approved !== [] && m4PreviewCanonical(end($approved)['body']) === m4PreviewCanonical($after) : $before !== null && m4PreviewCanonical($before) === m4PreviewCanonical($after))) $problems[] = m2L('المسودة مثل المنشور تمامًا.', 'The draft is the same as what readers have.');
     $current = siteProjection($db);
     $times = static function (array $p): array { foreach ($p['pages'] as &$page) unset($page['publishedAt'], $page['modifiedAt']); return $p; };
     $projection = siteProjection($db, [$id => $after]);
     $parts = ['revision' => ['record' => $id, 'mode' => $mode, 'revision' => $record['revision'], 'body' => hash('sha256', m4PreviewCanonical($after))], 'assets' => array_map(static fn (array $p): string => $p[0]['sha256'], $after === null ? [] : sitePictures($after)),
-        'dependencies' => ['screens' => hash('sha256', implode("\n", array_keys(m3RouteRegistry($db)))), 'names' => hash('sha256', m4PreviewCanonical([SITE_ROUTE_NAMES, SITE_FIXED_NAMES])), 'app' => $record['kind'] === 'identity' ? hash('sha256', m4PreviewCanonical(siteAppFiles())) : null], 'liveBase' => $live === [] ? 'none' : hash('sha256', m4PreviewCanonical($times($current))),
+        'dependencies' => ['screens' => hash('sha256', implode("\n", array_keys(m3RouteRegistry($db)))), 'names' => hash('sha256', m4PreviewCanonical([SITE_ROUTE_NAMES, SITE_FIXED_NAMES])), 'app' => $record['kind'] === 'identity' ? hash('sha256', m4PreviewCanonical(siteAppFiles())) : null], 'liveBase' => $live === [] && !siteHasLegal($db) ? 'none' : hash('sha256', m4PreviewCanonical($times($current))),
         'renderer' => ['id' => SITE_RENDERER, 'engine' => siteEngineVersion(), 'visualChange' => $mode === 'publish'], 'audience' => ['target' => 'website', 'locales' => $after['locales'] ?? ['ar', 'en']], 'schedule' => $when === null ? null : ['start' => $when['start']['at'], 'end' => $when['end']['at'] ?? null, 'zone' => PUBLICATION_ZONE]];
-    return ['id' => $id, 'mode' => $mode, 'record' => $record, 'before' => $before, 'after' => $after, 'problems' => array_values(array_unique($problems)), 'projection' => $projection, 'now' => $current, 'when' => $when, 'parts' => $parts, 'diff' => siteDiff($before, $after), 'linked' => $mode === 'withdraw' ? siteLinkedFrom($db, $id) : []];
+    return ['id' => $id, 'mode' => $mode, 'record' => $record, 'before' => $before, 'after' => $after, 'problems' => array_values(array_unique($problems)), 'projection' => $projection, 'now' => $current, 'when' => $when, 'parts' => $parts, 'diff' => $legal ? [] : siteDiff($before, $after), 'legal' => $legal ? ['now' => siteLegalNow($db, $id, $now), 'then' => $mode === 'withdraw' ? siteLegalNow($db, $id, $now, true) : null, 'last' => $approved === [] ? null : end($approved), 'notes' => $mode === 'publish' ? siteLegalNotes($db, $id, $after) : []] : null, 'linked' => $mode === 'withdraw' && count($approved) < 2 ? siteLinkedFrom($db, $id) : []];
 }
 
 /** The page in front of a publication. @return array the plan, its verdict, its confirmation and the private links that draw it */
@@ -648,7 +663,7 @@ function sitePreview(PDO $db, array $user, string $id, string $mode = 'publish',
     $plan = sitePlan($db, $id, $mode, $when, $now);
     $verdict = m4PreviewVerdict($db, $actor, SITE_DOMAIN, $id, $mode, $plan['parts'], $now);
     $issued = $plan['problems'] === [] && $verdict['allowed'] ? m4PreviewIssue($db, $actor, SITE_DOMAIN, $id, $mode, $plan['parts'], $now) : null;
-    return $plan + ['quiet' => $mode === 'publish' && $plan['record']['kind'] === 'page' ? siteQuietBlocks($db, $plan) : [], 'publication' => $verdict, 'confirmation' => $issued, 'views' => ['after' => siteViewOpen($db, $actor, $plan['projection'], $now), 'before' => $plan['before'] === null ? null : siteViewOpen($db, $actor, $plan['now'], $now)]];
+    return $plan + ['quiet' => $mode === 'publish' && $plan['record']['kind'] === 'page' ? siteQuietBlocks($db, $plan) : [], 'publication' => $verdict, 'confirmation' => $issued, 'views' => ['after' => siteViewOpen($db, $actor, $plan['projection'] + ($plan['legal'] === null ? [] : ['previewDay' => siteLegalPreviewDay($plan, $now)]), $now), 'before' => $plan['before'] === null ? null : siteViewOpen($db, $actor, $plan['now'], $now)]];
 }
 
 /** Sections the page has that show nothing at this moment, because their source has nothing published. They appear by themselves when it does. @return list<array{ar: string, en: string}> */
@@ -663,7 +678,8 @@ function siteQuietBlocks(PDO $db, array $plan): array
 /** Makes [$body] what visitors get of [$id] (null: nothing), and writes the website's file. The caller holds the lock; a refused write takes the records back with it. */
 function sitePut(PDO $db, string $id, ?array $body, string $actor, int $now, int $revision): void
 {
-    if ($body === null) $db->prepare('DELETE FROM site_live WHERE record = ?')->execute([$id]);
+    if (siteKind($id) === 'legal') siteLegalPut($db, $id, $body, $actor, $now, $revision);
+    elseif ($body === null) $db->prepare('DELETE FROM site_live WHERE record = ?')->execute([$id]);
     else {
         $json = m4PreviewCanonical($body);
         $db->prepare('INSERT INTO site_versions(record, body, sha, revision, actor, created_at) VALUES(?, ?, ?, ?, ?, ?)')->execute([$id, $json, hash('sha256', $json), $revision, $actor, $now]);
@@ -750,6 +766,7 @@ function siteViewHtml(PDO $db, array $user, string $token, string $path, ?int $n
     if ($body === false) return null;
     $projection = json_decode((string) $body, true, 32, JSON_THROW_ON_ERROR);
     if ($path === '/home') return siteLoaderHtml($projection['identity'] ?? null, $dark);
+    if ($path === '/privacy/') return privacyPageHtml($projection['legal']['privacy'] ?? [], $projection['previewDay'] ?? null);
     $html = siteHtml($db, $projection, $path);
     if ($html === null) return null;
     $html = preg_replace('/<meta name="robots" content="[^"]*">/', '<meta name="robots" content="noindex,nofollow">', $html, 1);
@@ -823,7 +840,7 @@ function siteMediaRefs(PDO $db): array
     $refs = [];
     $read = static function (string $json, string $state, string $id): array {
         $doc = json_decode($json, true, 32, JSON_THROW_ON_ERROR);
-        $label = 'الموقع: ' . (['home' => 'الرئيسية', 'identity' => 'الهوية'][$id] ?? (($doc['title']['ar'] ?? '') ?: $id));
+        $label = 'الموقع: ' . (['home' => 'الرئيسية', 'identity' => 'الهوية', 'help' => 'المساعدة', 'contact' => 'التواصل', 'legal-privacy' => 'سياسة الخصوصية', 'legal-terms' => 'شروط الاستخدام'][$id] ?? (($doc['title']['ar'] ?? '') ?: $id));
         return mediaUniqueRefs(mediaDocumentRefs($doc, $state, static fn (array $p): array => ['site', $label, 'section=site&record=' . rawurlencode($id)]));
     };
     foreach ($db->query('SELECT id, draft FROM site_records')->fetchAll(PDO::FETCH_ASSOC) as $r) $refs = [...$refs, ...$read((string) $r['draft'], 'draft', $r['id'])];

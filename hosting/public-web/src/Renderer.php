@@ -110,6 +110,10 @@ final class Renderer
         if (!str_contains($footer, 'href="/privacy/"')) {
             $footer .= '<a href="/privacy/">' . $privacyLabel . '</a>';
         }
+        $terms = $this->site?->href('site:/terms/', $meta['language']);
+        if ($terms !== null && !str_contains($footer, 'href="' . $terms . '"')) {
+            $footer .= '<a href="' . $terms . '">' . ($ar ? 'شروط الاستخدام' : 'Terms of use') . '</a>';
+        }
         $content = $page->blocks !== [] && $this->site !== null
             ? '<main id="main" class="page" tabindex="-1">' . ($breadcrumbs === '' ? '' : '<div class="wrap crumbs">' . $breadcrumbs . '</div>')
                 . Blocks::html($page->blocks, $this->site, $meta['language'], $page->title) . '</main>'
