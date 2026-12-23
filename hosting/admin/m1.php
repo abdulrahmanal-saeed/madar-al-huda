@@ -373,8 +373,16 @@ function m1ValidateFiles(array $body, ?PDO $db = null, bool $forceFresh = false,
     }
 }
 
-function m1CheckPayload(array $body): void
+/**
+ * Refuses settings and section kinds this version has no editor for.
+ *
+ * [$live] is what readers already have: a built-in section the dashboard has since retired (the old lessons book) stays in a saved order
+ * until that order is next edited. Carrying the very same entry forward changes nothing, so it does not stop a publication; the same
+ * entry added or altered is still refused.
+ */
+function m1CheckPayload(array $body, ?array $live = null): void
 {
+    $liveSections = is_array($live['appearance']['sections'] ?? null) ? $live['appearance']['sections'] : [];
     foreach (['app'=>['features','announcement','radio_url','prayer_verses','ramadan','promo','widget_content'],
               'appearance'=>['theme','palettes','sections']] as $key=>$fields) {
         if (isset($body[$key]) && (!is_array($body[$key]) || array_diff(array_keys($body[$key]), $fields))) {
@@ -388,7 +396,7 @@ function m1CheckPayload(array $body): void
     if (!is_array($sections)) throw new InvalidArgumentException('قائمة غير صالحة.');
     foreach ($sections as $section) {
         if (!in_array($section['kind'] ?? null, ['builtin','links'], true) ||
-            ($section['kind'] === 'builtin' && !isset(BUILTIN_SECTIONS[$section['id'] ?? '']))) {
+            ($section['kind'] === 'builtin' && !isset(BUILTIN_SECTIONS[$section['id'] ?? '']) && !in_array($section, $liveSections, true))) {
             throw new InvalidArgumentException('نوع القسم غير مدعوم.');
         }
     }
@@ -422,7 +430,7 @@ function m1Review(PDO $db, string $section, string $digest, bool $publish): void
     $state = library($db);
     if (!hash_equals(m1Digest($db, $state, true), $digest)) throw new InvalidArgumentException('تغيّرت النسخة. راجعها مجددًا.');
     $body = json_decode($state['draft'], true, 64, JSON_THROW_ON_ERROR);
-    m1CheckPayload($body);
+    m1CheckPayload($body, is_string($state['published']) ? json_decode($state['published'], true, 64, JSON_THROW_ON_ERROR) : null);
     m1ValidateFiles($body, $db, true, m1LiveMedia($state['published']));
     if (m1Inventory() === null && (PHP_SAPI !== 'cli' || $db->query('PRAGMA database_list')->fetch(PDO::FETCH_ASSOC)['file'] !== '')) {
         throw new RuntimeException('Build inventory unavailable');
