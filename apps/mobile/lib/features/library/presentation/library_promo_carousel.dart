@@ -13,6 +13,7 @@ import '../../../core/content/library_promo.dart';
 import '../../../core/localization/numbers.dart';
 import '../../../core/routing/app_routes.dart';
 import '../../../core/routing/app_sections.dart';
+import '../../../core/theme/app_look.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/text_room.dart';
 import '../../articles/data/article_catalog.dart';
@@ -255,7 +256,8 @@ class _LibraryPromoCarouselState extends ConsumerState<LibraryPromoCarousel> {
     final promo = ref.watch(appSettingsProvider.select((s) => s.promo));
     if (cards.isEmpty) return const SizedBox.shrink();
     final still = MediaQuery.of(context).disableAnimations;
-    if (_index >= cards.length) _index = 0;
+    // The page view stays on the last card left when the one shown is withdrawn.
+    if (_index >= cards.length) _index = cards.length - 1;
     _schedule(cards.length, promo.seconds, still);
     final scheme = Theme.of(context).colorScheme;
     return Column(
@@ -399,7 +401,7 @@ class _Frame extends StatelessWidget {
                         ),
                         decoration: BoxDecoration(
                           color: foreground.withValues(alpha: .18),
-                          borderRadius: BorderRadius.circular(20),
+                          borderRadius: context.corners(20),
                         ),
                         child: Text(
                           action,

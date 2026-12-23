@@ -10,6 +10,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/localization/l10n_extension.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../../core/widgets/app_style.dart';
 import '../application/tafsir_providers.dart';
 import '../domain/tafsir_models.dart';
 import '../domain/tafsir_text.dart';
@@ -336,7 +337,7 @@ class _Passage extends ConsumerWidget {
             Text(tafsirErrorMessage(context, error)),
             TextButton(
               onPressed: () => ref.invalidate(tafsirEntryProvider(query)),
-              child: Text(l10n.readerRetry),
+              child: Text(context.word(AppWord.retry, l10n.readerRetry)),
             ),
           ],
         ),

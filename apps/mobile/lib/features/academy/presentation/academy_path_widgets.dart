@@ -10,6 +10,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/localization/l10n_extension.dart';
 import '../../../core/routing/app_routes.dart';
+import '../../../core/theme/app_look.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../domain/academy_path.dart';
 
@@ -302,7 +303,7 @@ class AcademyPathMap extends StatelessWidget {
         child: InkWell(
           key: stop.key,
           onTap: stop.onTap,
-          borderRadius: AppRadii.mdAll,
+          borderRadius: context.corners(AppRadii.md),
           child: Padding(
             padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
             child: Column(
@@ -419,7 +420,7 @@ class AcademySkipExamCard extends StatelessWidget {
     return Material(
       key: cardKey,
       color: scheme.inverseSurface,
-      borderRadius: AppRadii.xlAll,
+      borderRadius: context.corners(AppRadii.xl),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: () => context.push(AppRoutes.academyExam(examId)),
@@ -432,7 +433,7 @@ class AcademySkipExamCard extends StatelessWidget {
                 height: 48,
                 decoration: BoxDecoration(
                   color: scheme.onInverseSurface.withValues(alpha: .12),
-                  borderRadius: AppRadii.lgAll,
+                  borderRadius: context.corners(AppRadii.lg),
                 ),
                 child: Icon(
                   Icons.fast_forward_rounded,
@@ -503,7 +504,7 @@ class AcademyWayCard extends StatelessWidget {
               height: 40,
               decoration: BoxDecoration(
                 color: tint.withValues(alpha: .12),
-                borderRadius: AppRadii.mdAll,
+                borderRadius: context.corners(AppRadii.md),
               ),
               child: Icon(icon, color: tint, size: 22),
             ),
@@ -642,7 +643,7 @@ class AcademyLockHeader extends StatelessWidget {
       height: 64,
       decoration: BoxDecoration(
         color: scheme.primaryContainer,
-        borderRadius: AppRadii.xlAll,
+        borderRadius: context.corners(AppRadii.xl),
       ),
       child: Icon(icon, size: 30, color: scheme.onPrimaryContainer),
     );

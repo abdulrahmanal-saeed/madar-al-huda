@@ -5,6 +5,7 @@ import 'package:crypto/crypto.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:madar_al_huda/core/config/m3_asset_validation.dart';
+import 'package:madar_al_huda/core/config/m3_campaign.dart';
 import 'package:madar_al_huda/core/config/m3_config_cache_io.dart';
 import 'package:madar_al_huda/core/config/m3_config_cache_stub.dart'
     show MemoryM3ConfigCache;
@@ -13,6 +14,7 @@ import 'package:madar_al_huda/core/config/m3_design.dart';
 import 'package:madar_al_huda/core/storage/key_value_store.dart';
 import 'package:madar_al_huda/core/storage/storage_providers.dart';
 
+import 'campaign_runtime_test.dart' show campaign;
 import 'm3_test_fixture.dart';
 
 String _cacheSha(String value) => sha256.convert(utf8.encode(value)).toString();
@@ -20,26 +22,46 @@ String _cacheSha(String value) => sha256.convert(utf8.encode(value)).toString();
 List<String> _slotsPerGeneration() => [
   ...m3ArtworkSlots,
   for (var i = 0; i < m3MaxCardSlots; i++) 'card$i',
+  for (var i = 0; i < m3MaxCampaignSlots; i++)
+    m3CampaignArtworkKey(_cacheSha('$i')),
 ];
 
-Map<String, Object?> _envelope(int generation, int issuedAt) =>
-    m3TestEnvelope(generation: generation, issuedAt: issuedAt);
+Map<String, Object?> _envelope(int generation, int issuedAt) => m3TestEnvelope(
+  generation: generation,
+  issuedAt: issuedAt,
+  campaigns: [
+    for (var c = 0; c < 3; c++)
+      campaign(
+        id: 'full-$c',
+        artwork: {
+          for (final (n, slot) in m3CampaignSlots.indexed)
+            slot: {
+              'kind': 'https',
+              'url':
+                  'https://quran.abdulrahmanalsaeed.com/uploads/m3/$c-$n.png',
+              'sha256': _cacheSha('${c * 8 + n}'),
+            },
+        },
+      ),
+  ],
+);
 
 void main() {
   test(
-    'R04 storage arithmetic is 26 slots x 2 generations = 52 files / 104 MiB',
+    'R04 storage arithmetic is 50 slots x 2 generations = 100 files / 200 MiB',
     () {
       expect(m3ArtworkSlots, hasLength(10));
       expect(m3MaxCardSlots, 16);
-      expect(m3MaxArtworkSlots, 26);
-      expect(_slotsPerGeneration(), hasLength(26));
-      expect(m3MaxCacheFiles, 52);
+      expect(m3MaxCampaignSlots, 24);
+      expect(m3MaxArtworkSlots, 50);
+      expect(_slotsPerGeneration(), hasLength(50));
+      expect(m3MaxCacheFiles, 100);
       expect(m3MaxArtworkBytes, 2 * 1024 * 1024);
-      expect(m3MaxCacheFiles * m3MaxArtworkBytes, 104 * 1024 * 1024);
+      expect(m3MaxCacheFiles * m3MaxArtworkBytes, 200 * 1024 * 1024);
     },
   );
 
-  test('R04 File and Memory caches fill 52 files across two generations and reject a 53rd', () async {
+  test('R04 File and Memory caches fill 100 files across two generations and reject a 101st', () async {
     final dir = await Directory.systemTemp.createTemp('madar-m3-r04-cap-');
     addTearDown(() => dir.delete(recursive: true));
     final disk = FileM3ConfigCache(() async => dir);
@@ -72,8 +94,8 @@ void main() {
       expect(await disk.cacheArtwork(key, png, digest), isTrue);
       expect(await memory.cacheArtwork(key, png, digest), isTrue);
     }
-    // All 26 remote artwork slots of one generation fit.
-    expect(memory.artwork, hasLength(26));
+    // All 50 remote artwork slots of one generation fit.
+    expect(memory.artwork, hasLength(50));
 
     await activate(disk, 2);
     await activate(memory, 2);
@@ -86,14 +108,14 @@ void main() {
         .listSync()
         .whereType<File>()
         .toList();
-    expect(artFiles, hasLength(52));
-    expect(memory.artwork, hasLength(52));
+    expect(artFiles, hasLength(100));
+    expect(memory.artwork, hasLength(100));
     expect(
       artFiles.fold<int>(0, (sum, f) => sum + f.lengthSync()),
-      52 * png.length,
+      100 * png.length,
     );
-    expect(52 * png.length, lessThanOrEqualTo(104 * 1024 * 1024));
-    // A 53rd new artwork file is rejected when both generations are full.
+    expect(100 * png.length, lessThanOrEqualTo(200 * 1024 * 1024));
+    // A 101st new artwork file is rejected when both generations are full.
     expect(await disk.cacheArtwork('art:g3:extra', png, digest), isFalse);
     expect(await memory.cacheArtwork('art:g3:extra', png, digest), isFalse);
     expect(
@@ -164,7 +186,7 @@ void main() {
         .listSync()
         .whereType<File>()
         .toList();
-    expect(artFiles, hasLength(26));
+    expect(artFiles, hasLength(50));
     expect(
       await disk.readArtwork(m3ArtworkCacheKey(1, slots.first), digest),
       isNull,
@@ -192,8 +214,8 @@ void main() {
         .listSync()
         .whereType<File>()
         .toList();
-    expect(artFiles, hasLength(52));
-    expect(memory.artwork, hasLength(52));
+    expect(artFiles, hasLength(100));
+    expect(memory.artwork, hasLength(100));
     expect(
       await disk.readArtwork(m3ArtworkCacheKey(1, slots.first), digest),
       isNull,

@@ -14,6 +14,7 @@ final class M4Site
     private int $port;
     private array $cookies = [];
     private mixed $server;
+    private string $password;
 
     public function __construct(public string $name)
     {
@@ -22,7 +23,7 @@ final class M4Site
         mkdir("{$this->tmp}/site", 0700, true);
         exec('python3 ' . escapeshellarg("$root/hosting/prepare_admin.py") . ' ' . escapeshellarg("{$this->tmp}/site/admin") . ' ' . escapeshellarg("{$this->tmp}/code.txt") . ' 2>&1', $out, $code);
         if ($code !== 0) throw new RuntimeException('the dashboard is not assembled: ' . implode("\n", $out));
-        $password = 'Synthetic-' . bin2hex(random_bytes(6));
+        $this->password = $password = 'Synthetic-' . bin2hex(random_bytes(6));
         file_put_contents("{$this->tmp}/seed.php", '<?php
 foreach (["hadith-package","hadith-agent","content","sections","library-media","storage","account","governance"] as $f) require_once $argv[1] . "/$f.php";
 $db = database();
@@ -84,6 +85,23 @@ $db->prepare("INSERT OR REPLACE INTO library(id, draft, revision, published) VAL
         $was = $this->cookies;
         $this->cookies = $cookies ?? [];
         return $was;
+    }
+
+    /** Turns two-step sign-in on from the account page, as M1 asks before anything else opens. */
+    public function enrol(): void
+    {
+        require_once dirname(__DIR__) . '/admin/account.php';
+        $page = $this->get('section=account');
+        if (preg_match('#class="secret">([A-Z2-7 ]+)<#', $page, $m) !== 1) throw new RuntimeException('the account page offers no key');
+        // The step before the current one turns it on, so the current one is still unused for signing in.
+        // A step that ends between here and the server would make that code too old, so its last seconds are waited out.
+        if (time() % 30 > 25) sleep(31 - time() % 30);
+        $code = static fn (int $step): string => totpCode(str_replace(' ', '', $m[1]), intdiv(time(), 30) + $step);
+        $this->send('section=account', [['action', 'totp_enable'], ['csrf', self::csrf($page)], ['code', $code(-1)]]);
+        $this->signedIn();
+        $page = $this->get('');
+        $this->send('', [['action', 'login'], ['csrf', self::csrf($page)], ['username', 'owner'], ['password', $this->password], ['code', $code(0)]]);
+        if ($this->status !== 303) throw new RuntimeException('no sign-in with two steps: ' . $this->status);
     }
 
     /** Any PHP complaint the pages left behind. */

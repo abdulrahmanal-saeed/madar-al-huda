@@ -62,5 +62,6 @@ $widgetRow = static function (array $item): void {
         <button class="primary">حفظ في المسودة</button>
       </div>
     </form>
+    <?php widgetSurfacePreview($surface, $widgetPanel); ?>
   </section>
 <?php endforeach; ?>

@@ -7,7 +7,7 @@ declare(strict_types=1);
  */
 
 /** Sections only the owner manages. */
-const OWNER_SECTIONS = ['appearance', 'app_settings', 'widget_content', 'library_sections', 'reciters', 'releases', 'users', 'audit', 'reports', 'chatgpt', 'cloud', 'tafsir_journey', 'journeys', 'design_studio', 'm3_release', 'pilot', 'library_catalog', 'quran_catalog', 'defaults_catalog', 'worship_catalog'];
+const OWNER_SECTIONS = ['appearance', 'app_settings', 'widget_content', 'library_sections', 'reciters', 'releases', 'users', 'audit', 'reports', 'chatgpt', 'cloud', 'tafsir_journey', 'journeys', 'design_studio', 'm3_release', 'pilot', 'library_catalog', 'media_center', 'publication', 'campaigns', 'screens', 'app_look', 'quran_catalog', 'defaults_catalog', 'worship_catalog'];
 
 /** Actions and the roles allowed to take them. */
 const ACTION_ROLES = [
@@ -127,6 +127,13 @@ const ACTION_ROLES = [
     'academy_certificate_preview' => ['owner'],
     'academy_certificate_publish' => ['owner'],
     'academy_certificate_withdraw' => ['owner'],
+    'media_scan' => ['owner'], 'media_verify' => ['owner'], 'media_folder' => ['owner'], 'media_file' => ['owner'],
+    'cmp_create' => ['owner'], 'cmp_copy' => ['owner'], 'cmp_remove' => ['owner'], 'cmp_save' => ['owner'], 'cmp_look' => ['owner'], 'cmp_approve_preview' => ['owner'], 'cmp_approve' => ['owner'], 'cmp_stop_preview' => ['owner'], 'cmp_stop' => ['owner'],
+    'dsg_copy' => ['owner'], 'dsg_use' => ['owner'], 'dsg_archive' => ['owner'], 'dsg_restore' => ['owner'], 'dsg_colours' => ['owner'], 'dsg_theme' => ['owner'], 'dsg_style' => ['owner'], 'dsg_words' => ['owner'], 'dsg_reset' => ['owner'], 'dsg_undo' => ['owner'], 'dsg_look' => ['owner'], 'dsg_approve_preview' => ['owner'], 'dsg_approve' => ['owner'], 'dsg_stop_preview' => ['owner'], 'dsg_stop' => ['owner'],
+    'scr_start' => ['owner'], 'scr_edit' => ['owner'], 'scr_move' => ['owner'], 'scr_add' => ['owner'], 'scr_save' => ['owner'], 'scr_tabs' => ['owner'], 'scr_undo' => ['owner'], 'scr_look' => ['owner'], 'scr_approve_preview' => ['owner'], 'scr_approve' => ['owner'], 'scr_stop_preview' => ['owner'], 'scr_stop' => ['owner'],
+    'pub_preview' => ['owner'], 'pub_schedule' => ['owner'], 'pub_cancel' => ['owner'], 'pub_stop_preview' => ['owner'], 'pub_stop' => ['owner'], 'pub_reuse' => ['owner'],
+    'media_upload_start' => ['owner'], 'media_upload_chunk' => ['owner'], 'media_upload_finish' => ['owner'], 'media_upload_cancel' => ['owner'], 'media_meta' => ['owner'], 'media_optimize' => ['owner'],
+    'media_replace_preview' => ['owner'], 'media_replace_apply' => ['owner'], 'media_replace_undo' => ['owner'], 'media_hold_preview' => ['owner'], 'media_hold_apply' => ['owner'], 'media_restore' => ['owner'], 'media_links' => ['owner'],
     'lib_publish_preview' => ['owner'],
     'lib_cancel' => ['owner', 'reviewer'],
     'lib_article_draft' => ['owner'],
@@ -368,6 +375,31 @@ const AUDIT_ACTIONS = [
     'm4_screen_confirm' => 'اعتماد شاشة في المعاينة الخاصة', 'm4_screen_close' => 'إغلاق المعاينة الخاصة وحذف نسختها',
     'm4_publish_preview' => 'معاينة إجراء يغيّر ما يراه المستخدمون (لم يُنفذ)', 'm4_publish_cancel' => 'إلغاء معاينة نشر بلا أثر',
     'review_selected' => 'قرار على العناصر المحددة في قائمة المراجعة', 'review_selected_preview' => 'معاينة نشر العناصر المحددة في قائمة المراجعة',
+    'cmp_create' => 'إنشاء حملة موسمية في المسودة', 'cmp_copy' => 'نسخ حملة في المسودة', 'cmp_remove' => 'إخراج حملة من المسودة', 'cmp_save' => 'حفظ مسودة حملة', 'cmp_look' => 'تجهيز معاينة خاصة لحملة',
+    'cmp_approve_preview' => 'مراجعة اعتماد حملة (لم يُنفذ)', 'cmp_approve' => 'اعتماد حملة ووصولها للمستخدمين', 'cmp_stop_preview' => 'مراجعة إيقاف حملة (لم يُنفذ)', 'cmp_stop' => 'إيقاف حملة عند المستخدمين',
+    'dsg_copy' => 'نسخ ثيم إلى ثيم جديد',
+    'dsg_use' => 'اختيار ثيم للمسودة',
+    'dsg_archive' => 'أرشفة ثيم',
+    'dsg_restore' => 'استعادة ثيم من الأرشيف',
+    'dsg_colours' => 'تغيير ألوان ثيم',
+    'dsg_theme' => 'حفظ مقاسات الثيم وشعاره في المسودة',
+    'dsg_style' => 'حفظ شكل المكونات والحركة في المسودة',
+    'dsg_words' => 'حفظ نصوص التطبيق في المسودة',
+    'dsg_reset' => 'إعادة مسودة الشكل للأصل',
+    'dsg_undo' => 'تراجع خطوة في مسودة الشكل',
+    'dsg_look' => 'تجهيز معاينة خاصة لشكل التطبيق',
+    'dsg_approve_preview' => 'مراجعة اعتماد شكل التطبيق (لم يُنفذ)',
+    'dsg_approve' => 'اعتماد شكل التطبيق ووصوله للمستخدمين',
+    'dsg_stop_preview' => 'مراجعة العودة للشكل الأصلي (لم يُنفذ)',
+    'dsg_stop' => 'العودة للشكل الأصلي عند المستخدمين',
+    'scr_start' => 'بدء ترتيب شاشة من قالب في المسودة', 'scr_edit' => 'تعديل قسم في مسودة شاشة', 'scr_move' => 'نقل قسم في مسودة شاشة', 'scr_add' => 'إضافة قسم إلى مسودة شاشة', 'scr_save' => 'حفظ قسم في مسودة شاشة', 'scr_tabs' => 'حفظ مسودة التبويبات الرئيسية',
+    'scr_undo' => 'تراجع خطوة في مسودة شاشة', 'scr_look' => 'تجهيز معاينة خاصة لشاشة', 'scr_approve_preview' => 'مراجعة اعتماد ترتيب شاشة (لم يُنفذ)', 'scr_approve' => 'اعتماد ترتيب شاشة ووصوله للمستخدمين',
+    'scr_stop_preview' => 'مراجعة العودة للترتيب الأصلي (لم يُنفذ)', 'scr_stop' => 'العودة للترتيب الأصلي عند المستخدمين',
+    'pub_preview' => 'معاينة موعد نشر', 'pub_schedule' => 'تحديد موعد نشر', 'pub_cancel' => 'إلغاء موعد نشر', 'pub_stop_preview' => 'معاينة إيقاف عنصر معروض', 'pub_stop' => 'إيقاف عنصر معروض قبل نهايته', 'pub_reuse' => 'إعادة عنصر من موعد سابق إلى المسودة',
+    'media_scan' => 'فحص الوسائط', 'media_verify' => 'فحص بصمات الوسائط', 'media_folder' => 'تغيير مجلد عرض لملف', 'media_file' => 'فتح ملف من مركز الوسائط',
+    'media_upload_start' => 'بدء رفع ملف لمركز الوسائط', 'media_upload_chunk' => 'رفع جزء من ملف وسائط', 'media_upload_finish' => 'إنهاء رفع ملف لمركز الوسائط', 'media_upload_cancel' => 'إلغاء رفع ملف وسائط',
+    'media_meta' => 'وصف ملف وسائط', 'media_optimize' => 'صنع نسخة مضغوطة من صورة', 'media_replace_preview' => 'معاينة استبدال ملف', 'media_replace_apply' => 'استبدال ملف في المسودات', 'media_replace_undo' => 'رجوع عن استبدال ملف',
+    'media_hold_preview' => 'معاينة حجز ملفات', 'media_hold_apply' => 'حجز ملفات غير مستخدمة', 'media_restore' => 'استعادة ملف من الحجر', 'media_links' => 'فحص الروابط الخارجية',
     'lib_publish_preview' => 'معاينة نشر المكتبة', 'lib_cancel' => 'إلغاء معاينة بلا أثر', 'lib_article_draft' => 'حفظ حالة مقال في المسودة', 'lib_article_preview' => 'معاينة سحب أو استعادة مقال', 'lib_article_apply' => 'سحب أو استعادة مقال بعد المعاينة',
     'lib_story_preview' => 'معاينة إخفاء أو إظهار تسجيلات القصص', 'lib_story_apply' => 'إخفاء أو إظهار تسجيلات القصص بعد المعاينة', 'lib_provider_save' => 'حفظ اختيار مزوّد الحديث في المسودة', 'lib_provider_clear' => 'إزالة اختيار مزوّد الحديث من المسودة',
     'qr_publish_preview' => 'معاينة نشر المكتبة (القرآن)', 'qr_cancel' => 'إلغاء معاينة القرآن بلا أثر', 'qr_edition_toggle' => 'إتاحة أو إيقاف طبعة مصحف في المسودة',

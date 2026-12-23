@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/localization/l10n_extension.dart';
+import '../../../core/widgets/app_style.dart';
 import '../data/quran_enc.dart';
 
 class QuranMeaningView extends ConsumerWidget {
@@ -31,7 +32,7 @@ class QuranMeaningView extends ConsumerWidget {
         Text(l10n.duaTranslationUnavailable),
         TextButton(
           onPressed: () => ref.invalidate(quranEnglishMeaningProvider(surah)),
-          child: Text(l10n.readerRetry),
+          child: Text(context.word(AppWord.retry, l10n.readerRetry)),
         ),
       ],
     );

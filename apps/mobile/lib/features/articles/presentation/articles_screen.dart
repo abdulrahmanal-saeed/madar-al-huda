@@ -8,6 +8,7 @@ import '../../../core/localization/l10n_extension.dart';
 import '../../../core/localization/numbers.dart';
 import '../../../core/routing/app_sections.dart';
 import '../../../core/text/reading_markdown.dart';
+import '../../../core/theme/app_look.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/madar_loader.dart';
 import '../../../core/widgets/reading_design.dart';
@@ -418,7 +419,7 @@ class _ArticleTile extends ConsumerWidget {
                 children: [
                   if (cover != null)
                     ClipRRect(
-                      borderRadius: AppRadii.mdAll,
+                      borderRadius: context.corners(AppRadii.md),
                       child: Image.network(
                         cover.toString(),
                         width: 72,

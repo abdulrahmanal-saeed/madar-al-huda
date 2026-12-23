@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../theme/app_look.dart';
 import '../theme/app_theme.dart';
 import '../theme/app_tokens.dart';
 import 'fit_longest_word.dart';
@@ -43,7 +44,7 @@ class SectionHero extends StatelessWidget {
     final scheme = theme.colorScheme;
     return DecoratedBox(
       decoration: BoxDecoration(
-        borderRadius: AppRadii.xlAll,
+        borderRadius: context.corners(AppRadii.xl),
         gradient: LinearGradient(
           begin: AlignmentDirectional.topStart,
           end: AlignmentDirectional.bottomEnd,
@@ -67,7 +68,7 @@ class SectionHero extends StatelessWidget {
                     height: 46,
                     decoration: BoxDecoration(
                       color: scheme.onPrimary.withValues(alpha: .16),
-                      borderRadius: BorderRadius.circular(14),
+                      borderRadius: context.corners(14),
                     ),
                     child: Icon(icon, color: scheme.onPrimary),
                   ),
@@ -91,7 +92,7 @@ class SectionHero extends StatelessWidget {
                       ),
                       decoration: BoxDecoration(
                         color: scheme.onPrimary.withValues(alpha: .16),
-                        borderRadius: AppRadii.xlAll,
+                        borderRadius: context.corners(AppRadii.xl),
                       ),
                       child: Text(
                         stat,
@@ -170,7 +171,7 @@ class MetaPill extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
       decoration: BoxDecoration(
         color: tint.withValues(alpha: .12),
-        borderRadius: AppRadii.xlAll,
+        borderRadius: context.corners(AppRadii.xl),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -245,7 +246,7 @@ class ReadingSection extends StatelessWidget {
           ? DecoratedBox(
               decoration: BoxDecoration(
                 color: scheme.primaryContainer.withValues(alpha: .55),
-                borderRadius: AppRadii.lgAll,
+                borderRadius: context.corners(AppRadii.lg),
                 border: BorderDirectional(
                   start: BorderSide(color: scheme.primary, width: 4),
                 ),

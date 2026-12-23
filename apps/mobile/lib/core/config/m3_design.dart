@@ -199,6 +199,38 @@ double _contrast(Color a, Color b) {
   return (math.max(first, second) + 0.05) / (math.min(first, second) + 0.05);
 }
 
+(Map<String, Color>, Map<String, String>) _parsePalette(
+  Object? value,
+  String profile,
+) {
+  final expectedRoles = BrandColors.palettes['regular-light']!.keys.toSet();
+  final palette = m3Object(value, 'Theme palette $profile');
+  if (palette.keys.toSet().length != expectedRoles.length ||
+      !palette.keys.toSet().containsAll(expectedRoles)) {
+    throw FormatException('Theme palette $profile must keep 38 roles');
+  }
+  final colors = <String, Color>{};
+  final hex = <String, String>{};
+  for (final role in expectedRoles) {
+    final normalized = _parseColorHex(palette[role], role, 'Theme $profile');
+    hex[role] = normalized;
+    final raw = int.parse(normalized.substring(1), radix: 16);
+    colors[role] = Color(normalized.length == 9 ? raw : 0xFF000000 | raw);
+  }
+  for (final pair in BrandColors.contrastPairs) {
+    if (_contrast(colors[pair.$1]!, colors[pair.$2]!) < 4.5) {
+      throw FormatException(
+        'Theme $profile fails contrast for ${pair.$1}/${pair.$2}',
+      );
+    }
+  }
+  return (colors, hex);
+}
+
+/// A complete, readable palette of a campaign.
+Map<String, Color> m3ParsePalette(Object? value, String label) =>
+    _parsePalette(value, label).$1;
+
 class M3ThemeDocument {
   M3ThemeDocument({
     required this.nameAr,
@@ -271,7 +303,6 @@ class M3ThemeDocument {
     if (expires != null && expires <= now.millisecondsSinceEpoch ~/ 1000) {
       throw const FormatException('Theme rights have expired');
     }
-    final expectedRoles = BrandColors.palettes['regular-light']!.keys.toSet();
     final palettes = m3Object(map['palettes'], 'Theme palettes');
     if (palettes.keys.toSet().length != m3ThemeProfiles.length ||
         !palettes.keys.toSet().containsAll(m3ThemeProfiles)) {
@@ -280,30 +311,7 @@ class M3ThemeDocument {
     final profiles = <String, Map<String, Color>>{};
     final hexProfiles = <String, Map<String, String>>{};
     for (final profile in m3ThemeProfiles) {
-      final palette = m3Object(palettes[profile], 'Theme palette $profile');
-      if (palette.keys.toSet().length != expectedRoles.length ||
-          !palette.keys.toSet().containsAll(expectedRoles)) {
-        throw FormatException('Theme palette $profile must keep 38 roles');
-      }
-      final colors = <String, Color>{};
-      final hex = <String, String>{};
-      for (final role in expectedRoles) {
-        final normalized = _parseColorHex(
-          palette[role],
-          role,
-          'Theme $profile',
-        );
-        hex[role] = normalized;
-        final raw = int.parse(normalized.substring(1), radix: 16);
-        colors[role] = Color(normalized.length == 9 ? raw : 0xFF000000 | raw);
-      }
-      for (final pair in BrandColors.contrastPairs) {
-        if (_contrast(colors[pair.$1]!, colors[pair.$2]!) < 4.5) {
-          throw FormatException(
-            'Theme $profile fails contrast for ${pair.$1}/${pair.$2}',
-          );
-        }
-      }
+      final (colors, hex) = _parsePalette(palettes[profile], profile);
       profiles[profile] = colors;
       hexProfiles[profile] = hex;
     }
@@ -552,6 +560,18 @@ class M3DesignSpec {
   final M3ArtworkSet artwork;
   final M3SplashSpec splash;
   final M3LoaderSpec loader;
+
+  /// The same design with a campaign's pictures in the ordinary slots.
+  M3DesignSpec withArtwork(Map<String, M3ArtworkRef> slots) => M3DesignSpec(
+    enabled: enabled,
+    pairId: pairId,
+    nameAr: nameAr,
+    nameEn: nameEn,
+    runtime: runtime,
+    artwork: M3ArtworkSet({...artwork.bySlot, ...slots}),
+    splash: splash,
+    loader: loader,
+  );
 
   static M3DesignSpec parse(
     Map<String, Object?> payload, {

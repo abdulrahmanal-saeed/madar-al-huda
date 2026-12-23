@@ -7,6 +7,7 @@ import '../../../core/content/app_settings.dart';
 import '../../../core/localization/l10n_extension.dart';
 import '../../../core/localization/numbers.dart';
 import '../../../core/routing/app_routes.dart';
+import '../../../core/theme/app_look.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/fit_longest_word.dart';
 import '../../../core/widgets/madar_panel.dart';
@@ -201,13 +202,15 @@ class _NowHero extends StatelessWidget {
         spacing: 8,
         children: [
           Text(kicker, style: theme.textTheme.bodySmall?.copyWith(color: soft)),
-          Text(
-            title,
-            style: const TextStyle(
-              color: ink,
-              fontSize: 22,
-              height: 1.35,
-              fontWeight: FontWeight.w700,
+          FitLongestWord(
+            child: Text(
+              title,
+              style: const TextStyle(
+                color: ink,
+                fontSize: 22,
+                height: 1.35,
+                fontWeight: FontWeight.w700,
+              ),
             ),
           ),
           Text(
@@ -235,7 +238,7 @@ class _NowHero extends StatelessWidget {
                   minimumSize: const Size(64, 40),
                   padding: const EdgeInsets.symmetric(horizontal: 14),
                   shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: context.corners(12),
                   ),
                 ),
                 child: Text(

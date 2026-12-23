@@ -1,0 +1,46 @@
+/* M5-04: the schedule page. Colours and dark mode come from dashboard.css; .media-compare and .media-key are small enough to repeat. */
+.pub-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: 1rem; align-items: end; }
+.pub-form label { display: grid; gap: .3rem; align-content: start; }
+.pub-form :is(input, select) { inline-size: 100%; min-block-size: 2.75rem; }
+.pub-form small, .pub-calendar small { color: var(--muted); }
+.pub-facts { list-style: none; margin: 0; padding: 0; display: grid; gap: .4rem; }
+.media-compare { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: 1rem; }
+.media-compare > div { border: 1px solid var(--line); border-radius: 12px; padding: .75rem 1rem; overflow-wrap: anywhere; white-space: pre-line; }
+.media-compare h3 { margin-block-start: 0; }
+.media-key { overflow-wrap: anywhere; }
+.pub-calendar { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: .3rem; }
+.pub-week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: .3rem; margin-block: .75rem .3rem; color: var(--muted); font-size: .9rem; }
+.pub-week span { padding-inline: .4rem; }
+/* Read aloud on a wide screen, where the column already says it; seen on a narrow one. */
+.pub-day { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.pub-calendar li { position: relative; min-block-size: 5.5rem; padding: .4rem; border: 1px solid var(--line); border-radius: 10px; overflow-wrap: anywhere; font-size: .9rem; }
+.pub-calendar li[data-season] { background: var(--accent-soft); }
+.pub-calendar li[aria-current] { border: 2px solid var(--accent); }
+.pub-calendar time { font-weight: 700; }
+.pub-calendar a, .pub-mark { display: block; margin-block-start: .25rem; }
+.pub-calendar a { padding: .2rem .4rem; border-radius: 6px; background: var(--accent); color: #fff; text-decoration: none; }
+.pub-calendar a:is([data-status=blocked], [data-status=missed]) { background: var(--red); }
+.pub-calendar a[data-status=ended] { background: none; color: var(--ink); border: 1px solid var(--line); }
+.pub-mark { color: var(--accent-ink); font-weight: 700; }
+.pub-calendar li[data-lead="1"] { grid-column-start: 2; }
+.pub-calendar li[data-lead="2"] { grid-column-start: 3; }
+.pub-calendar li[data-lead="3"] { grid-column-start: 4; }
+.pub-calendar li[data-lead="4"] { grid-column-start: 5; }
+.pub-calendar li[data-lead="5"] { grid-column-start: 6; }
+.pub-calendar li[data-lead="6"] { grid-column-start: 7; }
+.pub-list { list-style: none; margin: 0; padding: 0; }
+.pub-list li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 1rem; padding-block: 1rem; border-block-end: 1px solid var(--line); }
+.pub-list li > div:first-child { flex: 1 1 18rem; min-inline-size: 0; }
+.pub-list p { margin-block: .25rem; }
+.pub-list li:target { background: var(--accent-soft); }
+.pub-buttons { display: flex; flex-wrap: wrap; gap: .5rem; align-items: flex-start; }
+.muted { color: var(--muted); }
+.badge.danger { background: var(--red-soft); color: var(--red); }
+/* On a narrow screen the month is a list of the days that hold something. */
+@media (max-width: 60rem) {
+  .pub-week { display: none; }
+  .pub-day { position: static; inline-size: auto; block-size: auto; clip-path: none; }
+  .pub-calendar { grid-template-columns: minmax(0, 1fr); }
+  .pub-calendar li { min-block-size: 0; grid-column-start: auto !important; }
+  .pub-calendar li.pub-empty:not([aria-current]) { display: none; }
+}

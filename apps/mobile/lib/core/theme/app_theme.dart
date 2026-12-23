@@ -1,5 +1,8 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
+import 'app_look.dart';
 import 'app_tokens.dart';
 import 'brand_colors.dart';
 import 'brand_palette.dart';
@@ -36,7 +39,18 @@ abstract final class AppTheme {
     BrandSeason season = BrandSeason.regular,
     DesignRuntimeConfig? design,
     bool highContrast = false,
-  }) => _forMode(false, reduceMotion, remote, season, design, highContrast);
+    Map<String, Color>? campaign,
+    AppLook look = const AppLook(),
+  }) => _forMode(
+    false,
+    reduceMotion,
+    remote,
+    season,
+    design,
+    highContrast,
+    campaign,
+    look,
+  );
 
   static ThemeData dark({
     bool reduceMotion = false,
@@ -44,7 +58,18 @@ abstract final class AppTheme {
     BrandSeason season = BrandSeason.regular,
     DesignRuntimeConfig? design,
     bool highContrast = false,
-  }) => _forMode(true, reduceMotion, remote, season, design, highContrast);
+    Map<String, Color>? campaign,
+    AppLook look = const AppLook(),
+  }) => _forMode(
+    true,
+    reduceMotion,
+    remote,
+    season,
+    design,
+    highContrast,
+    campaign,
+    look,
+  );
 
   static ThemeData _forMode(
     bool dark,
@@ -53,9 +78,15 @@ abstract final class AppTheme {
     BrandSeason season,
     DesignRuntimeConfig? design,
     bool highContrast,
+    Map<String, Color>? campaign,
+    AppLook look,
   ) {
     final profile = season.profile(dark: dark);
-    final palette = design != null
+    // High contrast is the reader's own need: it outranks every campaign.
+    final own = highContrast ? null : campaign;
+    final palette = own != null
+        ? BrandColors.resolve(profile, own)
+        : design != null
         ? design.paletteFor(
             darkMode: dark,
             profile: profile,
@@ -65,6 +96,7 @@ abstract final class AppTheme {
         ? bundledHighContrastPalette(profile, dark: dark)
         : remote?.palettes[profile] ?? BrandColors.fallback(profile);
     final legacy =
+        own == null &&
         design == null &&
         !highContrast &&
         remote != null &&
@@ -79,6 +111,7 @@ abstract final class AppTheme {
       radius: tokens?.cardRadius ?? remote?.radius,
       chrome: palette.chrome,
       tokens: tokens,
+      look: look,
     );
   }
 
@@ -157,10 +190,15 @@ abstract final class AppTheme {
     double? radius,
     required BrandChrome chrome,
     DesignTokens? tokens,
+    AppLook look = const AppLook(),
   }) {
     final base = ThemeData(
       useMaterial3: true,
-      extensions: [chrome, if (tokens != null) MadarDesignExtension(tokens)],
+      extensions: [
+        chrome,
+        look,
+        if (tokens != null) MadarDesignExtension(tokens),
+      ],
       colorScheme: scheme,
       fontFamily: tokens?.uiFont ?? fontFamily,
       // The colour is named because an icon theme without one draws every icon
@@ -187,6 +225,61 @@ abstract final class AppTheme {
     );
     final buttonRadius = tokens?.buttonRadius ?? 14.0;
     final inputRadius = tokens?.inputRadius ?? 14.0;
+    final dark = scheme.brightness == Brightness.dark;
+    final lift = math.max(
+      look.lift,
+      tokens?.cardStyle == 'elevated' ? 1.0 : 0.0,
+    );
+    // No shadow is seen at night, so a raised card is a shade lighter there.
+    final cardColor = tokens?.cardStyle == 'filled'
+        ? scheme.surfaceContainerHigh
+        : dark && look.lift > 0
+        ? _raised(scheme, look)
+        : scheme.surfaceContainerLow;
+    BorderSide edge(String window) => look[window] == 'outlined'
+        ? BorderSide(color: scheme.outline)
+        : BorderSide.none;
+    final tint = look.pressTint;
+    WidgetStateProperty<Color?>? overlay(Color ink) => tint == null
+        ? null
+        : WidgetStateProperty.resolveWith(
+            (states) => states.contains(WidgetState.pressed)
+                ? ink.withValues(alpha: tint)
+                : states.contains(WidgetState.focused)
+                ? ink.withValues(alpha: math.max(tint, .1))
+                : states.contains(WidgetState.hovered)
+                ? ink.withValues(alpha: tint / 2)
+                : null,
+          );
+    // A button reached by keyboard or switch gets a ring of its own.
+    ButtonStyle focusable(ButtonStyle style, Color ink) => style.copyWith(
+      overlayColor: overlay(ink),
+      side: look['focus'] != 'thick'
+          ? null
+          : WidgetStateProperty.resolveWith(
+              (states) => states.contains(WidgetState.focused)
+                  ? BorderSide(
+                      color: scheme.onSurface,
+                      width: look.focusWidth,
+                      strokeAlign: BorderSide.strokeAlignOutside,
+                    )
+                  : style.side?.resolve(states),
+            ),
+    );
+    InputBorder field(BorderSide side) => look['field'] == 'line'
+        ? UnderlineInputBorder(
+            borderRadius: BorderRadius.circular(inputRadius),
+            borderSide: side,
+          )
+        : OutlineInputBorder(
+            borderRadius: BorderRadius.circular(inputRadius),
+            borderSide: side,
+          );
+    final fieldEdge = switch (look['field']) {
+      'filled' => BorderSide.none,
+      'line' => BorderSide(color: scheme.outline),
+      _ => BorderSide(color: scheme.outlineVariant),
+    };
 
     return base.copyWith(
       textTheme: text,
@@ -201,7 +294,7 @@ abstract final class AppTheme {
                 TargetPlatform.fuchsia: _NoTransitionsBuilder(),
               },
             )
-          : base.pageTransitionsTheme,
+          : _transitions(look) ?? base.pageTransitionsTheme,
       appBarTheme: AppBarTheme(
         backgroundColor: scheme.surface,
         foregroundColor: scheme.onSurface,
@@ -215,15 +308,11 @@ abstract final class AppTheme {
         ),
       ),
       cardTheme: CardThemeData(
-        color: switch (tokens?.cardStyle) {
-          'filled' => scheme.surfaceContainerHigh,
-          'elevated' => scheme.surfaceContainerLow,
-          _ => scheme.surfaceContainerLow,
-        },
+        color: cardColor,
         surfaceTintColor: Colors.transparent,
-        elevation: tokens?.cardStyle == 'elevated' ? 1 : 0,
-        shadowColor: tokens?.cardStyle == 'elevated'
-            ? scheme.shadow.withValues(alpha: .22)
+        elevation: lift,
+        shadowColor: lift > 0
+            ? scheme.shadow.withValues(alpha: look.lift > 2 ? .34 : .22)
             : null,
         margin: EdgeInsets.zero,
         shape: RoundedRectangleBorder(
@@ -344,48 +433,61 @@ abstract final class AppTheme {
       ),
       // Buttons: 48 high with 14 px corners, as in the design.
       filledButtonTheme: FilledButtonThemeData(
-        style: FilledButton.styleFrom(
-          minimumSize: const Size(64, 48),
-          backgroundColor: switch (tokens?.buttonStyle) {
-            'tonal' => scheme.secondaryContainer,
-            'outlined' => scheme.surfaceContainerLow,
-            _ => scheme.primary,
-          },
-          foregroundColor: switch (tokens?.buttonStyle) {
+        style: focusable(
+          FilledButton.styleFrom(
+            minimumSize: const Size(64, 48),
+            backgroundColor: switch (tokens?.buttonStyle) {
+              'tonal' => scheme.secondaryContainer,
+              'outlined' => scheme.surfaceContainerLow,
+              _ => scheme.primary,
+            },
+            foregroundColor: switch (tokens?.buttonStyle) {
+              'tonal' => scheme.onSecondaryContainer,
+              'outlined' => scheme.onSurface,
+              _ => scheme.onPrimary,
+            },
+            side: tokens?.buttonStyle == 'outlined'
+                ? BorderSide(color: scheme.outlineVariant)
+                : null,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(buttonRadius),
+            ),
+            textStyle: text.labelLarge?.copyWith(
+              fontSize: 15,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          switch (tokens?.buttonStyle) {
             'tonal' => scheme.onSecondaryContainer,
             'outlined' => scheme.onSurface,
             _ => scheme.onPrimary,
           },
-          side: tokens?.buttonStyle == 'outlined'
-              ? BorderSide(color: scheme.outlineVariant)
-              : null,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(buttonRadius),
-          ),
-          textStyle: text.labelLarge?.copyWith(
-            fontSize: 15,
-            fontWeight: FontWeight.w600,
-          ),
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
-        style: OutlinedButton.styleFrom(
-          minimumSize: const Size(64, 48),
-          foregroundColor: scheme.onSurface,
-          side: BorderSide(color: scheme.outlineVariant),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(buttonRadius),
+        style: focusable(
+          OutlinedButton.styleFrom(
+            minimumSize: const Size(64, 48),
+            foregroundColor: scheme.onSurface,
+            side: BorderSide(color: scheme.outlineVariant),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(buttonRadius),
+            ),
+            textStyle: text.labelLarge?.copyWith(
+              fontSize: 15,
+              fontWeight: FontWeight.w600,
+            ),
           ),
-          textStyle: text.labelLarge?.copyWith(
-            fontSize: 15,
-            fontWeight: FontWeight.w600,
-          ),
+          scheme.onSurface,
         ),
       ),
       textButtonTheme: TextButtonThemeData(
-        style: TextButton.styleFrom(
-          foregroundColor: scheme.primary,
-          textStyle: text.labelLarge?.copyWith(fontWeight: FontWeight.w600),
+        style: focusable(
+          TextButton.styleFrom(
+            foregroundColor: scheme.primary,
+            textStyle: text.labelLarge?.copyWith(fontWeight: FontWeight.w600),
+          ),
+          scheme.primary,
         ),
       ),
       switchTheme: SwitchThemeData(
@@ -404,24 +506,24 @@ abstract final class AppTheme {
       progressIndicatorTheme: ProgressIndicatorThemeData(
         color: scheme.primary,
         linearTrackColor: scheme.surfaceContainer,
-        linearMinHeight: 6,
+        linearMinHeight: look.barHeight,
         borderRadius: BorderRadius.circular(999),
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: scheme.surfaceContainerLow,
+        fillColor: look['field'] == 'filled'
+            ? scheme.surfaceContainerHigh
+            : scheme.surfaceContainerLow,
         hintStyle: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(inputRadius),
-          borderSide: BorderSide(color: scheme.outlineVariant),
+        border: field(fieldEdge),
+        enabledBorder: field(fieldEdge),
+        focusedBorder: field(
+          BorderSide(color: scheme.primary, width: look.focusWidth),
         ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(inputRadius),
-          borderSide: BorderSide(color: scheme.outlineVariant),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(inputRadius),
-          borderSide: BorderSide(color: scheme.primary, width: 1.5),
+        // A wrong value always has its own edge, whatever the look.
+        errorBorder: field(BorderSide(color: scheme.error)),
+        focusedErrorBorder: field(
+          BorderSide(color: scheme.error, width: look.focusWidth),
         ),
       ),
       bottomSheetTheme: BottomSheetThemeData(
@@ -429,7 +531,12 @@ abstract final class AppTheme {
         surfaceTintColor: Colors.transparent,
         dragHandleColor: scheme.outlineVariant,
         dragHandleSize: const Size(40, 4),
+        modalBarrierColor: look.shade,
+        elevation: look['sheet'] == 'raised' ? 12 : null,
+        modalElevation: look['sheet'] == 'raised' ? 12 : null,
+        shadowColor: look['sheet'] == 'raised' ? scheme.shadow : null,
         shape: RoundedRectangleBorder(
+          side: edge('sheet'),
           borderRadius: BorderRadius.vertical(
             top: Radius.circular(tokens?.sheetRadius ?? 26),
           ),
@@ -438,7 +545,11 @@ abstract final class AppTheme {
       dialogTheme: DialogThemeData(
         backgroundColor: scheme.surfaceContainerLow,
         surfaceTintColor: Colors.transparent,
+        barrierColor: look.shade,
+        elevation: look['dialog'] == 'raised' ? 16 : null,
+        shadowColor: look['dialog'] == 'raised' ? scheme.shadow : null,
         shape: RoundedRectangleBorder(
+          side: edge('dialog'),
           borderRadius: BorderRadius.all(
             Radius.circular(tokens?.dialogRadius ?? 24),
           ),
@@ -553,6 +664,73 @@ abstract final class AppTheme {
         size: tokens?.labelSize ?? 1,
       ),
     );
+  }
+}
+
+/// The lighter card of the night look, as long as its texts stay readable.
+Color _raised(ColorScheme scheme, AppLook look) {
+  final color = look['depth'] == 'raised'
+      ? scheme.surfaceContainerHigh
+      : scheme.surfaceContainer;
+  return [
+        scheme.onSurface,
+        scheme.onSurfaceVariant,
+        scheme.primary,
+      ].every((ink) => contrastRatio(ink, color) >= 4.5)
+      ? color
+      : scheme.surfaceContainerLow;
+}
+
+/// The chosen movement between screens; null for the platform's own. The
+/// reader's "Reduce motion" never reaches this.
+PageTransitionsTheme? _transitions(AppLook look) {
+  final builder = switch (look['screens']) {
+    'none' => const _NoTransitionsBuilder(),
+    'fade' || 'rise' => _LookTransitionsBuilder(
+      rise: look['screens'] == 'rise',
+      length: look.time(const Duration(milliseconds: 260)),
+    ),
+    _ => null,
+  };
+  return builder == null
+      ? null
+      : PageTransitionsTheme(
+          builders: {for (final p in TargetPlatform.values) p: builder},
+        );
+}
+
+class _LookTransitionsBuilder extends PageTransitionsBuilder {
+  const _LookTransitionsBuilder({required this.rise, required this.length});
+
+  final bool rise;
+  final Duration length;
+
+  @override
+  Duration get transitionDuration => length;
+
+  @override
+  Widget buildTransitions<T>(
+    PageRoute<T> route,
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) {
+    final seen = CurvedAnimation(
+      parent: animation,
+      curve: Curves.easeOutCubic,
+      reverseCurve: Curves.easeInCubic,
+    );
+    final faded = FadeTransition(opacity: seen, child: child);
+    return rise
+        ? SlideTransition(
+            position: Tween(
+              begin: const Offset(0, .04),
+              end: Offset.zero,
+            ).animate(seen),
+            child: faded,
+          )
+        : faded;
   }
 }
 

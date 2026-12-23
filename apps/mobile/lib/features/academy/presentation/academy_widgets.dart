@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/localization/l10n_extension.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../../core/widgets/app_style.dart';
 import '../../../core/widgets/icon_badge.dart';
 import '../../../core/widgets/madar_loader.dart';
 import '../../../core/widgets/responsive_content.dart';
@@ -20,6 +21,7 @@ class AcademyPage extends ConsumerWidget {
     required this.builder,
     super.key,
     this.showWhenEmpty = false,
+    this.background,
     this.actions,
   });
 
@@ -35,30 +37,45 @@ class AcademyPage extends ConsumerWidget {
   /// Whether [builder] also runs for an empty catalog.
   final bool showWhenEmpty;
 
+  /// Set on the page that is a main screen, which may have a picture behind it.
+  final M3Screen? background;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
     final catalog = ref.watch(academyCatalogProvider);
     return Scaffold(
       appBar: AppBar(title: Text(title), actions: actions),
-      body: SafeArea(
-        top: false,
-        child: catalog.when(
-          loading: () => const Center(child: MadarLoader()),
-          error: (_, _) => const AcademyRetry(),
-          data: (data) => data.isEmpty && !showWhenEmpty
-              ? Padding(
-                  padding: const EdgeInsets.all(AppSpacing.gutter),
-                  child: Center(child: Text(l10n.academyNothingPublished)),
-                )
-              : SingleChildScrollView(
-                  padding: const EdgeInsets.symmetric(vertical: AppSpacing.lg),
-                  child: ResponsiveContent(child: builder(context, ref, data)),
-                ),
+      body: _behind(
+        SafeArea(
+          top: false,
+          child: catalog.when(
+            loading: () => const Center(child: MadarLoader()),
+            error: (_, _) => const AcademyRetry(),
+            data: (data) => data.isEmpty && !showWhenEmpty
+                ? Padding(
+                    padding: const EdgeInsets.all(AppSpacing.gutter),
+                    child: Center(
+                      child: AppStatePanel.empty(l10n.academyNothingPublished),
+                    ),
+                  )
+                : SingleChildScrollView(
+                    padding: const EdgeInsets.symmetric(
+                      vertical: AppSpacing.lg,
+                    ),
+                    child: ResponsiveContent(
+                      child: builder(context, ref, data),
+                    ),
+                  ),
+          ),
         ),
       ),
     );
   }
+
+  Widget _behind(Widget child) => background == null
+      ? child
+      : ScreenBackground(screen: background!, child: child);
 }
 
 class AcademyRetry extends ConsumerWidget {
@@ -68,21 +85,10 @@ class AcademyRetry extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) => Center(
-    child: Padding(
-      padding: const EdgeInsets.all(AppSpacing.gutter),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(context.l10n.academyCouldNotLoad, textAlign: TextAlign.center),
-          const SizedBox(height: AppSpacing.md),
-          FilledButton.icon(
-            key: const ValueKey('academy-retry'),
-            onPressed: onRetry ?? () => ref.invalidate(academyCatalogProvider),
-            icon: const Icon(Icons.refresh),
-            label: Text(context.l10n.contentRetry),
-          ),
-        ],
-      ),
+    child: AppStatePanel.problem(
+      context.l10n.academyCouldNotLoad,
+      retryKey: const ValueKey('academy-retry'),
+      onRetry: onRetry ?? () => ref.invalidate(academyCatalogProvider),
     ),
   );
 }

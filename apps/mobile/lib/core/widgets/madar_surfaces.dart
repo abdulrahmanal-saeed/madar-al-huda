@@ -6,6 +6,7 @@ library;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../theme/app_look.dart';
 import '../theme/app_tokens.dart';
 import '../theme/brand_palette.dart';
 import 'madar_loader.dart';
@@ -133,7 +134,7 @@ class MadarHero extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = madarHeroColors(context);
-    final shape = BorderRadius.circular(radius);
+    final shape = context.corners(radius);
     return ClipRRect(
       borderRadius: shape,
       child: Material(
@@ -322,9 +323,12 @@ class MadarCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final shape = BorderRadius.circular(radius);
+    final shape = context.corners(radius);
+    final themed = Theme.of(context).cardTheme;
     final card = Material(
-      color: color ?? scheme.surfaceContainerLow,
+      color: color ?? themed.color ?? scheme.surfaceContainerLow,
+      elevation: themed.elevation ?? 0,
+      shadowColor: themed.shadowColor,
       shape: RoundedRectangleBorder(
         borderRadius: shape,
         side: BorderSide(color: borderColor ?? scheme.outlineVariant),
@@ -440,7 +444,7 @@ class MadarToolTile extends StatelessWidget {
       onTap: onTap,
       excludeSemantics: true,
       child: InkWell(
-        borderRadius: AppRadii.lgAll,
+        borderRadius: context.corners(AppRadii.lg),
         onTap: onTap,
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
@@ -516,7 +520,7 @@ class MadarActionCard extends StatelessWidget {
       enabled: enabled,
       child: Material(
         color: background,
-        borderRadius: BorderRadius.circular(22),
+        borderRadius: context.corners(22),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: enabled ? onTap : null,
@@ -532,7 +536,7 @@ class MadarActionCard extends StatelessWidget {
                   height: 48,
                   decoration: BoxDecoration(
                     color: ink.withValues(alpha: .16),
-                    borderRadius: BorderRadius.circular(16),
+                    borderRadius: context.corners(16),
                   ),
                   alignment: Alignment.center,
                   child: busy

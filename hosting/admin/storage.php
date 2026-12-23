@@ -216,6 +216,9 @@ function updateLibrary(PDO $db, string $action, array $seed, string $section, st
             assertReadableTheme($payload);
             // M4-04: a published episode keeps the number its progress and text hang on, and no old name may lead to two series.
             $livePayload = json_decode($row['published'] ?? 'null', true, 64, JSON_THROW_ON_ERROR);
+            // M5-04: an item with a schedule waits for its own time; this publication leaves it as readers have it.
+            require_once __DIR__ . '/publication-jobs.php';
+            $payload = publicationHold($db, $payload, $livePayload);
             libraryAssertPlaybackStable($payload, $livePayload);
             if (($collisions = libraryAliasCollisions($payload)) !== []) {
                 throw new InvalidArgumentException('تعارض في أسماء السلاسل القديمة: «' . $collisions[0]['name'] . '». عالج التعارض قبل النشر.');

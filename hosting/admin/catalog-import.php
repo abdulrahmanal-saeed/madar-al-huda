@@ -426,6 +426,7 @@ function catalogImportRun(PDO $db, array $package, array $context, ?string $conf
 {
     relationshipTables($db);
     $validation = catalogImportValidate($db, $package);
+    if ($context['preparesOnly'] ?? false) catalogRefuseDecisions(array_column($validation['catalog'], 'record'), $validation['topics']);
     $hash = $validation['packageHash'];
     if ($confirmation === null) {
         $token = relationshipToken($db, (int) $context['keyId'], 'catalog_import', 'import', $hash);

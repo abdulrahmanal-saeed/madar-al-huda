@@ -309,6 +309,56 @@ void main() {
       expect(find.text('card a'), findsOneWidget);
     });
 
+    testWidgets('a withdrawn card leaves a whole carousel', (tester) async {
+      final opened = <String>[];
+      List<PromoCard> cards(String keys) => [
+        for (final key in keys.split('')) _card(key, opened),
+      ];
+      // The lit dot is the wide one: it must stand for the card on screen.
+      (int, int) dots() {
+        final widths = [
+          for (final box in tester.widgetList<AnimatedContainer>(
+            find.byType(AnimatedContainer),
+          ))
+            box.constraints!.maxWidth,
+        ];
+        return (widths.indexWhere((w) => w > 6), widths.length);
+      }
+
+      await _pumpCarousel(tester, cards('abc'), still: true);
+      await tester.drag(find.byType(PageView), const Offset(-800, 0));
+      await tester.pumpAndSettle();
+      expect(find.text('card b'), findsOneWidget);
+      // From the middle, while it is the one shown.
+      await _pumpCarousel(tester, cards('ac'), still: true);
+      await tester.pumpAndSettle();
+      expect(find.text('card c'), findsOneWidget);
+      expect(dots(), (1, 2));
+      // Then the last one, also while shown.
+      await _pumpCarousel(tester, cards('a'), still: true);
+      await tester.pumpAndSettle();
+      expect(find.text('card a'), findsOneWidget);
+      expect(dots().$2, 0, reason: 'one card needs no dots');
+      await tester.tap(find.text('card a'));
+      expect(opened, ['a']);
+      // The last of three, with two left: a card and its dot still agree.
+      await _pumpCarousel(tester, cards('abc'), still: true);
+      await tester.pumpAndSettle();
+      for (var i = 0; i < 2; i++) {
+        await tester.drag(find.byType(PageView), const Offset(-800, 0));
+        await tester.pumpAndSettle();
+      }
+      expect(find.text('card c'), findsOneWidget);
+      await _pumpCarousel(tester, cards('ab'), still: true);
+      await tester.pumpAndSettle();
+      final shown = find.text('card a').evaluate().isEmpty ? 1 : 0;
+      expect(dots(), (shown, 2));
+      await _pumpCarousel(tester, const []);
+      await tester.pumpAndSettle();
+      expect(find.byType(PageView), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('keeps still with reduced motion', (tester) async {
       await _pumpCarousel(tester, [
         _card('a', []),

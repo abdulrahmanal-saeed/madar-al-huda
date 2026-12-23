@@ -6,6 +6,7 @@ import '../../../core/localization/l10n_extension.dart';
 import '../../../core/localization/numbers.dart';
 import '../../../core/routing/app_routes.dart';
 import '../../../core/storage/storage_providers.dart';
+import '../../../core/theme/app_look.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/madar_surfaces.dart';
 import '../../../core/widgets/responsive_content.dart';
@@ -318,7 +319,7 @@ class _SlotTile extends StatelessWidget {
       color: slot.state == JourneySlotState.due
           ? scheme.secondaryContainer.withValues(alpha: .45)
           : scheme.surfaceContainerLow,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      shape: RoundedRectangleBorder(borderRadius: context.corners(16)),
       child: ListTile(
         enabled: opens,
         leading: Icon(_stateIcon(slot.state), color: color),

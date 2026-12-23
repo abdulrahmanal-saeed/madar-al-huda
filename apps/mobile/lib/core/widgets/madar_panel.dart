@@ -1,11 +1,13 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../theme/app_look.dart';
+
 /// The surfaced cards and controls used in the approved light and dark layouts.
 class MadarPanel extends StatelessWidget {
   const MadarPanel({
     required this.child,
     this.padding = const EdgeInsets.all(16),
-    this.radius = const BorderRadius.all(Radius.circular(18)),
+    this.radius,
     this.color,
     this.gradient,
     this.onTap,
@@ -14,7 +16,9 @@ class MadarPanel extends StatelessWidget {
 
   final Widget child;
   final EdgeInsetsGeometry padding;
-  final BorderRadiusGeometry radius;
+
+  /// The released design's card corners when nothing else is asked for.
+  final BorderRadiusGeometry? radius;
   final Color? color;
   final Gradient? gradient;
   final VoidCallback? onTap;
@@ -22,6 +26,7 @@ class MadarPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final radius = this.radius ?? context.corners(18);
     // The design's card: flat white (or the night surface) under a hairline,
     // without shadows.
     return Material(

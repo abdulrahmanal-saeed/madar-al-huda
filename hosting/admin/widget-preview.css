@@ -1,0 +1,19 @@
+/* M5-05: the Android widget as packaged: res/layout/ayah_widget.xml and res/values(-night)/widget_colors.xml. campaign_surfaces_test.php keeps the two the same. */
+.widget-preview { margin-block-start: 1.5rem; padding-block-start: 1rem; border-block-start: 1px solid var(--line); }
+.widget-row { display: flex; flex-wrap: wrap; gap: .75rem; }
+.widget-row figure { margin: 0; inline-size: 270px; max-inline-size: 100%; }
+.widget-row figcaption { font-size: .875rem; margin-block-start: .35rem; }
+.widget-card { box-sizing: border-box; block-size: 160px; padding: 18px; border-radius: 28px; display: flex; flex-direction: column; overflow: hidden; }
+.widget-card p { margin: 0; color: inherit; max-inline-size: none; }
+.widget-card .widget-tag { align-self: flex-start; max-inline-size: 85%; padding: 4px 12px; border-radius: 12px; font-size: 12px; font-weight: 700; line-height: 1.4; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.widget-card .widget-verse { flex: 1; min-block-size: 0; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; margin-block: 6px; text-align: center; font-family: serif; font-size: 18px; line-height: 1.35; }
+.widget-card .widget-hint { font-size: 12px; line-height: 1.4; }
+.widget-violet { background: linear-gradient(135deg, #4A35B5, #2C2273); color: #FFFFFF; }
+.widget-violet .widget-tag { background: rgb(255 127 92 / 22%); color: #FFD2C4; }
+.widget-violet .widget-hint { color: #CFC8F2; }
+.widget-light { background: #FFFFFF; color: #1B1530; border: 1px solid #E7E1F6; }
+.widget-light .widget-tag { background: #F7D8CF; color: #7A2A17; }
+.widget-light .widget-hint { color: #5F5980; }
+.widget-dark { background: #1E1A2E; color: #F3F0FA; }
+.widget-dark .widget-tag { background: rgb(255 127 92 / 20%); color: #FFC3B1; }
+.widget-dark .widget-hint { color: #A9A3C6; }

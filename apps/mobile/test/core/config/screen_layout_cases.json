@@ -1,0 +1,8023 @@
+{
+ "layouts": [
+  {
+   "name": "original arrangement",
+   "screen": "home",
+   "ok": true,
+   "blocks": null
+  },
+  {
+   "name": "header alone",
+   "screen": "home",
+   "ok": true,
+   "blocks": [
+    {
+     "id": "header",
+     "type": "header",
+     "visible": true,
+     "title": {
+      "ar": "",
+      "en": ""
+     },
+     "body": {
+      "ar": "",
+      "en": ""
+     },
+     "icon": null,
+     "surface": "none",
+     "columns": 1,
+     "when": null,
+     "target": null,
+     "asset": null,
+     "crop": "center",
+     "items": []
+    }
+   ]
+  },
+  {
+   "name": "ramadan example",
+   "screen": "home",
+   "ok": true,
+   "blocks": [
+    {
+     "id": "header",
+     "type": "header",
+     "visible": true,
+     "title": {
+      "ar": "",
+      "en": ""
+     },
+     "body": {
+      "ar": "",
+      "en": ""
+     },
+     "icon": null,
+     "surface": "none",
+     "columns": 1,
+     "when": null,
+     "target": null,
+     "asset": null,
+     "crop": "center",
+     "items": []
+    },
+    {
+     "id": "campaign",
+     "type": "campaign",
+     "visible": true,
+     "title": {
+      "ar": "",
+      "en": ""
+     },
+     "body": {
+      "ar": "",
+      "en": ""
+     },
+     "icon": null,
+     "surface": "none",
+     "columns": 1,
+     "when": null,
+     "target": null,
+     "asset": null,
+     "crop": "center",
+     "items": []
+    },
+    {
+     "id": "ramadan",
+     "type": "ramadan",
+     "visible": true,
+     "title": {
+      "ar": "",
+      "en": ""
+     },
+     "body": {
+      "ar": "",
+      "en": ""
+     },
+     "icon": null,
+     "surface": "none",
+     "columns": 1,
+     "when": null,
+     "target": null,
+     "asset": null,
+     "crop": "center",
+     "items": []
+    },
+    {
+     "id": "j",
+     "type": "journey",
+     "visible": true,
+     "title": {
+      "ar": "",
+      "en": ""
+     },
+     "body": {
+      "ar": "",
+      "en": ""
+     },
+     "icon": null,
+     "surface": "none",
+     "columns": 1,
+     "when": null,
+     "target": "/journeys/ramadan-30",
+     "asset": null,
+     "crop": "center",
+     "items": []
+    },
+    {
+     "id": "k",
+     "type": "khatma",
+     "visible": true,
+     "title": {
+      "ar": "",
+      "en": ""
+     },
+     "body": {
+      "ar": "",
+      "en": ""
+     },
+     "icon": null,
+     "surface": "none",
+     "columns": 1,
+     "when": null,
+     "target": null,
+     "asset": null,
+     "crop": "center",
+     "items": []
+    },
+    {
+     "id": "r",
+     "type": "row",
+     "visible": true,
+     "title": {
+      "ar": "",
+      "en": ""
+     },
+     "body": {
+      "ar": "",
+      "en": ""
+     },
+     "icon": null,
+     "surface": "none",
+     "columns": 2,
+     "when": null,
+     "target": null,
+     "asset": null,
+     "crop": "center",
+     "items": [
+      {
+       "id": "q",
+       "type": "link",
+       "visible": true,
+       "title": {
+        "ar": "القرآن",
+        "en": "Quran"
+       },
+       "body": {
+        "ar": "",
+        "en": ""
+       },
+       "icon": "menu_book",
+       "surface": "none",
+       "columns": 1,
+       "when": null,
+       "target": "/quran",
+       "asset": null,
+       "crop": "center",
+       "items": []
+      },
+      {
+       "id": "a",
+       "type": "link",
+       "visible": true,
+       "title": {
+        "ar": "الأذكار",
+        "en": "Adhkar"
+       },
+       "body": {
+        "ar": "",
+        "en": ""
+       },
+       "icon": "wb_twilight",
+       "surface": "none",
+       "columns": 1,
+       "when": null,
+       "target": "/worship/adhkar",
+       "asset": null,
+       "crop": "center",
+       "items": []
+      }
+     ]
+    },
+    {
+     "id": "l",
+     "type": "lessons",
+     "visible": true,
+     "title": {
+      "ar": "دروس مميزة",
+      "en": "Featured lessons"
+     },
+     "body": {
+      "ar": "",
+      "en": ""
+     },
+     "icon": null,
+     "surface": "none",
+     "columns": 1,
+     "when": null,
+     "target": null,
+     "asset": null,
+     "crop": "center",
+     "items": [
+      {
+       "id": "l1",
+       "type": "lesson",
+       "visible": true,
+       "title": {
+        "ar": "",
+        "en": ""
+       },
+       "body": {
+        "ar": "",
+        "en": ""
+       },
+       "icon": null,
+       "surface": "none",
+       "columns": 1,
+       "when": null,
+       "target": "/academy/lesson/A1-L01",
+       "asset": null,
+       "crop": "center",
+       "items": []
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "empty",
+   "screen": "home",
+   "ok": false,
+   "blocks": []
+  },
+  {
+   "name": "no header",
+   "screen": "home",
+   "ok": false,
+   "blocks": [
+    {
+     "id": "p",
+     "type": "prayer",
+     "visible": true,
+     "title": {
+      "ar": "",
+      "en": ""
+     },
+     "body": {
+      "ar": "",
+      "en": ""
+     },
+     "icon": null,
+     "surface": "none",
+     "columns": 1,
+     "when": null,
+     "target": null,
+     "asset": null,
+     "crop": "center",
+     "items": []
+    }
+   ]
+  },
+  {
+   "name": "hidden header",
+   "screen": "home",
+   "ok": false,
+   "blocks": [
+    {
+     "id": "header",
+     "type": "header",
+     "visible": false,
+     "title": {
+      "ar": "",
+      "en": ""
+     },
+     "body": {
+      "ar": "",
+      "en": ""
+     },
+     "icon": null,
+     "surface": "none",
+     "columns": 1,
+     "when": null,
+     "target": null,
+     "asset": null,
+     "crop": "center",
+     "items": []
+    }
+   ]
+  },
+  {
+   "name": "header with a condition",
+   "screen": "home",
+   "ok": false,
+   "blocks": [
+    {
+     "id": "header",
+     "type": "header",
+     "visible": true,
+     "title": {
+      "ar": "",
+      "en": ""
+     },
+     "body": {
+      "ar": "",
+      "en": ""
+     },
+     "icon": null,
+     "surface": "none",
+     "columns": 1,
+     "when": {
+      "season": "ramadan",
+      "weekdays": [],
+      "from": null,
+      "to": null
+     },
+     "target": null,
+     "asset": null,
+     "crop": "center",
+     "items": []
+    }
+   ]
+  },
+  {
+   "name": "two headers",
+   "screen": "home",
+   "ok": false,
+   "blocks": [
+    {
+     "id": "header",
+     "type": "header",
+     "visible": true,
+     "title": {
+      "ar": "",
+      "en": ""
+     },
+     "body": {
+      "ar": "",
+      "en": ""
+     },
+     "icon": null,
+     "surface": "none",
+     "columns": 1,
+     "when": null,
+     "target": null,
+     "asset": null,
+     "crop": "center",
+     "items": []
+    },
+    {
+     "id": "h2",
+     "type": "header",
+     "visible": true,
+     "title": {
+      "ar": "",
+      "en": ""
+     },
+     "body": {
+      "ar": "",
+      "en": ""
+     },
+     "icon": null,
+     "surface": "none",
+     "columns": 1,
+     "when": null,
+     "target": null,
+     "asset": null,
+     "crop": "center",
+     "items": []
+    }
+   ]
+  },
+  {
+   "name": "quick access twice",
+   "screen": "home",
+   "ok": true,
+   "blocks": [
+    {
+     "id": "header",
+     "type": "header",
+     "visible": true,
+     "title": {
+      "ar": "",
+      "en": ""
+     },
+     "body": {
+      "ar": "",
+      "en": ""
+     },
+     "icon": null,
+     "surface": "none",
+     "columns": 1,
+     "when": null,
+     "target": null,
+     "asset": null,
+     "crop": "center",
+     "items": []
+    },
+    {
+     "id": "q1",
+     "type": "quick_access",
+     "visible": true,
+     "title": {
+      "ar": "",
+      "en": ""
+     },
+     "body": {
+      "ar": "",
+      "en": ""
+     },
+     "icon": null,
+     "surface": "none",
+     "columns": 1,
+     "when": null,
+     "target": null,
+     "asset": null,
+     "crop": "center",
+     "items": []
+    },
+    {
+     "id": "q2",
+     "type": "quick_access",
+     "visible": true,
+     "title": {
+      "ar": "",
+      "en": ""
+     },
+     "body": {
+      "ar": "",
+      "en": ""
+     },
+     "icon": null,
+     "surface": "none",
+     "columns": 1,
+     "when": null,
+     "target": null,
+     "asset": null,
+     "crop": "center",
+     "items": []
+    }
+   ]
+  },
+  {
+   "name": "quick access three times",
+   "screen": "home",
+   "ok": false,
+   "blocks": [
+    {
+     "id": "header",
+     "type": "header",
+     "visible": true,
+     "title": {
+      "ar": "",
+      "en": ""
+     },
+     "body": {
+      "ar": "",
+      "en": ""
+     },
+     "icon": null,
+     "surface": "none",
+     "columns": 1,
+     "when": null,
+     "target": null,
+     "asset": null,
+     "crop": "center",
+     "items": []
+    },
+    {
+     "id": "q0",
+     "type": "quick_access",
+     "visible": true,
+     "title": {
+      "ar": "",
+      "en": ""
+     },
+     "body": {
+      "ar": "",
+      "en": ""
+     },
+     "icon": null,
+     "surface": "none",
+     "columns": 1,
+     "when": null,
+     "target": null,
+     "asset": null,
+     "crop": "center",
+     "items": []
+    },
+    {
+     "id": "q1",
+     "type": "quick_access",
+     "visible": true,
+     "title": {
+      "ar": "",
+      "en": ""
+     },
+     "body": {
+      "ar": "",
+      "en": ""
+     },
+     "icon": null,
+     "surface": "none",
+     "columns": 1,
+     "when": null,
+     "target": null,
+     "asset": null,
+     "crop": "center",
+     "items": []
+    },
+    {
+     "id": "q2",
+     "type": "quick_access",
+     "visible": true,
+     "title": {
+      "ar": "",
+      "en": ""
+     },
+     "body": {
+      "ar": "",
+      "en": ""
+     },
+     "icon": null,
+     "surface": "none",
+     "columns": 1,
+     "when": null,
+     "target": null,
+     "asset": null,
+     "crop": "center",
+     "items": []
+    }
+   ]
+  },
+  {
+   "name": "repeated id",
+   "screen": "home",
+   "ok": false,
+   "blocks": [
+    {
+     "id": "header",
+     "type": "header",
+     "visible": true,
+     "title": {
+      "ar": "",
+      "en": ""
+     },
+     "body": {
+      "ar": "",
+      "en": ""
+     },
+     "icon": null,
+     "surface": "none",
+     "columns": 1,
+     "when": null,
+     "target": null,
+     "asset": null,
+     "crop": "center",
+     "items": []
+    },
+    {
+     "id": "x",
+     "type": "khatma",
+     "visible": true,
+     "title": {
+      "ar": "",
+      "en": ""
+     },
+     "body": {
+      "ar": "",
+      "en": ""
+     },
+     "icon": null,
+     "surface": "none",
+     "columns": 1,
+     "when": null,
+     "target": null,
+     "asset": null,
+     "crop": "center",
+     "items": []
+    },
+    {
+     "id": "x",
+     "type": "prayer",
+     "visible": true,
+     "title": {
+      "ar": "",
+      "en": ""
+     },
+     "body": {
+      "ar": "",
+      "en": ""
+     },
+     "icon": null,
+     "surface": "none",
+     "columns": 1,
+     "when": null,
+     "target": null,
+     "asset": null,
+     "crop": "center",
+     "items": []
+    }
+   ]
+  },
+  {
+   "name": "repeated id inside",
+   "screen": "home",
+   "ok": false,
+   "blocks": [
+    {
+     "id": "header",
+     "type": "header",
+     "visible": true,
+     "title": {
+      "ar": "",
+      "en": ""
+     },
+     "body": {
+      "ar": "",
+      "en": ""
+     },
+     "icon": null,
+     "surface": "none",
+     "columns": 1,
+     "when": null,
+     "target": null,
+     "asset": null,
+     "crop": "center",
+     "items": []
+    },
+    {
+     "id": "g",
+     "type": "grid",
+     "visible": true,
+     "title": {
+      "ar": "",
+      "en": ""
+     },
+     "body": {
+      "ar": "",
+      "en": ""
+     },
+     "icon": null,
+     "surface": "none",
+     "columns": 2,
+     "when": null,
+     "target": null,
+     "asset": null,
+     "crop": "center",
+     "items": [
+      {
+       "id": "header",
+       "type": "link",
+       "visible": true,
+       "title": {
+        "ar": "القرآن",
+        "en": "Quran"
+       },
+       "body": {
+        "ar": "",
+        "en": ""
+       },
+       "icon": "menu_book",
+       "surface": "none",
+       "columns": 1,
+       "when": null,
+       "target": "/quran",
+       "asset": null,
+       "crop": "center",
+       "items": []
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "unknown block",
+   "screen": "home",
+   "ok": false,
+   "blocks": [
+    {
+     "id": "header",
+     "type": "header",
+     "visible": true,
+     "title": {
+      "ar": "",
+      "en": ""
+     },
+     "body": {
+      "ar": "",
+      "en": ""
+     },
+     "icon": null,
+     "surface": "none",
+     "columns": 1,
+     "when": null,
+     "target": null,
+     "asset": null,
+     "crop": "center",
+     "items": []
+    },
+    {
+     "id": "v",
+     "type": "video",
+     "visible": true,
+     "title": {
+      "ar": "",
+      "en": ""
+     },
+     "body": {
+      "ar": "",
+      "en": ""
+     },
+     "icon": null,
+     "surface": "none",
+     "columns": 1,
+     "when": null,
+     "target": null,
+     "asset": null,
+     "crop": "center",
+     "items": []
+    }
+   ]
+  },
+  {
+   "name": "main belongs to other screens",
+   "screen": "home",
+   "ok": false,
+   "blocks": [
+    {
+     "id": "header",
+     "type": "header",
+     "visible": true,
+     "title": {
+      "ar": "",
+      "en": ""
+     },
+     "body": {
+      "ar": "",
+      "en": ""
+     },
+     "icon": null,
+     "surface": "none",
+     "columns": 1,
+     "when": null,
+     "target": null,
+     "asset": null,
+     "crop": "center",
+     "items": []
+    },
+    {
+     "id": "main",
+     "type": "main",
+     "visible": true,
+     "title": {
+      "ar": "",
+      "en": ""
+     },
+     "body": {
+      "ar": "",
+      "en": ""
+     },
+     "icon": null,
+     "surface": "none",
+     "columns": 1,
+     "when": null,
+     "target": null,
+     "asset": null,
+     "crop": "center",
+     "items": []
+    }
+   ]
+  },
+  {
+   "name": "home part on another screen",
+   "screen": "library",
+   "ok": false,
+   "blocks": [
+    {
+     "id": "main",
+     "type": "main",
+     "visible": true,
+     "title": {
+      "ar": "",
+      "en": ""
+     },
+     "body": {
+      "ar": "",
+      "en": ""
+     },
+     "icon": null,
+     "surface": "none",
+     "columns": 1,
+     "when": null,
+     "target": null,
+     "asset": null,
+     "crop": "center",
+     "items": []
+    },
+    {
+     "id": "p",
+     "type": "prayer",
+     "visible": true,
+     "title": {
+      "ar": "",
+      "en": ""
+     },
+     "body": {
+      "ar": "",
+      "en": ""
+     },
+     "icon": null,
+     "surface": "none",
+     "columns": 1,
+     "when": null,
+     "target": null,
+     "asset": null,
+     "crop": "center",
+     "items": []
+    }
+   ]
+  },
+  {
+   "name": "main alone in library",
+   "screen": "library",
+   "ok": true,
+   "blocks": [
+    {
+     "id": "main",
+     "type": "main",
+     "visible": true,
+     "title": {
+      "ar": "",
+      "en": ""
+     },
+     "body": {
+      "ar": "",
+      "en": ""
+     },
+     "icon": null,
+     "surface": "none",
+     "columns": 1,
+     "when": null,
+     "target": null,
+     "asset": null,
+     "crop": "center",
+     "items": []
+    }
+   ]
+  },
+  {
+   "name": "main alone in worship",
+   "screen": "worship",
+   "ok": true,
+   "blocks": [
+    {
+     "id": "main",
+     "type": "main",
+     "visible": true,
+     "title": {
+      "ar": "",
+      "en": ""
+     },
+     "body": {
+      "ar": "",
+      "en": ""
+     },
+     "icon": null,
+     "surface": "none",
+     "columns": 1,
+     "when": null,
+     "target": null,
+     "asset": null,
+     "crop": "center",
+     "items": []
+    }
+   ]
+  },
+  {
+   "name": "main alone in academy",
+   "screen": "academy",
+   "ok": true,
+   "blocks": [
+    {
+     "id": "main",
+     "type": "main",
+     "visible": true,
+     "title": {
+      "ar": "",
+      "en": ""
+     },
+     "body": {
+      "ar": "",
+      "en": ""
+     },
+     "icon": null,
+     "surface": "none",
+     "columns": 1,
+     "when": null,
+     "target": null,
+     "asset": null,
+     "crop": "center",
+     "items": []
+    }
+   ]
+  },
+  {
+   "name": "library without its content",
+   "screen": "library",
+   "ok": false,
+   "blocks": [
+    {
+     "id": "q",
+     "type": "link",
+     "visible": true,
+     "title": {
+      "ar": "القرآن",
+      "en": "Quran"
+     },
+     "body": {
+      "ar": "",
+      "en": ""
+     },
+     "icon": "menu_book",
+     "surface": "none",
+     "columns": 1,
+     "when": null,
+     "target": "/quran",
+     "asset": null,
+     "crop": "center",
+     "items": []
+    }
+   ]
+  },
+  {
+   "name": "library around its content",
+   "screen": "library",
+   "ok": true,
+   "blocks": [
+    {
+     "id": "t",
+     "type": "banner",
+     "visible": true,
+     "title": {
+      "ar": "جديد",
+      "en": "New"
+     },
+     "body": {
+      "ar": "",
+      "en": ""
+     },
+     "icon": null,
+     "surface": "none",
+     "columns": 1,
+     "when": null,
+     "target": "/library/names",
+     "asset": null,
+     "crop": "center",
+     "items": []
+    },
+    {
+     "id": "main",
+     "type": "main",
+     "visible": true,
+     "title": {
+      "ar": "",
+      "en": ""
+     },
+     "body": {
+      "ar": "",
+      "en": ""
+     },
+     "icon": null,
+     "surface": "none",
+     "columns": 1,
+     "when": null,
+     "target": null,
+     "asset": null,
+     "crop": "center",
+     "items": []
+    },
+    {
+     "id": "g",
+     "type": "grid",
+     "visible": true,
+     "title": {
+      "ar": "",
+      "en": ""
+     },
+     "body": {
+      "ar": "",
+      "en": ""
+     },
+     "icon": null,
+     "surface": "none",
+     "columns": 3,
+     "when": null,
+     "target": null,
+     "asset": null,
+     "crop": "center",
+     "items": [
+      {
+       "id": "q",
+       "type": "link",
+       "visible": true,
+       "title": {
+        "ar": "القرآن",
+        "en": "Quran"
+       },
+       "body": {
+        "ar": "",
+        "en": ""
+       },
+       "icon": "menu_book",
+       "surface": "none",
+       "columns": 1,
+       "when": null,
+       "target": "/quran",
+       "asset": null,
+       "crop": "center",
+       "items": []
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "campaign banners on another screen",
+   "screen": "worship",
+   "ok": false,
+   "blocks": [
+    {
+     "id": "main",
+     "type": "main",
+     "visible": true,
+     "title": {
+      "ar": "",
+      "en": ""
+     },
+     "body": {
+      "ar": "",
+      "en": ""
+     },
+     "icon": null,
+     "surface": "none",
+     "columns": 1,
+     "when": null,
+     "target": null,
+     "asset": null,
+     "crop": "center",
+     "items": []
+    },
+    {
+     "id": "c",
+     "type": "campaign",
+     "visible": true,
+     "title": {
+      "ar": "",
+      "en": ""
+     },
+     "body": {
+      "ar": "",
+      "en": ""
+     },
+     "icon": null,
+     "surface": "none",
+     "columns": 1,
+     "when": null,
+     "target": null,
+     "asset": null,
+     "crop": "center",
+     "items": []
+    }
+   ]
+  },
+  {
+   "name": "lesson at the top",
+   "screen": "home",
+   "ok": false,
+   "blocks": [
+    {
+     "id": "header",
+     "type": "header",
+     "visible": true,
+     "title": {
+      "ar": "",
+      "en": ""
+     },
+     "body": {
+      "ar": "",
+      "en": ""
+     },
+     "icon": null,
+     "surface": "none",
+     "columns": 1,
+     "when": null,
+     "target": null,
+     "asset": null,
+     "crop": "center",
+     "items": []
+    },
+    {
+     "id": "l",
+     "type": "lesson",
+     "visible": true,
+     "title": {
+      "ar": "",
+      "en": ""
+     },
+     "body": {
+      "ar": "",
+      "en": ""
+     },
+     "icon": null,
+     "surface": "none",
+     "columns": 1,
+     "when": null,
+     "target": "/academy/lesson/A1-L01",
+     "asset": null,
+     "crop": "center",
+     "items": []
+    }
+   ]
+  },
+  {
+   "name": "twenty sections",
+   "screen": "home",
+   "ok": true,
+   "blocks": [
+    {
+     "id": "header",
+     "type": "header",
+     "visible": true,
+     "title": {
+      "ar": "",
+      "en": ""
+     },
+     "body": {
+      "ar": "",
+      "en": ""
+     },
+     "icon": null,
+     "surface": "none",
+     "columns": 1,
+     "when": null,
+     "target": null,
+     "asset": null,
+     "crop": "center",
+     "items": []
+    },
+    {
+     "id": "l0",
+     "type": "link",
+     "visible": true,
+     "title": {
+      "ar": "القرآن",
+      "en": "Quran"
+     },
+     "body": {
+      "ar": "",
+      "en": ""
+     },
+     "icon": "menu_book",
+     "surface": "none",
+     "columns": 1,
+     "when": null,
+     "target": "/quran",
+     "asset": null,
+     "crop": "center",
+     "items": []
+    },
+    {
+     "id": "l1",
+     "type": "link",
+     "visible": true,
+     "title": {
+      "ar": "القرآن",
+      "en": "Quran"
+     },
+     "body": {
+      "ar": "",
+      "en": ""
+     },
+     "icon": "menu_book",
+     "surface": "none",
+     "columns": 1,
+     "when": null,
+     "target": "/quran",
+     "asset": null,
+     "crop": "center",
+     "items": []
+    },
+    {
+     "id": "l2",
+     "type": "link",
+     "visible": true,
+     "title": {
+      "ar": "القرآن",
+      "en": "Quran"
+     },
+     "body": {
+      "ar": "",
+      "en": ""
+     },
+     "icon": "menu_book",
+     "surface": "none",
+     "columns": 1,
+     "when": null,
+     "target": "/quran",
+     "asset": null,
+     "crop": "center",
+     "items": []
+    },
+    {
+     "id": "l3",
+     "type": "link",
+     "visible": true,
+     "title": {
+      "ar": "القرآن",
+      "en": "Quran"
+     },
+     "body": {
+      "ar": "",
+      "en": ""
+     },
+     "icon": "menu_book",
+     "surface": "none",
+     "columns": 1,
+     "when": null,
+     "target": "/quran",
+     "asset": null,
+     "crop": "center",
+     "items": []
+    },
+    {
+     "id": "l4",
+     "type": "link",
+     "visible": true,
+     "title": {
+      "ar": "القرآن",
+      "en": "Quran"
+     },
+     "body": {
+      "ar": "",
+      "en": ""
+     },
+     "icon": "menu_book",
+     "surface": "none",
+     "columns": 1,
+     "when": null,
+     "target": "/quran",
+     "asset": null,
+     "crop": "center",
+     "items": []
+    },
+    {
+     "id": "l5",
+     "type": "link",
+     "visible": true,
+     "title": {
+      "ar": "القرآن",
+      "en": "Quran"
+     },
+     "body": {
+      "ar": "",
+      "en": ""
+     },
+     "icon": "menu_book",
+     "surface": "none",
+     "columns": 1,
+     "when": null,
+     "target": "/quran",
+     "asset": null,
+     "crop": "center",
+     "items": []
+    },
+    {
+     "id": "l6",
+     "type": "link",
+     "visible": true,
+     "title": {
+      "ar": "القرآن",
+      "en": "Quran"
+     },
+     "body": {
+      "ar": "",
+      "en": ""
+     },
+     "icon": "menu_book",
+     "surface": "none",
+     "columns": 1,
+     "when": null,
+     "target": "/quran",
+     "asset": null,
+     "crop": "center",
+     "items": []
+    },
+    {
+     "id": "l7",
+     "type": "link",
+     "visible": true,
+     "title": {
+      "ar": "القرآن",
+      "en": "Quran"
+     },
+     "body": {
+      "ar": "",
+      "en": ""
+     },
+     "icon": "menu_book",
+     "surface": "none",
+     "columns": 1,
+     "when": null,
+     "target": "/quran",
+     "asset": null,
+     "crop": "center",
+     "items": []
+    },
+    {
+     "id": "l8",
+     "type": "link",
+     "visible": true,
+     "title": {
+      "ar": "القرآن",
+      "en": "Quran"
+     },
+     "body": {
+      "ar": "",
+      "en": ""
+     },
+     "icon": "menu_book",
+     "surface": "none",
+     "columns": 1,
+     "when": null,
+     "target": "/quran",
+     "asset": null,
+     "crop": "center",
+     "items": []
+    },
+    {
+     "id": "l9",
+     "type": "link",
+     "visible": true,
+     "title": {
+      "ar": "القرآن",
+      "en": "Quran"
+     },
+     "body": {
+      "ar": "",
+      "en": ""
+     },
+     "icon": "menu_book",
+     "surface": "none",
+     "columns": 1,
+     "when": null,
+     "target": "/quran",
+     "asset": null,
+     "crop": "center",
+     "items": []
+    },
+    {
+     "id": "l10",
+     "type": "link",
+     "visible": true,
+     "title": {
+      "ar": "القرآن",
+      "en": "Quran"
+     },
+     "body": {
+      "ar": "",
+      "en": ""
+     },
+     "icon": "menu_book",
+     "surface": "none",
+     "columns": 1,
+     "when": null,
+     "target": "/quran",
+     "asset": null,
+     "crop": "center",
+     "items": []
+    },
+    {
+     "id": "l11",
+     "type": "link",
+     "visible": true,
+     "title": {
+      "ar": "القرآن",
+      "en": "Quran"
+     },
+     "body": {
+      "ar": "",
+      "en": ""
+     },
+     "icon": "menu_book",
+     "surface": "none",
+     "columns": 1,
+     "when": null,
+     "target": "/quran",
+     "asset": null,
+     "crop": "center",
+     "items": []
+    },
+    {
+     "id": "l12",
+     "type": "link",
+     "visible": true,
+     "title": {
+      "ar": "القرآن",
+      "en": "Quran"
+     },
+     "body": {
+      "ar": "",
+      "en": ""
+     },
+     "icon": "menu_book",
+     "surface": "none",
+     "columns": 1,
+     "when": null,
+     "target": "/quran",
+     "asset": null,
+     "crop": "center",
+     "items": []
+    },
+    {
+     "id": "l13",
+     "type": "link",
+     "visible": true,
+     "title": {
+      "ar": "القرآن",
+      "en": "Quran"
+     },
+     "body": {
+      "ar": "",
+      "en": ""
+     },
+     "icon": "menu_book",
+     "surface": "none",
+     "columns": 1,
+     "when": null,
+     "target": "/quran",
+     "asset": null,
+     "crop": "center",
+     "items": []
+    },
+    {
+     "id": "l14",
+     "type": "link",
+     "visible": true,
+     "title": {
+      "ar": "القرآن",
+      "en": "Quran"
+     },
+     "body": {
+      "ar": "",
+      "en": ""
+     },
+     "icon": "menu_book",
+     "surface": "none",
+     "columns": 1,
+     "when": null,
+     "target": "/quran",
+     "asset": null,
+     "crop": "center",
+     "items": []
+    },
+    {
+     "id": "l15",
+     "type": "link",
+     "visible": true,
+     "title": {
+      "ar": "القرآن",
+      "en": "Quran"
+     },
+     "body": {
+      "ar": "",
+      "en": ""
+     },
+     "icon": "menu_book",
+     "surface": "none",
+     "columns": 1,
+     "when": null,
+     "target": "/quran",
+     "asset": null,
+     "crop": "center",
+     "items": []
+    },
+    {
+     "id": "l16",
+     "type": "link",
+     "visible": true,
+     "title": {
+      "ar": "القرآن",
+      "en": "Quran"
+     },
+     "body": {
+      "ar": "",
+      "en": ""
+     },
+     "icon": "menu_book",
+     "surface": "none",
+     "columns": 1,
+     "when": null,
+     "target": "/quran",
+     "asset": null,
+     "crop": "center",
+     "items": []
+    },
+    {
+     "id": "l17",
+     "type": "link",
+     "visible": true,
+     "title": {
+      "ar": "القرآن",
+      "en": "Quran"
+     },
+     "body": {
+      "ar": "",
+      "en": ""
+     },
+     "icon": "menu_book",
+     "surface": "none",
+     "columns": 1,
+     "when": null,
+     "target": "/quran",
+     "asset": null,
+     "crop": "center",
+     "items": []
+    },
+    {
+     "id": "l18",
+     "type": "link",
+     "visible": true,
+     "title": {
+      "ar": "القرآن",
+      "en": "Quran"
+     },
+     "body": {
+      "ar": "",
+      "en": ""
+     },
+     "icon": "menu_book",
+     "surface": "none",
+     "columns": 1,
+     "when": null,
+     "target": "/quran",
+     "asset": null,
+     "crop": "center",
+     "items": []
+    }
+   ]
+  },
+  {
+   "name": "twenty-one sections",
+   "screen": "home",
+   "ok": false,
+   "blocks": [
+    {
+     "id": "header",
+     "type": "header",
+     "visible": true,
+     "title": {
+      "ar": "",
+      "en": ""
+     },
+     "body": {
+      "ar": "",
+      "en": ""
+     },
+     "icon": null,
+     "surface": "none",
+     "columns": 1,
+     "when": null,
+     "target": null,
+     "asset": null,
+     "crop": "center",
+     "items": []
+    },
+    {
+     "id": "l0",
+     "type": "link",
+     "visible": true,
+     "title": {
+      "ar": "القرآن",
+      "en": "Quran"
+     },
+     "body": {
+      "ar": "",
+      "en": ""
+     },
+     "icon": "menu_book",
+     "surface": "none",
+     "columns": 1,
+     "when": null,
+     "target": "/quran",
+     "asset": null,
+     "crop": "center",
+     "items": []
+    },
+    {
+     "id": "l1",
+     "type": "link",
+     "visible": true,
+     "title": {
+      "ar": "القرآن",
+      "en": "Quran"
+     },
+     "body": {
+      "ar": "",
+      "en": ""
+     },
+     "icon": "menu_book",
+     "surface": "none",
+     "columns": 1,
+     "when": null,
+     "target": "/quran",
+     "asset": null,
+     "crop": "center",
+     "items": []
+    },
+    {
+     "id": "l2",
+     "type": "link",
+     "visible": true,
+     "title": {
+      "ar": "القرآن",
+      "en": "Quran"
+     },
+     "body": {
+      "ar": "",
+      "en": ""
+     },
+     "icon": "menu_book",
+     "surface": "none",
+     "columns": 1,
+     "when": null,
+     "target": "/quran",
+     "asset": null,
+     "crop": "center",
+     "items": []
+    },
+    {
+     "id": "l3",
+     "type": "link",
+     "visible": true,
+     "title": {
+      "ar": "القرآن",
+      "en": "Quran"
+     },
+     "body": {
+      "ar": "",
+      "en": ""
+     },
+     "icon": "menu_book",
+     "surface": "none",
+     "columns": 1,
+     "when": null,
+     "target": "/quran",
+     "asset": null,
+     "crop": "center",
+     "items": []
+    },
+    {
+     "id": "l4",
+     "type": "link",
+     "visible": true,
+     "title": {
+      "ar": "القرآن",
+      "en": "Quran"
+     },
+     "body": {
+      "ar": "",
+      "en": ""
+     },
+     "icon": "menu_book",
+     "surface": "none",
+     "columns": 1,
+     "when": null,
+     "target": "/quran",
+     "asset": null,
+     "crop": "center",
+     "items": []
+    },
+    {
+     "id": "l5",
+     "type": "link",
+     "visible": true,
+     "title": {
+      "ar": "القرآن",
+      "en": "Quran"
+     },
+     "body": {
+      "ar": "",
+      "en": ""
+     },
+     "icon": "menu_book",
+     "surface": "none",
+     "columns": 1,
+     "when": null,
+     "target": "/quran",
+     "asset": null,
+     "crop": "center",
+     "items": []
+    },
+    {
+     "id": "l6",
+     "type": "link",
+     "visible": true,
+     "title": {
+      "ar": "القرآن",
+      "en": "Quran"
+     },
+     "body": {
+      "ar": "",
+      "en": ""
+     },
+     "icon": "menu_book",
+     "surface": "none",
+     "columns": 1,
+     "when": null,
+     "target": "/quran",
+     "asset": null,
+     "crop": "center",
+     "items": []
+    },
+    {
+     "id": "l7",
+     "type": "link",
+     "visible": true,
+     "title": {
+      "ar": "القرآن",
+      "en": "Quran"
+     },
+     "body": {
+      "ar": "",
+      "en": ""
+     },
+     "icon": "menu_book",
+     "surface": "none",
+     "columns": 1,
+     "when": null,
+     "target": "/quran",
+     "asset": null,
+     "crop": "center",
+     "items": []
+    },
+    {
+     "id": "l8",
+     "type": "link",
+     "visible": true,
+     "title": {
+      "ar": "القرآن",
+      "en": "Quran"
+     },
+     "body": {
+      "ar": "",
+      "en": ""
+     },
+     "icon": "menu_book",
+     "surface": "none",
+     "columns": 1,
+     "when": null,
+     "target": "/quran",
+     "asset": null,
+     "crop": "center",
+     "items": []
+    },
+    {
+     "id": "l9",
+     "type": "link",
+     "visible": true,
+     "title": {
+      "ar": "القرآن",
+      "en": "Quran"
+     },
+     "body": {
+      "ar": "",
+      "en": ""
+     },
+     "icon": "menu_book",
+     "surface": "none",
+     "columns": 1,
+     "when": null,
+     "target": "/quran",
+     "asset": null,
+     "crop": "center",
+     "items": []
+    },
+    {
+     "id": "l10",
+     "type": "link",
+     "visible": true,
+     "title": {
+      "ar": "القرآن",
+      "en": "Quran"
+     },
+     "body": {
+      "ar": "",
+      "en": ""
+     },
+     "icon": "menu_book",
+     "surface": "none",
+     "columns": 1,
+     "when": null,
+     "target": "/quran",
+     "asset": null,
+     "crop": "center",
+     "items": []
+    },
+    {
+     "id": "l11",
+     "type": "link",
+     "visible": true,
+     "title": {
+      "ar": "القرآن",
+      "en": "Quran"
+     },
+     "body": {
+      "ar": "",
+      "en": ""
+     },
+     "icon": "menu_book",
+     "surface": "none",
+     "columns": 1,
+     "when": null,
+     "target": "/quran",
+     "asset": null,
+     "crop": "center",
+     "items": []
+    },
+    {
+     "id": "l12",
+     "type": "link",
+     "visible": true,
+     "title": {
+      "ar": "القرآن",
+      "en": "Quran"
+     },
+     "body": {
+      "ar": "",
+      "en": ""
+     },
+     "icon": "menu_book",
+     "surface": "none",
+     "columns": 1,
+     "when": null,
+     "target": "/quran",
+     "asset": null,
+     "crop": "center",
+     "items": []
+    },
+    {
+     "id": "l13",
+     "type": "link",
+     "visible": true,
+     "title": {
+      "ar": "القرآن",
+      "en": "Quran"
+     },
+     "body": {
+      "ar": "",
+      "en": ""
+     },
+     "icon": "menu_book",
+     "surface": "none",
+     "columns": 1,
+     "when": null,
+     "target": "/quran",
+     "asset": null,
+     "crop": "center",
+     "items": []
+    },
+    {
+     "id": "l14",
+     "type": "link",
+     "visible": true,
+     "title": {
+      "ar": "القرآن",
+      "en": "Quran"
+     },
+     "body": {
+      "ar": "",
+      "en": ""
+     },
+     "icon": "menu_book",
+     "surface": "none",
+     "columns": 1,
+     "when": null,
+     "target": "/quran",
+     "asset": null,
+     "crop": "center",
+     "items": []
+    },
+    {
+     "id": "l15",
+     "type": "link",
+     "visible": true,
+     "title": {
+      "ar": "القرآن",
+      "en": "Quran"
+     },
+     "body": {
+      "ar": "",
+      "en": ""
+     },
+     "icon": "menu_book",
+     "surface": "none",
+     "columns": 1,
+     "when": null,
+     "target": "/quran",
+     "asset": null,
+     "crop": "center",
+     "items": []
+    },
+    {
+     "id": "l16",
+     "type": "link",
+     "visible": true,
+     "title": {
+      "ar": "القرآن",
+      "en": "Quran"
+     },
+     "body": {
+      "ar": "",
+      "en": ""
+     },
+     "icon": "menu_book",
+     "surface": "none",
+     "columns": 1,
+     "when": null,
+     "target": "/quran",
+     "asset": null,
+     "crop": "center",
+     "items": []
+    },
+    {
+     "id": "l17",
+     "type": "link",
+     "visible": true,
+     "title": {
+      "ar": "القرآن",
+      "en": "Quran"
+     },
+     "body": {
+      "ar": "",
+      "en": ""
+     },
+     "icon": "menu_book",
+     "surface": "none",
+     "columns": 1,
+     "when": null,
+     "target": "/quran",
+     "asset": null,
+     "crop": "center",
+     "items": []
+    },
+    {
+     "id": "l18",
+     "type": "link",
+     "visible": true,
+     "title": {
+      "ar": "القرآن",
+      "en": "Quran"
+     },
+     "body": {
+      "ar": "",
+      "en": ""
+     },
+     "icon": "menu_book",
+     "surface": "none",
+     "columns": 1,
+     "when": null,
+     "target": "/quran",
+     "asset": null,
+     "crop": "center",
+     "items": []
+    },
+    {
+     "id": "l19",
+     "type": "link",
+     "visible": true,
+     "title": {
+      "ar": "القرآن",
+      "en": "Quran"
+     },
+     "body": {
+      "ar": "",
+      "en": ""
+     },
+     "icon": "menu_book",
+     "surface": "none",
+     "columns": 1,
+     "when": null,
+     "target": "/quran",
+     "asset": null,
+     "crop": "center",
+     "items": []
+    }
+   ]
+  },
+  {
+   "name": "sixty blocks",
+   "screen": "home",
+   "ok": true,
+   "blocks": [
+    {
+     "id": "header",
+     "type": "header",
+     "visible": true,
+     "title": {
+      "ar": "",
+      "en": ""
+     },
+     "body": {
+      "ar": "",
+      "en": ""
+     },
+     "icon": null,
+     "surface": "none",
+     "columns": 1,
+     "when": null,
+     "target": null,
+     "asset": null,
+     "crop": "center",
+     "items": []
+    },
+    {
+     "id": "g0",
+     "type": "grid",
+     "visible": true,
+     "title": {
+      "ar": "",
+      "en": ""
+     },
+     "body": {
+      "ar": "",
+      "en": ""
+     },
+     "icon": null,
+     "surface": "none",
+     "columns": 2,
+     "when": null,
+     "target": null,
+     "asset": null,
+     "crop": "center",
+     "items": [
+      {
+       "id": "g0-0",
+       "type": "link",
+       "visible": true,
+       "title": {
+        "ar": "القرآن",
+        "en": "Quran"
+       },
+       "body": {
+        "ar": "",
+        "en": ""
+       },
+       "icon": "menu_book",
+       "surface": "none",
+       "columns": 1,
+       "when": null,
+       "target": "/quran",
+       "asset": null,
+       "crop": "center",
+       "items": []
+      },
+      {
+       "id": "g0-1",
+       "type": "link",
+       "visible": true,
+       "title": {
+        "ar": "القرآن",
+        "en": "Quran"
+       },
+       "body": {
+        "ar": "",
+        "en": ""
+       },
+       "icon": "menu_book",
+       "surface": "none",
+       "columns": 1,
+       "when": null,
+       "target": "/quran",
+       "asset": null,
+       "crop": "center",
+       "items": []
+      },
+      {
+       "id": "g0-2",
+       "type": "link",
+       "visible": true,
+       "title": {
+        "ar": "القرآن",
+        "en": "Quran"
+       },
+       "body": {
+        "ar": "",
+        "en": ""
+       },
+       "icon": "menu_book",
+       "surface": "none",
+       "columns": 1,
+       "when": null,
+       "target": "/quran",
+       "asset": null,
+       "crop": "center",
+       "items": []
+      },
+      {
+       "id": "g0-3",
+       "type": "link",
+       "visible": true,
+       "title": {
+        "ar": "القرآن",
+        "en": "Quran"
+       },
+       "body": {
+        "ar": "",
+        "en": ""
+       },
+       "icon": "menu_book",
+       "surface": "none",
+       "columns": 1,
+       "when": null,
+       "target": "/quran",
+       "asset": null,
+       "crop": "center",
+       "items": []
+      },
+      {
+       "id": "g0-4",
+       "type": "link",
+       "visible": true,
+       "title": {
+        "ar": "القرآن",
+        "en": "Quran"
+       },
+       "body": {
+        "ar": "",
+        "en": ""
+       },
+       "icon": "menu_book",
+       "surface": "none",
+       "columns": 1,
+       "when": null,
+       "target": "/quran",
+       "asset": null,
+       "crop": "center",
+       "items": []
+      },
+      {
+       "id": "g0-5",
+       "type": "link",
+       "visible": true,
+       "title": {
+        "ar": "القرآن",
+        "en": "Quran"
+       },
+       "body": {
+        "ar": "",
+        "en": ""
+       },
+       "icon": "menu_book",
+       "surface": "none",
+       "columns": 1,
+       "when": null,
+       "target": "/quran",
+       "asset": null,
+       "crop": "center",
+       "items": []
+      },
+      {
+       "id": "g0-6",
+       "type": "link",
+       "visible": true,
+       "title": {
+        "ar": "القرآن",
+        "en": "Quran"
+       },
+       "body": {
+        "ar": "",
+        "en": ""
+       },
+       "icon": "menu_book",
+       "surface": "none",
+       "columns": 1,
+       "when": null,
+       "target": "/quran",
+       "asset": null,
+       "crop": "center",
+       "items": []
+      },
+      {
+       "id": "g0-7",
+       "type": "link",
+       "visible": true,
+       "title": {
+        "ar": "القرآن",
+        "en": "Quran"
+       },
+       "body": {
+        "ar": "",
+        "en": ""
+       },
+       "icon": "menu_book",
+       "surface": "none",
+       "columns": 1,
+       "when": null,
+       "target": "/quran",
+       "asset": null,
+       "crop": "center",
+       "items": []
+      },
+      {
+       "id": "g0-8",
+       "type": "link",
+       "visible": true,
+       "title": {
+        "ar": "القرآن",
+        "en": "Quran"
+       },
+       "body": {
+        "ar": "",
+        "en": ""
+       },
+       "icon": "menu_book",
+       "surface": "none",
+       "columns": 1,
+       "when": null,
+       "target": "/quran",
+       "asset": null,
+       "crop": "center",
+       "items": []
+      },
+      {
+       "id": "g0-9",
+       "type": "link",
+       "visible": true,
+       "title": {
+        "ar": "القرآن",
+        "en": "Quran"
+       },
+       "body": {
+        "ar": "",
+        "en": ""
+       },
+       "icon": "menu_book",
+       "surface": "none",
+       "columns": 1,
+       "when": null,
+       "target": "/quran",
+       "asset": null,
+       "crop": "center",
+       "items": []
+      },
+      {
+       "id": "g0-10",
+       "type": "link",
+       "visible": true,
+       "title": {
+        "ar": "القرآن",
+        "en": "Quran"
+       },
+       "body": {
+        "ar": "",
+        "en": ""
+       },
+       "icon": "menu_book",
+       "surface": "none",
+       "columns": 1,
+       "when": null,
+       "target": "/quran",
+       "asset": null,
+       "crop": "center",
+       "items": []
+      },
+      {
+       "id": "g0-11",
+       "type": "link",
+       "visible": true,
+       "title": {
+        "ar": "القرآن",
+        "en": "Quran"
+       },
+       "body": {
+        "ar": "",
+        "en": ""
+       },
+       "icon": "menu_book",
+       "surface": "none",
+       "columns": 1,
+       "when": null,
+       "target": "/quran",
+       "asset": null,
+       "crop": "center",
+       "items": []
+      }
+     ]
+    },
+    {
+     "id": "g1",
+     "type": "grid",
+     "visible": true,
+     "title": {
+      "ar": "",
+      "en": ""
+     },
+     "body": {
+      "ar": "",
+      "en": ""
+     },
+     "icon": null,
+     "surface": "none",
+     "columns": 2,
+     "when": null,
+     "target": null,
+     "asset": null,
+     "crop": "center",
+     "items": [
+      {
+       "id": "g1-0",
+       "type": "link",
+       "visible": true,
+       "title": {
+        "ar": "القرآن",
+        "en": "Quran"
+       },
+       "body": {
+        "ar": "",
+        "en": ""
+       },
+       "icon": "menu_book",
+       "surface": "none",
+       "columns": 1,
+       "when": null,
+       "target": "/quran",
+       "asset": null,
+       "crop": "center",
+       "items": []
+      },
+      {
+       "id": "g1-1",
+       "type": "link",
+       "visible": true,
+       "title": {
+        "ar": "القرآن",
+        "en": "Quran"
+       },
+       "body": {
+        "ar": "",
+        "en": ""
+       },
+       "icon": "menu_book",
+       "surface": "none",
+       "columns": 1,
+       "when": null,
+       "target": "/quran",
+       "asset": null,
+       "crop": "center",
+       "items": []
+      },
+      {
+       "id": "g1-2",
+       "type": "link",
+       "visible": true,
+       "title": {
+        "ar": "القرآن",
+        "en": "Quran"
+       },
+       "body": {
+        "ar": "",
+        "en": ""
+       },
+       "icon": "menu_book",
+       "surface": "none",
+       "columns": 1,
+       "when": null,
+       "target": "/quran",
+       "asset": null,
+       "crop": "center",
+       "items": []
+      },
+      {
+       "id": "g1-3",
+       "type": "link",
+       "visible": true,
+       "title": {
+        "ar": "القرآن",
+        "en": "Quran"
+       },
+       "body": {
+        "ar": "",
+        "en": ""
+       },
+       "icon": "menu_book",
+       "surface": "none",
+       "columns": 1,
+       "when": null,
+       "target": "/quran",
+       "asset": null,
+       "crop": "center",
+       "items": []
+      },
+      {
+       "id": "g1-4",
+       "type": "link",
+       "visible": true,
+       "title": {
+        "ar": "القرآن",
+        "en": "Quran"
+       },
+       "body": {
+        "ar": "",
+        "en": ""
+       },
+       "icon": "menu_book",
+       "surface": "none",
+       "columns": 1,
+       "when": null,
+       "target": "/quran",
+       "asset": null,
+       "crop": "center",
+       "items": []
+      },
+      {
+       "id": "g1-5",
+       "type": "link",
+       "visible": true,
+       "title": {
+        "ar": "القرآن",
+        "en": "Quran"
+       },
+       "body": {
+        "ar": "",
+        "en": ""
+       },
+       "icon": "menu_book",
+       "surface": "none",
+       "columns": 1,
+       "when": null,
+       "target": "/quran",
+       "asset": null,
+       "crop": "center",
+       "items": []
+      },
+      {
+       "id": "g1-6",
+       "type": "link",
+       "visible": true,
+       "title": {
+        "ar": "القرآن",
+        "en": "Quran"
+       },
+       "body": {
+        "ar": "",
+        "en": ""
+       },
+       "icon": "menu_book",
+       "surface": "none",
+       "columns": 1,
+       "when": null,
+       "target": "/quran",
+       "asset": null,
+       "crop": "center",
+       "items": []
+      },
+      {
+       "id": "g1-7",
+       "type": "link",
+       "visible": true,
+       "title": {
+        "ar": "القرآن",
+        "en": "Quran"
+       },
+       "body": {
+        "ar": "",
+        "en": ""
+       },
+       "icon": "menu_book",
+       "surface": "none",
+       "columns": 1,
+       "when": null,
+       "target": "/quran",
+       "asset": null,
+       "crop": "center",
+       "items": []
+      },
+      {
+       "id": "g1-8",
+       "type": "link",
+       "visible": true,
+       "title": {
+        "ar": "القرآن",
+        "en": "Quran"
+       },
+       "body": {
+        "ar": "",
+        "en": ""
+       },
+       "icon": "menu_book",
+       "surface": "none",
+       "columns": 1,
+       "when": null,
+       "target": "/quran",
+       "asset": null,
+       "crop": "center",
+       "items": []
+      },
+      {
+       "id": "g1-9",
+       "type": "link",
+       "visible": true,
+       "title": {
+        "ar": "القرآن",
+        "en": "Quran"
+       },
+       "body": {
+        "ar": "",
+        "en": ""
+       },
+       "icon": "menu_book",
+       "surface": "none",
+       "columns": 1,
+       "when": null,
+       "target": "/quran",
+       "asset": null,
+       "crop": "center",
+       "items": []
+      },
+      {
+       "id": "g1-10",
+       "type": "link",
+       "visible": true,
+       "title": {
+        "ar": "القرآن",
+        "en": "Quran"
+       },
+       "body": {
+        "ar": "",
+        "en": ""
+       },
+       "icon": "menu_book",
+       "surface": "none",
+       "columns": 1,
+       "when": null,
+       "target": "/quran",
+       "asset": null,
+       "crop": "center",
+       "items": []
+      },
+      {
+       "id": "g1-11",
+       "type": "link",
+       "visible": true,
+       "title": {
+        "ar": "القرآن",
+        "en": "Quran"
+       },
+       "body": {
+        "ar": "",
+        "en": ""
+       },
+       "icon": "menu_book",
+       "surface": "none",
+       "columns": 1,
+       "when": null,
+       "target": "/quran",
+       "asset": null,
+       "crop": "center",
+       "items": []
+      }
+     ]
+    },
+    {
+     "id": "g2",
+     "type": "grid",
+     "visible": true,
+     "title": {
+      "ar": "",
+      "en": ""
+     },
+     "body": {
+      "ar": "",
+      "en": ""
+     },
+     "icon": null,
+     "surface": "none",
+     "columns": 2,
+     "when": null,
+     "target": null,
+     "asset": null,
+     "crop": "center",
+     "items": [
+      {
+       "id": "g2-0",
+       "type": "link",
+       "visible": true,
+       "title": {
+        "ar": "القرآن",
+        "en": "Quran"
+       },
+       "body": {
+        "ar": "",
+        "en": ""
+       },
+       "icon": "menu_book",
+       "surface": "none",
+       "columns": 1,
+       "when": null,
+       "target": "/quran",
+       "asset": null,
+       "crop": "center",
+       "items": []
+      },
+      {
+       "id": "g2-1",
+       "type": "link",
+       "visible": true,
+       "title": {
+        "ar": "القرآن",
+        "en": "Quran"
+       },
+       "body": {
+        "ar": "",
+        "en": ""
+       },
+       "icon": "menu_book",
+       "surface": "none",
+       "columns": 1,
+       "when": null,
+       "target": "/quran",
+       "asset": null,
+       "crop": "center",
+       "items": []
+      },
+      {
+       "id": "g2-2",
+       "type": "link",
+       "visible": true,
+       "title": {
+        "ar": "القرآن",
+        "en": "Quran"
+       },
+       "body": {
+        "ar": "",
+        "en": ""
+       },
+       "icon": "menu_book",
+       "surface": "none",
+       "columns": 1,
+       "when": null,
+       "target": "/quran",
+       "asset": null,
+       "crop": "center",
+       "items": []
+      },
+      {
+       "id": "g2-3",
+       "type": "link",
+       "visible": true,
+       "title": {
+        "ar": "القرآن",
+        "en": "Quran"
+       },
+       "body": {
+        "ar": "",
+        "en": ""
+       },
+       "icon": "menu_book",
+       "surface": "none",
+       "columns": 1,
+       "when": null,
+       "target": "/quran",
+       "asset": null,
+       "crop": "center",
+       "items": []
+      },
+      {
+       "id": "g2-4",
+       "type": "link",
+       "visible": true,
+       "title": {
+        "ar": "القرآن",
+        "en": "Quran"
+       },
+       "body": {
+        "ar": "",
+        "en": ""
+       },
+       "icon": "menu_book",
+       "surface": "none",
+       "columns": 1,
+       "when": null,
+       "target": "/quran",
+       "asset": null,
+       "crop": "center",
+       "items": []
+      },
+      {
+       "id": "g2-5",
+       "type": "link",
+       "visible": true,
+       "title": {
+        "ar": "القرآن",
+        "en": "Quran"
+       },
+       "body": {
+        "ar": "",
+        "en": ""
+       },
+       "icon": "menu_book",
+       "surface": "none",
+       "columns": 1,
+       "when": null,
+       "target": "/quran",
+       "asset": null,
+       "crop": "center",
+       "items": []
+      },
+      {
+       "id": "g2-6",
+       "type": "link",
+       "visible": true,
+       "title": {
+        "ar": "القرآن",
+        "en": "Quran"
+       },
+       "body": {
+        "ar": "",
+        "en": ""
+       },
+       "icon": "menu_book",
+       "surface": "none",
+       "columns": 1,
+       "when": null,
+       "target": "/quran",
+       "asset": null,
+       "crop": "center",
+       "items": []
+      },
+      {
+       "id": "g2-7",
+       "type": "link",
+       "visible": true,
+       "title": {
+        "ar": "القرآن",
+        "en": "Quran"
+       },
+       "body": {
+        "ar": "",
+        "en": ""
+       },
+       "icon": "menu_book",
+       "surface": "none",
+       "columns": 1,
+       "when": null,
+       "target": "/quran",
+       "asset": null,
+       "crop": "center",
+       "items": []
+      },
+      {
+       "id": "g2-8",
+       "type": "link",
+       "visible": true,
+       "title": {
+        "ar": "القرآن",
+        "en": "Quran"
+       },
+       "body": {
+        "ar": "",
+        "en": ""
+       },
+       "icon": "menu_book",
+       "surface": "none",
+       "columns": 1,
+       "when": null,
+       "target": "/quran",
+       "asset": null,
+       "crop": "center",
+       "items": []
+      },
+      {
+       "id": "g2-9",
+       "type": "link",
+       "visible": true,
+       "title": {
+        "ar": "القرآن",
+        "en": "Quran"
+       },
+       "body": {
+        "ar": "",
+        "en": ""
+       },
+       "icon": "menu_book",
+       "surface": "none",
+       "columns": 1,
+       "when": null,
+       "target": "/quran",
+       "asset": null,
+       "crop": "center",
+       "items": []
+      },
+      {
+       "id": "g2-10",
+       "type": "link",
+       "visible": true,
+       "title": {
+        "ar": "القرآن",
+        "en": "Quran"
+       },
+       "body": {
+        "ar": "",
+        "en": ""
+       },
+       "icon": "menu_book",
+       "surface": "none",
+       "columns": 1,
+       "when": null,
+       "target": "/quran",
+       "asset": null,
+       "crop": "center",
+       "items": []
+      },
+      {
+       "id": "g2-11",
+       "type": "link",
+       "visible": true,
+       "title": {
+        "ar": "القرآن",
+        "en": "Quran"
+       },
+       "body": {
+        "ar": "",
+        "en": ""
+       },
+       "icon": "menu_book",
+       "surface": "none",
+       "columns": 1,
+       "when": null,
+       "target": "/quran",
+       "asset": null,
+       "crop": "center",
+       "items": []
+      }
+     ]
+    },
+    {
+     "id": "g3",
+     "type": "grid",
+     "visible": true,
+     "title": {
+      "ar": "",
+      "en": ""
+     },
+     "body": {
+      "ar": "",
+      "en": ""
+     },
+     "icon": null,
+     "surface": "none",
+     "columns": 2,
+     "when": null,
+     "target": null,
+     "asset": null,
+     "crop": "center",
+     "items": [
+      {
+       "id": "g3-0",
+       "type": "link",
+       "visible": true,
+       "title": {
+        "ar": "القرآن",
+        "en": "Quran"
+       },
+       "body": {
+        "ar": "",
+        "en": ""
+       },
+       "icon": "menu_book",
+       "surface": "none",
+       "columns": 1,
+       "when": null,
+       "target": "/quran",
+       "asset": null,
+       "crop": "center",
+       "items": []
+      },
+      {
+       "id": "g3-1",
+       "type": "link",
+       "visible": true,
+       "title": {
+        "ar": "القرآن",
+        "en": "Quran"
+       },
+       "body": {
+        "ar": "",
+        "en": ""
+       },
+       "icon": "menu_book",
+       "surface": "none",
+       "columns": 1,
+       "when": null,
+       "target": "/quran",
+       "asset": null,
+       "crop": "center",
+       "items": []
+      },
+      {
+       "id": "g3-2",
+       "type": "link",
+       "visible": true,
+       "title": {
+        "ar": "القرآن",
+        "en": "Quran"
+       },
+       "body": {
+        "ar": "",
+        "en": ""
+       },
+       "icon": "menu_book",
+       "surface": "none",
+       "columns": 1,
+       "when": null,
+       "target": "/quran",
+       "asset": null,
+       "crop": "center",
+       "items": []
+      },
+      {
+       "id": "g3-3",
+       "type": "link",
+       "visible": true,
+       "title": {
+        "ar": "القرآن",
+        "en": "Quran"
+       },
+       "body": {
+        "ar": "",
+        "en": ""
+       },
+       "icon": "menu_book",
+       "surface": "none",
+       "columns": 1,
+       "when": null,
+       "target": "/quran",
+       "asset": null,
+       "crop": "center",
+       "items": []
+      },
+      {
+       "id": "g3-4",
+       "type": "link",
+       "visible": true,
+       "title": {
+        "ar": "القرآن",
+        "en": "Quran"
+       },
+       "body": {
+        "ar": "",
+        "en": ""
+       },
+       "icon": "menu_book",
+       "surface": "none",
+       "columns": 1,
+       "when": null,
+       "target": "/quran",
+       "asset": null,
+       "crop": "center",
+       "items": []
+      },
+      {
+       "id": "g3-5",
+       "type": "link",
+       "visible": true,
+       "title": {
+        "ar": "القرآن",
+        "en": "Quran"
+       },
+       "body": {
+        "ar": "",
+        "en": ""
+       },
+       "icon": "menu_book",
+       "surface": "none",
+       "columns": 1,
+       "when": null,
+       "target": "/quran",
+       "asset": null,
+       "crop": "center",
+       "items": []
+      },
+      {
+       "id": "g3-6",
+       "type": "link",
+       "visible": true,
+       "title": {
+        "ar": "القرآن",
+        "en": "Quran"
+       },
+       "body": {
+        "ar": "",
+        "en": ""
+       },
+       "icon": "menu_book",
+       "surface": "none",
+       "columns": 1,
+       "when": null,
+       "target": "/quran",
+       "asset": null,
+       "crop": "center",
+       "items": []
+      },
+      {
+       "id": "g3-7",
+       "type": "link",
+       "visible": true,
+       "title": {
+        "ar": "القرآن",
+        "en": "Quran"
+       },
+       "body": {
+        "ar": "",
+        "en": ""
+       },
+       "icon": "menu_book",
+       "surface": "none",
+       "columns": 1,
+       "when": null,
+       "target": "/quran",
+       "asset": null,
+       "crop": "center",
+       "items": []
+      },
+      {
+       "id": "g3-8",
+       "type": "link",
+       "visible": true,
+       "title": {
+        "ar": "القرآن",
+        "en": "Quran"
+       },
+       "body": {
+        "ar": "",
+        "en": ""
+       },
+       "icon": "menu_book",
+       "surface": "none",
+       "columns": 1,
+       "when": null,
+       "target": "/quran",
+       "asset": null,
+       "crop": "center",
+       "items": []
+      },
+      {
+       "id": "g3-9",
+       "type": "link",
+       "visible": true,
+       "title": {
+        "ar": "القرآن",
+        "en": "Quran"
+       },
+       "body": {
+        "ar": "",
+        "en": ""
+       },
+       "icon": "menu_book",
+       "surface": "none",
+       "columns": 1,
+       "when": null,
+       "target": "/quran",
+       "asset": null,
+       "crop": "center",
+       "items": []
+      },
+      {
+       "id": "g3-10",
+       "type": "link",
+       "visible": true,
+       "title": {
+        "ar": "القرآن",
+        "en": "Quran"
+       },
+       "body": {
+        "ar": "",
+        "en": ""
+       },
+       "icon": "menu_book",
+       "surface": "none",
+       "columns": 1,
+       "when": null,
+       "target": "/quran",
+       "asset": null,
+       "crop": "center",
+       "items": []
+      },
+      {
+       "id": "g3-11",
+       "type": "link",
+       "visible": true,
+       "title": {
+        "ar": "القرآن",
+        "en": "Quran"
+       },
+       "body": {
+        "ar": "",
+        "en": ""
+       },
+       "icon": "menu_book",
+       "surface": "none",
+       "columns": 1,
+       "when": null,
+       "target": "/quran",
+       "asset": null,
+       "crop": "center",
+       "items": []
+      }
+     ]
+    },
+    {
+     "id": "g4",
+     "type": "grid",
+     "visible": true,
+     "title": {
+      "ar": "",
+      "en": ""
+     },
+     "body": {
+      "ar": "",
+      "en": ""
+     },
+     "icon": null,
+     "surface": "none",
+     "columns": 2,
+     "when": null,
+     "target": null,
+     "asset": null,
+     "crop": "center",
+     "items": [
+      {
+       "id": "x0",
+       "type": "link",
+       "visible": true,
+       "title": {
+        "ar": "القرآن",
+        "en": "Quran"
+       },
+       "body": {
+        "ar": "",
+        "en": ""
+       },
+       "icon": "menu_book",
+       "surface": "none",
+       "columns": 1,
+       "when": null,
+       "target": "/quran",
+       "asset": null,
+       "crop": "center",
+       "items": []
+      },
+      {
+       "id": "x1",
+       "type": "link",
+       "visible": true,
+       "title": {
+        "ar": "القرآن",
+        "en": "Quran"
+       },
+       "body": {
+        "ar": "",
+        "en": ""
+       },
+       "icon": "menu_book",
+       "surface": "none",
+       "columns": 1,
+       "when": null,
+       "target": "/quran",
+       "asset": null,
+       "crop": "center",
+       "items": []
+      },
+      {
+       "id": "x2",
+       "type": "link",
+       "visible": true,
+       "title": {
+        "ar": "القرآن",
+        "en": "Quran"
+       },
+       "body": {
+        "ar": "",
+        "en": ""
+       },
+       "icon": "menu_book",
+       "surface": "none",
+       "columns": 1,
+       "when": null,
+       "target": "/quran",
+       "asset": null,
+       "crop": "center",
+       "items": []
+      },
+      {
+       "id": "x3",
+       "type": "link",
+       "visible": true,
+       "title": {
+        "ar": "القرآن",
+        "en": "Quran"
+       },
+       "body": {
+        "ar": "",
+        "en": ""
+       },
+       "icon": "menu_book",
+       "surface": "none",
+       "columns": 1,
+       "when": null,
+       "target": "/quran",
+       "asset": null,
+       "crop": "center",
+       "items": []
+      },
+      {
+       "id": "x4",
+       "type": "link",
+       "visible": true,
+       "title": {
+        "ar": "القرآن",
+        "en": "Quran"
+       },
+       "body": {
+        "ar": "",
+        "en": ""
+       },
+       "icon": "menu_book",
+       "surface": "none",
+       "columns": 1,
+       "when": null,
+       "target": "/quran",
+       "asset": null,
+       "crop": "center",
+       "items": []
+      },
+      {
+       "id": "x5",
+       "type": "link",
+       "visible": true,
+       "title": {
+        "ar": "القرآن",
+        "en": "Quran"
+       },
+       "body": {
+        "ar": "",
+        "en": ""
+       },
+       "icon": "menu_book",
+       "surface": "none",
+       "columns": 1,
+       "when": null,
+       "target": "/quran",
+       "asset": null,
+       "crop": "center",
+       "items": []
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "sixty-one blocks",
+   "screen": "home",
+   "ok": false,
+   "blocks": [
+    {
+     "id": "header",
+     "type": "header",
+     "visible": true,
+     "title": {
+      "ar": "",
+      "en": ""
+     },
+     "body": {
+      "ar": "",
+      "en": ""
+     },
+     "icon": null,
+     "surface": "none",
+     "columns": 1,
+     "when": null,
+     "target": null,
+     "asset": null,
+     "crop": "center",
+     "items": []
+    },
+    {
+     "id": "g0",
+     "type": "grid",
+     "visible": true,
+     "title": {
+      "ar": "",
+      "en": ""
+     },
+     "body": {
+      "ar": "",
+      "en": ""
+     },
+     "icon": null,
+     "surface": "none",
+     "columns": 2,
+     "when": null,
+     "target": null,
+     "asset": null,
+     "crop": "center",
+     "items": [
+      {
+       "id": "g0-0",
+       "type": "link",
+       "visible": true,
+       "title": {
+        "ar": "القرآن",
+        "en": "Quran"
+       },
+       "body": {
+        "ar": "",
+        "en": ""
+       },
+       "icon": "menu_book",
+       "surface": "none",
+       "columns": 1,
+       "when": null,
+       "target": "/quran",
+       "asset": null,
+       "crop": "center",
+       "items": []
+      },
+      {
+       "id": "g0-1",
+       "type": "link",
+       "visible": true,
+       "title": {
+        "ar": "القرآن",
+        "en": "Quran"
+       },
+       "body": {
+        "ar": "",
+        "en": ""
+       },
+       "icon": "menu_book",
+       "surface": "none",
+       "columns": 1,
+       "when": null,
+       "target": "/quran",
+       "asset": null,
+       "crop": "center",
+       "items": []
+      },
+      {
+       "id": "g0-2",
+       "type": "link",
+       "visible": true,
+       "title": {
+        "ar": "القرآن",
+        "en": "Quran"
+       },
+       "body": {
+        "ar": "",
+        "en": ""
+       },
+       "icon": "menu_book",
+       "surface": "none",
+       "columns": 1,
+       "when": null,
+       "target": "/quran",
+       "asset": null,
+       "crop": "center",
+       "items": []
+      },
+      {
+       "id": "g0-3",
+       "type": "link",
+       "visible": true,
+       "title": {
+        "ar": "القرآن",
+        "en": "Quran"
+       },
+       "body": {
+        "ar": "",
+        "en": ""
+       },
+       "icon": "menu_book",
+       "surface": "none",
+       "columns": 1,
+       "when": null,
+       "target": "/quran",
+       "asset": null,
+       "crop": "center",
+       "items": []
+      },
+      {
+       "id": "g0-4",
+       "type": "link",
+       "visible": true,
+       "title": {
+        "ar": "القرآن",
+        "en": "Quran"
+       },
+       "body": {
+        "ar": "",
+        "en": ""
+       },
+       "icon": "menu_book",
+       "surface": "none",
+       "columns": 1,
+       "when": null,
+       "target": "/quran",
+       "asset": null,
+       "crop": "center",
+       "items": []
+      },
+      {
+       "id": "g0-5",
+       "type": "link",
+       "visible": true,
+       "title": {
+        "ar": "القرآن",
+        "en": "Quran"
+       },
+       "body": {
+        "ar": "",
+        "en": ""
+       },
+       "icon": "menu_book",
+       "surface": "none",
+       "columns": 1,
+       "when": null,
+       "target": "/quran",
+       "asset": null,
+       "crop": "center",
+       "items": []
+      },
+      {
+       "id": "g0-6",
+       "type": "link",
+       "visible": true,
+       "title": {
+        "ar": "القرآن",
+        "en": "Quran"
+       },
+       "body": {
+        "ar": "",
+        "en": ""
+       },
+       "icon": "menu_book",
+       "surface": "none",
+       "columns": 1,
+       "when": null,
+       "target": "/quran",
+       "asset": null,
+       "crop": "center",
+       "items": []
+      },
+      {
+       "id": "g0-7",
+       "type": "link",
+       "visible": true,
+       "title": {
+        "ar": "القرآن",
+        "en": "Quran"
+       },
+       "body": {
+        "ar": "",
+        "en": ""
+       },
+       "icon": "menu_book",
+       "surface": "none",
+       "columns": 1,
+       "when": null,
+       "target": "/quran",
+       "asset": null,
+       "crop": "center",
+       "items": []
+      },
+      {
+       "id": "g0-8",
+       "type": "link",
+       "visible": true,
+       "title": {
+        "ar": "القرآن",
+        "en": "Quran"
+       },
+       "body": {
+        "ar": "",
+        "en": ""
+       },
+       "icon": "menu_book",
+       "surface": "none",
+       "columns": 1,
+       "when": null,
+       "target": "/quran",
+       "asset": null,
+       "crop": "center",
+       "items": []
+      },
+      {
+       "id": "g0-9",
+       "type": "link",
+       "visible": true,
+       "title": {
+        "ar": "القرآن",
+        "en": "Quran"
+       },
+       "body": {
+        "ar": "",
+        "en": ""
+       },
+       "icon": "menu_book",
+       "surface": "none",
+       "columns": 1,
+       "when": null,
+       "target": "/quran",
+       "asset": null,
+       "crop": "center",
+       "items": []
+      },
+      {
+       "id": "g0-10",
+       "type": "link",
+       "visible": true,
+       "title": {
+        "ar": "القرآن",
+        "en": "Quran"
+       },
+       "body": {
+        "ar": "",
+        "en": ""
+       },
+       "icon": "menu_book",
+       "surface": "none",
+       "columns": 1,
+       "when": null,
+       "target": "/quran",
+       "asset": null,
+       "crop": "center",
+       "items": []
+      },
+      {
+       "id": "g0-11",
+       "type": "link",
+       "visible": true,
+       "title": {
+        "ar": "القرآن",
+        "en": "Quran"
+       },
+       "body": {
+        "ar": "",
+        "en": ""
+       },
+       "icon": "menu_book",
+       "surface": "none",
+       "columns": 1,
+       "when": null,
+       "target": "/quran",
+       "asset": null,
+       "crop": "center",
+       "items": []
+      }
+     ]
+    },
+    {
+     "id": "g1",
+     "type": "grid",
+     "visible": true,
+     "title": {
+      "ar": "",
+      "en": ""
+     },
+     "body": {
+      "ar": "",
+      "en": ""
+     },
+     "icon": null,
+     "surface": "none",
+     "columns": 2,
+     "when": null,
+     "target": null,
+     "asset": null,
+     "crop": "center",
+     "items": [
+      {
+       "id": "g1-0",
+       "type": "link",
+       "visible": true,
+       "title": {
+        "ar": "القرآن",
+        "en": "Quran"
+       },
+       "body": {
+        "ar": "",
+        "en": ""
+       },
+       "icon": "menu_book",
+       "surface": "none",
+       "columns": 1,
+       "when": null,
+       "target": "/quran",
+       "asset": null,
+       "crop": "center",
+       "items": []
+      },
+      {
+       "id": "g1-1",
+       "type": "link",
+       "visible": true,
+       "title": {
+        "ar": "القرآن",
+        "en": "Quran"
+       },
+       "body": {
+        "ar": "",
+        "en": ""
+       },
+       "icon": "menu_book",
+       "surface": "none",
+       "columns": 1,
+       "when": null,
+       "target": "/quran",
+       "asset": null,
+       "crop": "center",
+       "items": []
+      },
+      {
+       "id": "g1-2",
+       "type": "link",
+       "visible": true,
+       "title": {
+        "ar": "القرآن",
+        "en": "Quran"
+       },
+       "body": {
+        "ar": "",
+        "en": ""
+       },
+       "icon": "menu_book",
+       "surface": "none",
+       "columns": 1,
+       "when": null,
+       "target": "/quran",
+       "asset": null,
+       "crop": "center",
+       "items": []
+      },
+      {
+       "id": "g1-3",
+       "type": "link",
+       "visible": true,
+       "title": {
+        "ar": "القرآن",
+        "en": "Quran"
+       },
+       "body": {
+        "ar": "",
+        "en": ""
+       },
+       "icon": "menu_book",
+       "surface": "none",
+       "columns": 1,
+       "when": null,
+       "target": "/quran",
+       "asset": null,
+       "crop": "center",
+       "items": []
+      },
+      {
+       "id": "g1-4",
+       "type": "link",
+       "visible": true,
+       "title": {
+        "ar": "القرآن",
+        "en": "Quran"
+       },
+       "body": {
+        "ar": "",
+        "en": ""
+       },
+       "icon": "menu_book",
+       "surface": "none",
+       "columns": 1,
+       "when": null,
+       "target": "/quran",
+       "asset": null,
+       "crop": "center",
+       "items": []
+      },
+      {
+       "id": "g1-5",
+       "type": "link",
+       "visible": true,
+       "title": {
+        "ar": "القرآن",
+        "en": "Quran"
+       },
+       "body": {
+        "ar": "",
+        "en": ""
+       },
+       "icon": "menu_book",
+       "surface": "none",
+       "columns": 1,
+       "when": null,
+       "target": "/quran",
+       "asset": null,
+       "crop": "center",
+       "items": []
+      },
+      {
+       "id": "g1-6",
+       "type": "link",
+       "visible": true,
+       "title": {
+        "ar": "القرآن",
+        "en": "Quran"
+       },
+       "body": {
+        "ar": "",
+        "en": ""
+       },
+       "icon": "menu_book",
+       "surface": "none",
+       "columns": 1,
+       "when": null,
+       "target": "/quran",
+       "asset": null,
+       "crop": "center",
+       "items": []
+      },
+      {
+       "id": "g1-7",
+       "type": "link",
+       "visible": true,
+       "title": {
+        "ar": "القرآن",
+        "en": "Quran"
+       },
+       "body": {
+        "ar": "",
+        "en": ""
+       },
+       "icon": "menu_book",
+       "surface": "none",
+       "columns": 1,
+       "when": null,
+       "target": "/quran",
+       "asset": null,
+       "crop": "center",
+       "items": []
+      },
+      {
+       "id": "g1-8",
+       "type": "link",
+       "visible": true,
+       "title": {
+        "ar": "القرآن",
+        "en": "Quran"
+       },
+       "body": {
+        "ar": "",
+        "en": ""
+       },
+       "icon": "menu_book",
+       "surface": "none",
+       "columns": 1,
+       "when": null,
+       "target": "/quran",
+       "asset": null,
+       "crop": "center",
+       "items": []
+      },
+      {
+       "id": "g1-9",
+       "type": "link",
+       "visible": true,
+       "title": {
+        "ar": "القرآن",
+        "en": "Quran"
+       },
+       "body": {
+        "ar": "",
+        "en": ""
+       },
+       "icon": "menu_book",
+       "surface": "none",
+       "columns": 1,
+       "when": null,
+       "target": "/quran",
+       "asset": null,
+       "crop": "center",
+       "items": []
+      },
+      {
+       "id": "g1-10",
+       "type": "link",
+       "visible": true,
+       "title": {
+        "ar": "القرآن",
+        "en": "Quran"
+       },
+       "body": {
+        "ar": "",
+        "en": ""
+       },
+       "icon": "menu_book",
+       "surface": "none",
+       "columns": 1,
+       "when": null,
+       "target": "/quran",
+       "asset": null,
+       "crop": "center",
+       "items": []
+      },
+      {
+       "id": "g1-11",
+       "type": "link",
+       "visible": true,
+       "title": {
+        "ar": "القرآن",
+        "en": "Quran"
+       },
+       "body": {
+        "ar": "",
+        "en": ""
+       },
+       "icon": "menu_book",
+       "surface": "none",
+       "columns": 1,
+       "when": null,
+       "target": "/quran",
+       "asset": null,
+       "crop": "center",
+       "items": []
+      }
+     ]
+    },
+    {
+     "id": "g2",
+     "type": "grid",
+     "visible": true,
+     "title": {
+      "ar": "",
+      "en": ""
+     },
+     "body": {
+      "ar": "",
+      "en": ""
+     },
+     "icon": null,
+     "surface": "none",
+     "columns": 2,
+     "when": null,
+     "target": null,
+     "asset": null,
+     "crop": "center",
+     "items": [
+      {
+       "id": "g2-0",
+       "type": "link",
+       "visible": true,
+       "title": {
+        "ar": "القرآن",
+        "en": "Quran"
+       },
+       "body": {
+        "ar": "",
+        "en": ""
+       },
+       "icon": "menu_book",
+       "surface": "none",
+       "columns": 1,
+       "when": null,
+       "target": "/quran",
+       "asset": null,
+       "crop": "center",
+       "items": []
+      },
+      {
+       "id": "g2-1",
+       "type": "link",
+       "visible": true,
+       "title": {
+        "ar": "القرآن",
+        "en": "Quran"
+       },
+       "body": {
+        "ar": "",
+        "en": ""
+       },
+       "icon": "menu_book",
+       "surface": "none",
+       "columns": 1,
+       "when": null,
+       "target": "/quran",
+       "asset": null,
+       "crop": "center",
+       "items": []
+      },
+      {
+       "id": "g2-2",
+       "type": "link",
+       "visible": true,
+       "title": {
+        "ar": "القرآن",
+        "en": "Quran"
+       },
+       "body": {
+        "ar": "",
+        "en": ""
+       },
+       "icon": "menu_book",
+       "surface": "none",
+       "columns": 1,
+       "when": null,
+       "target": "/quran",
+       "asset": null,
+       "crop": "center",
+       "items": []
+      },
+      {
+       "id": "g2-3",
+       "type": "link",
+       "visible": true,
+       "title": {
+        "ar": "القرآن",
+        "en": "Quran"
+       },
+       "body": {
+        "ar": "",
+        "en": ""
+       },
+       "icon": "menu_book",
+       "surface": "none",
+       "columns": 1,
+       "when": null,
+       "target": "/quran",
+       "asset": null,
+       "crop": "center",
+       "items": []
+      },
+      {
+       "id": "g2-4",
+       "type": "link",
+       "visible": true,
+       "title": {
+        "ar": "القرآن",
+        "en": "Quran"
+       },
+       "body": {
+        "ar": "",
+        "en": ""
+       },
+       "icon": "menu_book",
+       "surface": "none",
+       "columns": 1,
+       "when": null,
+       "target": "/quran",
+       "asset": null,
+       "crop": "center",
+       "items": []
+      },
+      {
+       "id": "g2-5",
+       "type": "link",
+       "visible": true,
+       "title": {
+        "ar": "القرآن",
+        "en": "Quran"
+       },
+       "body": {
+        "ar": "",
+        "en": ""
+       },
+       "icon": "menu_book",
+       "surface": "none",
+       "columns": 1,
+       "when": null,
+       "target": "/quran",
+       "asset": null,
+       "crop": "center",
+       "items": []
+      },
+      {
+       "id": "g2-6",
+       "type": "link",
+       "visible": true,
+       "title": {
+        "ar": "القرآن",
+        "en": "Quran"
+       },
+       "body": {
+        "ar": "",
+        "en": ""
+       },
+       "icon": "menu_book",
+       "surface": "none",
+       "columns": 1,
+       "when": null,
+       "target": "/quran",
+       "asset": null,
+       "crop": "center",
+       "items": []
+      },
+      {
+       "id": "g2-7",
+       "type": "link",
+       "visible": true,
+       "title": {
+        "ar": "القرآن",
+        "en": "Quran"
+       },
+       "body": {
+        "ar": "",
+        "en": ""
+       },
+       "icon": "menu_book",
+       "surface": "none",
+       "columns": 1,
+       "when": null,
+       "target": "/quran",
+       "asset": null,
+       "crop": "center",
+       "items": []
+      },
+      {
+       "id": "g2-8",
+       "type": "link",
+       "visible": true,
+       "title": {
+        "ar": "القرآن",
+        "en": "Quran"
+       },
+       "body": {
+        "ar": "",
+        "en": ""
+       },
+       "icon": "menu_book",
+       "surface": "none",
+       "columns": 1,
+       "when": null,
+       "target": "/quran",
+       "asset": null,
+       "crop": "center",
+       "items": []
+      },
+      {
+       "id": "g2-9",
+       "type": "link",
+       "visible": true,
+       "title": {
+        "ar": "القرآن",
+        "en": "Quran"
+       },
+       "body": {
+        "ar": "",
+        "en": ""
+       },
+       "icon": "menu_book",
+       "surface": "none",
+       "columns": 1,
+       "when": null,
+       "target": "/quran",
+       "asset": null,
+       "crop": "center",
+       "items": []
+      },
+      {
+       "id": "g2-10",
+       "type": "link",
+       "visible": true,
+       "title": {
+        "ar": "القرآن",
+        "en": "Quran"
+       },
+       "body": {
+        "ar": "",
+        "en": ""
+       },
+       "icon": "menu_book",
+       "surface": "none",
+       "columns": 1,
+       "when": null,
+       "target": "/quran",
+       "asset": null,
+       "crop": "center",
+       "items": []
+      },
+      {
+       "id": "g2-11",
+       "type": "link",
+       "visible": true,
+       "title": {
+        "ar": "القرآن",
+        "en": "Quran"
+       },
+       "body": {
+        "ar": "",
+        "en": ""
+       },
+       "icon": "menu_book",
+       "surface": "none",
+       "columns": 1,
+       "when": null,
+       "target": "/quran",
+       "asset": null,
+       "crop": "center",
+       "items": []
+      }
+     ]
+    },
+    {
+     "id": "g3",
+     "type": "grid",
+     "visible": true,
+     "title": {
+      "ar": "",
+      "en": ""
+     },
+     "body": {
+      "ar": "",
+      "en": ""
+     },
+     "icon": null,
+     "surface": "none",
+     "columns": 2,
+     "when": null,
+     "target": null,
+     "asset": null,
+     "crop": "center",
+     "items": [
+      {
+       "id": "g3-0",
+       "type": "link",
+       "visible": true,
+       "title": {
+        "ar": "القرآن",
+        "en": "Quran"
+       },
+       "body": {
+        "ar": "",
+        "en": ""
+       },
+       "icon": "menu_book",
+       "surface": "none",
+       "columns": 1,
+       "when": null,
+       "target": "/quran",
+       "asset": null,
+       "crop": "center",
+       "items": []
+      },
+      {
+       "id": "g3-1",
+       "type": "link",
+       "visible": true,
+       "title": {
+        "ar": "القرآن",
+        "en": "Quran"
+       },
+       "body": {
+        "ar": "",
+        "en": ""
+       },
+       "icon": "menu_book",
+       "surface": "none",
+       "columns": 1,
+       "when": null,
+       "target": "/quran",
+       "asset": null,
+       "crop": "center",
+       "items": []
+      },
+      {
+       "id": "g3-2",
+       "type": "link",
+       "visible": true,
+       "title": {
+        "ar": "القرآن",
+        "en": "Quran"
+       },
+       "body": {
+        "ar": "",
+        "en": ""
+       },
+       "icon": "menu_book",
+       "surface": "none",
+       "columns": 1,
+       "when": null,
+       "target": "/quran",
+       "asset": null,
+       "crop": "center",
+       "items": []
+      },
+      {
+       "id": "g3-3",
+       "type": "link",
+       "visible": true,
+       "title": {
+        "ar": "القرآن",
+        "en": "Quran"
+       },
+       "body": {
+        "ar": "",
+        "en": ""
+       },
+       "icon": "menu_book",
+       "surface": "none",
+       "columns": 1,
+       "when": null,
+       "target": "/quran",
+       "asset": null,
+       "crop": "center",
+       "items": []
+      },
+      {
+       "id": "g3-4",
+       "type": "link",
+       "visible": true,
+       "title": {
+        "ar": "القرآن",
+        "en": "Quran"
+       },
+       "body": {
+        "ar": "",
+        "en": ""
+       },
+       "icon": "menu_book",
+       "surface": "none",
+       "columns": 1,
+       "when": null,
+       "target": "/quran",
+       "asset": null,
+       "crop": "center",
+       "items": []
+      },
+      {
+       "id": "g3-5",
+       "type": "link",
+       "visible": true,
+       "title": {
+        "ar": "القرآن",
+        "en": "Quran"
+       },
+       "body": {
+        "ar": "",
+        "en": ""
+       },
+       "icon": "menu_book",
+       "surface": "none",
+       "columns": 1,
+       "when": null,
+       "target": "/quran",
+       "asset": null,
+       "crop": "center",
+       "items": []
+      },
+      {
+       "id": "g3-6",
+       "type": "link",
+       "visible": true,
+       "title": {
+        "ar": "القرآن",
+        "en": "Quran"
+       },
+       "body": {
+        "ar": "",
+        "en": ""
+       },
+       "icon": "menu_book",
+       "surface": "none",
+       "columns": 1,
+       "when": null,
+       "target": "/quran",
+       "asset": null,
+       "crop": "center",
+       "items": []
+      },
+      {
+       "id": "g3-7",
+       "type": "link",
+       "visible": true,
+       "title": {
+        "ar": "القرآن",
+        "en": "Quran"
+       },
+       "body": {
+        "ar": "",
+        "en": ""
+       },
+       "icon": "menu_book",
+       "surface": "none",
+       "columns": 1,
+       "when": null,
+       "target": "/quran",
+       "asset": null,
+       "crop": "center",
+       "items": []
+      },
+      {
+       "id": "g3-8",
+       "type": "link",
+       "visible": true,
+       "title": {
+        "ar": "القرآن",
+        "en": "Quran"
+       },
+       "body": {
+        "ar": "",
+        "en": ""
+       },
+       "icon": "menu_book",
+       "surface": "none",
+       "columns": 1,
+       "when": null,
+       "target": "/quran",
+       "asset": null,
+       "crop": "center",
+       "items": []
+      },
+      {
+       "id": "g3-9",
+       "type": "link",
+       "visible": true,
+       "title": {
+        "ar": "القرآن",
+        "en": "Quran"
+       },
+       "body": {
+        "ar": "",
+        "en": ""
+       },
+       "icon": "menu_book",
+       "surface": "none",
+       "columns": 1,
+       "when": null,
+       "target": "/quran",
+       "asset": null,
+       "crop": "center",
+       "items": []
+      },
+      {
+       "id": "g3-10",
+       "type": "link",
+       "visible": true,
+       "title": {
+        "ar": "القرآن",
+        "en": "Quran"
+       },
+       "body": {
+        "ar": "",
+        "en": ""
+       },
+       "icon": "menu_book",
+       "surface": "none",
+       "columns": 1,
+       "when": null,
+       "target": "/quran",
+       "asset": null,
+       "crop": "center",
+       "items": []
+      },
+      {
+       "id": "g3-11",
+       "type": "link",
+       "visible": true,
+       "title": {
+        "ar": "القرآن",
+        "en": "Quran"
+       },
+       "body": {
+        "ar": "",
+        "en": ""
+       },
+       "icon": "menu_book",
+       "surface": "none",
+       "columns": 1,
+       "when": null,
+       "target": "/quran",
+       "asset": null,
+       "crop": "center",
+       "items": []
+      }
+     ]
+    },
+    {
+     "id": "g4",
+     "type": "grid",
+     "visible": true,
+     "title": {
+      "ar": "",
+      "en": ""
+     },
+     "body": {
+      "ar": "",
+      "en": ""
+     },
+     "icon": null,
+     "surface": "none",
+     "columns": 2,
+     "when": null,
+     "target": null,
+     "asset": null,
+     "crop": "center",
+     "items": [
+      {
+       "id": "x0",
+       "type": "link",
+       "visible": true,
+       "title": {
+        "ar": "القرآن",
+        "en": "Quran"
+       },
+       "body": {
+        "ar": "",
+        "en": ""
+       },
+       "icon": "menu_book",
+       "surface": "none",
+       "columns": 1,
+       "when": null,
+       "target": "/quran",
+       "asset": null,
+       "crop": "center",
+       "items": []
+      },
+      {
+       "id": "x1",
+       "type": "link",
+       "visible": true,
+       "title": {
+        "ar": "القرآن",
+        "en": "Quran"
+       },
+       "body": {
+        "ar": "",
+        "en": ""
+       },
+       "icon": "menu_book",
+       "surface": "none",
+       "columns": 1,
+       "when": null,
+       "target": "/quran",
+       "asset": null,
+       "crop": "center",
+       "items": []
+      },
+      {
+       "id": "x2",
+       "type": "link",
+       "visible": true,
+       "title": {
+        "ar": "القرآن",
+        "en": "Quran"
+       },
+       "body": {
+        "ar": "",
+        "en": ""
+       },
+       "icon": "menu_book",
+       "surface": "none",
+       "columns": 1,
+       "when": null,
+       "target": "/quran",
+       "asset": null,
+       "crop": "center",
+       "items": []
+      },
+      {
+       "id": "x3",
+       "type": "link",
+       "visible": true,
+       "title": {
+        "ar": "القرآن",
+        "en": "Quran"
+       },
+       "body": {
+        "ar": "",
+        "en": ""
+       },
+       "icon": "menu_book",
+       "surface": "none",
+       "columns": 1,
+       "when": null,
+       "target": "/quran",
+       "asset": null,
+       "crop": "center",
+       "items": []
+      },
+      {
+       "id": "x4",
+       "type": "link",
+       "visible": true,
+       "title": {
+        "ar": "القرآن",
+        "en": "Quran"
+       },
+       "body": {
+        "ar": "",
+        "en": ""
+       },
+       "icon": "menu_book",
+       "surface": "none",
+       "columns": 1,
+       "when": null,
+       "target": "/quran",
+       "asset": null,
+       "crop": "center",
+       "items": []
+      },
+      {
+       "id": "x5",
+       "type": "link",
+       "visible": true,
+       "title": {
+        "ar": "القرآن",
+        "en": "Quran"
+       },
+       "body": {
+        "ar": "",
+        "en": ""
+       },
+       "icon": "menu_book",
+       "surface": "none",
+       "columns": 1,
+       "when": null,
+       "target": "/quran",
+       "asset": null,
+       "crop": "center",
+       "items": []
+      },
+      {
+       "id": "x6",
+       "type": "link",
+       "visible": true,
+       "title": {
+        "ar": "القرآن",
+        "en": "Quran"
+       },
+       "body": {
+        "ar": "",
+        "en": ""
+       },
+       "icon": "menu_book",
+       "surface": "none",
+       "columns": 1,
+       "when": null,
+       "target": "/quran",
+       "asset": null,
+       "crop": "center",
+       "items": []
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "thirteen items",
+   "screen": "home",
+   "ok": false,
+   "blocks": [
+    {
+     "id": "header",
+     "type": "header",
+     "visible": true,
+     "title": {
+      "ar": "",
+      "en": ""
+     },
+     "body": {
+      "ar": "",
+      "en": ""
+     },
+     "icon": null,
+     "surface": "none",
+     "columns": 1,
+     "when": null,
+     "target": null,
+     "asset": null,
+     "crop": "center",
+     "items": []
+    },
+    {
+     "id": "g",
+     "type": "grid",
+     "visible": true,
+     "title": {
+      "ar": "",
+      "en": ""
+     },
+     "body": {
+      "ar": "",
+      "en": ""
+     },
+     "icon": null,
+     "surface": "none",
+     "columns": 2,
+     "when": null,
+     "target": null,
+     "asset": null,
+     "crop": "center",
+     "items": [
+      {
+       "id": "l0",
+       "type": "link",
+       "visible": true,
+       "title": {
+        "ar": "القرآن",
+        "en": "Quran"
+       },
+       "body": {
+        "ar": "",
+        "en": ""
+       },
+       "icon": "menu_book",
+       "surface": "none",
+       "columns": 1,
+       "when": null,
+       "target": "/quran",
+       "asset": null,
+       "crop": "center",
+       "items": []
+      },
+      {
+       "id": "l1",
+       "type": "link",
+       "visible": true,
+       "title": {
+        "ar": "القرآن",
+        "en": "Quran"
+       },
+       "body": {
+        "ar": "",
+        "en": ""
+       },
+       "icon": "menu_book",
+       "surface": "none",
+       "columns": 1,
+       "when": null,
+       "target": "/quran",
+       "asset": null,
+       "crop": "center",
+       "items": []
+      },
+      {
+       "id": "l2",
+       "type": "link",
+       "visible": true,
+       "title": {
+        "ar": "القرآن",
+        "en": "Quran"
+       },
+       "body": {
+        "ar": "",
+        "en": ""
+       },
+       "icon": "menu_book",
+       "surface": "none",
+       "columns": 1,
+       "when": null,
+       "target": "/quran",
+       "asset": null,
+       "crop": "center",
+       "items": []
+      },
+      {
+       "id": "l3",
+       "type": "link",
+       "visible": true,
+       "title": {
+        "ar": "القرآن",
+        "en": "Quran"
+       },
+       "body": {
+        "ar": "",
+        "en": ""
+       },
+       "icon": "menu_book",
+       "surface": "none",
+       "columns": 1,
+       "when": null,
+       "target": "/quran",
+       "asset": null,
+       "crop": "center",
+       "items": []
+      },
+      {
+       "id": "l4",
+       "type": "link",
+       "visible": true,
+       "title": {
+        "ar": "القرآن",
+        "en": "Quran"
+       },
+       "body": {
+        "ar": "",
+        "en": ""
+       },
+       "icon": "menu_book",
+       "surface": "none",
+       "columns": 1,
+       "when": null,
+       "target": "/quran",
+       "asset": null,
+       "crop": "center",
+       "items": []
+      },
+      {
+       "id": "l5",
+       "type": "link",
+       "visible": true,
+       "title": {
+        "ar": "القرآن",
+        "en": "Quran"
+       },
+       "body": {
+        "ar": "",
+        "en": ""
+       },
+       "icon": "menu_book",
+       "surface": "none",
+       "columns": 1,
+       "when": null,
+       "target": "/quran",
+       "asset": null,
+       "crop": "center",
+       "items": []
+      },
+      {
+       "id": "l6",
+       "type": "link",
+       "visible": true,
+       "title": {
+        "ar": "القرآن",
+        "en": "Quran"
+       },
+       "body": {
+        "ar": "",
+        "en": ""
+       },
+       "icon": "menu_book",
+       "surface": "none",
+       "columns": 1,
+       "when": null,
+       "target": "/quran",
+       "asset": null,
+       "crop": "center",
+       "items": []
+      },
+      {
+       "id": "l7",
+       "type": "link",
+       "visible": true,
+       "title": {
+        "ar": "القرآن",
+        "en": "Quran"
+       },
+       "body": {
+        "ar": "",
+        "en": ""
+       },
+       "icon": "menu_book",
+       "surface": "none",
+       "columns": 1,
+       "when": null,
+       "target": "/quran",
+       "asset": null,
+       "crop": "center",
+       "items": []
+      },
+      {
+       "id": "l8",
+       "type": "link",
+       "visible": true,
+       "title": {
+        "ar": "القرآن",
+        "en": "Quran"
+       },
+       "body": {
+        "ar": "",
+        "en": ""
+       },
+       "icon": "menu_book",
+       "surface": "none",
+       "columns": 1,
+       "when": null,
+       "target": "/quran",
+       "asset": null,
+       "crop": "center",
+       "items": []
+      },
+      {
+       "id": "l9",
+       "type": "link",
+       "visible": true,
+       "title": {
+        "ar": "القرآن",
+        "en": "Quran"
+       },
+       "body": {
+        "ar": "",
+        "en": ""
+       },
+       "icon": "menu_book",
+       "surface": "none",
+       "columns": 1,
+       "when": null,
+       "target": "/quran",
+       "asset": null,
+       "crop": "center",
+       "items": []
+      },
+      {
+       "id": "l10",
+       "type": "link",
+       "visible": true,
+       "title": {
+        "ar": "القرآن",
+        "en": "Quran"
+       },
+       "body": {
+        "ar": "",
+        "en": ""
+       },
+       "icon": "menu_book",
+       "surface": "none",
+       "columns": 1,
+       "when": null,
+       "target": "/quran",
+       "asset": null,
+       "crop": "center",
+       "items": []
+      },
+      {
+       "id": "l11",
+       "type": "link",
+       "visible": true,
+       "title": {
+        "ar": "القرآن",
+        "en": "Quran"
+       },
+       "body": {
+        "ar": "",
+        "en": ""
+       },
+       "icon": "menu_book",
+       "surface": "none",
+       "columns": 1,
+       "when": null,
+       "target": "/quran",
+       "asset": null,
+       "crop": "center",
+       "items": []
+      },
+      {
+       "id": "l12",
+       "type": "link",
+       "visible": true,
+       "title": {
+        "ar": "القرآن",
+        "en": "Quran"
+       },
+       "body": {
+        "ar": "",
+        "en": ""
+       },
+       "icon": "menu_book",
+       "surface": "none",
+       "columns": 1,
+       "when": null,
+       "target": "/quran",
+       "asset": null,
+       "crop": "center",
+       "items": []
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "three levels",
+   "screen": "home",
+   "ok": true,
+   "blocks": [
+    {
+     "id": "header",
+     "type": "header",
+     "visible": true,
+     "title": {
+      "ar": "",
+      "en": ""
+     },
+     "body": {
+      "ar": "",
+      "en": ""
+     },
+     "icon": null,
+     "surface": "none",
+     "columns": 1,
+     "when": null,
+     "target": null,
+     "asset": null,
+     "crop": "center",
+     "items": []
+    },
+    {
+     "id": "r",
+     "type": "row",
+     "visible": true,
+     "title": {
+      "ar": "",
+      "en": ""
+     },
+     "body": {
+      "ar": "",
+      "en": ""
+     },
+     "icon": null,
+     "surface": "none",
+     "columns": 2,
+     "when": null,
+     "target": null,
+     "asset": null,
+     "crop": "center",
+     "items": [
+      {
+       "id": "g",
+       "type": "grid",
+       "visible": true,
+       "title": {
+        "ar": "",
+        "en": ""
+       },
+       "body": {
+        "ar": "",
+        "en": ""
+       },
+       "icon": null,
+       "surface": "none",
+       "columns": 2,
+       "when": null,
+       "target": null,
+       "asset": null,
+       "crop": "center",
+       "items": [
+        {
+         "id": "q",
+         "type": "link",
+         "visible": true,
+         "title": {
+          "ar": "القرآن",
+          "en": "Quran"
+         },
+         "body": {
+          "ar": "",
+          "en": ""
+         },
+         "icon": "menu_book",
+         "surface": "none",
+         "columns": 1,
+         "when": null,
+         "target": "/quran",
+         "asset": null,
+         "crop": "center",
+         "items": []
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "a row inside a row",
+   "screen": "home",
+   "ok": false,
+   "blocks": [
+    {
+     "id": "header",
+     "type": "header",
+     "visible": true,
+     "title": {
+      "ar": "",
+      "en": ""
+     },
+     "body": {
+      "ar": "",
+      "en": ""
+     },
+     "icon": null,
+     "surface": "none",
+     "columns": 1,
+     "when": null,
+     "target": null,
+     "asset": null,
+     "crop": "center",
+     "items": []
+    },
+    {
+     "id": "r",
+     "type": "row",
+     "visible": true,
+     "title": {
+      "ar": "",
+      "en": ""
+     },
+     "body": {
+      "ar": "",
+      "en": ""
+     },
+     "icon": null,
+     "surface": "none",
+     "columns": 2,
+     "when": null,
+     "target": null,
+     "asset": null,
+     "crop": "center",
+     "items": [
+      {
+       "id": "r2",
+       "type": "row",
+       "visible": true,
+       "title": {
+        "ar": "",
+        "en": ""
+       },
+       "body": {
+        "ar": "",
+        "en": ""
+       },
+       "icon": null,
+       "surface": "none",
+       "columns": 2,
+       "when": null,
+       "target": null,
+       "asset": null,
+       "crop": "center",
+       "items": [
+        {
+         "id": "q",
+         "type": "link",
+         "visible": true,
+         "title": {
+          "ar": "القرآن",
+          "en": "Quran"
+         },
+         "body": {
+          "ar": "",
+          "en": ""
+         },
+         "icon": "menu_book",
+         "surface": "none",
+         "columns": 1,
+         "when": null,
+         "target": "/quran",
+         "asset": null,
+         "crop": "center",
+         "items": []
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "a home part inside a row",
+   "screen": "home",
+   "ok": false,
+   "blocks": [
+    {
+     "id": "header",
+     "type": "header",
+     "visible": true,
+     "title": {
+      "ar": "",
+      "en": ""
+     },
+     "body": {
+      "ar": "",
+      "en": ""
+     },
+     "icon": null,
+     "surface": "none",
+     "columns": 1,
+     "when": null,
+     "target": null,
+     "asset": null,
+     "crop": "center",
+     "items": []
+    },
+    {
+     "id": "r",
+     "type": "row",
+     "visible": true,
+     "title": {
+      "ar": "",
+      "en": ""
+     },
+     "body": {
+      "ar": "",
+      "en": ""
+     },
+     "icon": null,
+     "surface": "none",
+     "columns": 2,
+     "when": null,
+     "target": null,
+     "asset": null,
+     "crop": "center",
+     "items": [
+      {
+       "id": "p",
+       "type": "prayer",
+       "visible": true,
+       "title": {
+        "ar": "",
+        "en": ""
+       },
+       "body": {
+        "ar": "",
+        "en": ""
+       },
+       "icon": null,
+       "surface": "none",
+       "columns": 1,
+       "when": null,
+       "target": null,
+       "asset": null,
+       "crop": "center",
+       "items": []
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "items where none belong",
+   "screen": "home",
+   "ok": false,
+   "blocks": [
+    {
+     "id": "header",
+     "type": "header",
+     "visible": true,
+     "title": {
+      "ar": "",
+      "en": ""
+     },
+     "body": {
+      "ar": "",
+      "en": ""
+     },
+     "icon": null,
+     "surface": "none",
+     "columns": 1,
+     "when": null,
+     "target": null,
+     "asset": null,
+     "crop": "center",
+     "items": []
+    },
+    {
+     "id": "q",
+     "type": "link",
+     "visible": true,
+     "title": {
+      "ar": "القرآن",
+      "en": "Quran"
+     },
+     "body": {
+      "ar": "",
+      "en": ""
+     },
+     "icon": "menu_book",
+     "surface": "none",
+     "columns": 1,
+     "when": null,
+     "target": "/quran",
+     "asset": null,
+     "crop": "center",
+     "items": [
+      {
+       "id": "z",
+       "type": "link",
+       "visible": true,
+       "title": {
+        "ar": "القرآن",
+        "en": "Quran"
+       },
+       "body": {
+        "ar": "",
+        "en": ""
+       },
+       "icon": "menu_book",
+       "surface": "none",
+       "columns": 1,
+       "when": null,
+       "target": "/quran",
+       "asset": null,
+       "crop": "center",
+       "items": []
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "five columns",
+   "screen": "home",
+   "ok": false,
+   "blocks": [
+    {
+     "id": "header",
+     "type": "header",
+     "visible": true,
+     "title": {
+      "ar": "",
+      "en": ""
+     },
+     "body": {
+      "ar": "",
+      "en": ""
+     },
+     "icon": null,
+     "surface": "none",
+     "columns": 1,
+     "when": null,
+     "target": null,
+     "asset": null,
+     "crop": "center",
+     "items": []
+    },
+    {
+     "id": "g",
+     "type": "grid",
+     "visible": true,
+     "title": {
+      "ar": "",
+      "en": ""
+     },
+     "body": {
+      "ar": "",
+      "en": ""
+     },
+     "icon": null,
+     "surface": "none",
+     "columns": 5,
+     "when": null,
+     "target": null,
+     "asset": null,
+     "crop": "center",
+     "items": [
+      {
+       "id": "q",
+       "type": "link",
+       "visible": true,
+       "title": {
+        "ar": "القرآن",
+        "en": "Quran"
+       },
+       "body": {
+        "ar": "",
+        "en": ""
+       },
+       "icon": "menu_book",
+       "surface": "none",
+       "columns": 1,
+       "when": null,
+       "target": "/quran",
+       "asset": null,
+       "crop": "center",
+       "items": []
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "no columns",
+   "screen": "home",
+   "ok": false,
+   "blocks": [
+    {
+     "id": "header",
+     "type": "header",
+     "visible": true,
+     "title": {
+      "ar": "",
+      "en": ""
+     },
+     "body": {
+      "ar": "",
+      "en": ""
+     },
+     "icon": null,
+     "surface": "none",
+     "columns": 1,
+     "when": null,
+     "target": null,
+     "asset": null,
+     "crop": "center",
+     "items": []
+    },
+    {
+     "id": "g",
+     "type": "grid",
+     "visible": true,
+     "title": {
+      "ar": "",
+      "en": ""
+     },
+     "body": {
+      "ar": "",
+      "en": ""
+     },
+     "icon": null,
+     "surface": "none",
+     "columns": 0,
+     "when": null,
+     "target": null,
+     "asset": null,
+     "crop": "center",
+     "items": [
+      {
+       "id": "q",
+       "type": "link",
+       "visible": true,
+       "title": {
+        "ar": "القرآن",
+        "en": "Quran"
+       },
+       "body": {
+        "ar": "",
+        "en": ""
+       },
+       "icon": "menu_book",
+       "surface": "none",
+       "columns": 1,
+       "when": null,
+       "target": "/quran",
+       "asset": null,
+       "crop": "center",
+       "items": []
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "columns on a link",
+   "screen": "home",
+   "ok": false,
+   "blocks": [
+    {
+     "id": "header",
+     "type": "header",
+     "visible": true,
+     "title": {
+      "ar": "",
+      "en": ""
+     },
+     "body": {
+      "ar": "",
+      "en": ""
+     },
+     "icon": null,
+     "surface": "none",
+     "columns": 1,
+     "when": null,
+     "target": null,
+     "asset": null,
+     "crop": "center",
+     "items": []
+    },
+    {
+     "id": "q",
+     "type": "link",
+     "visible": true,
+     "title": {
+      "ar": "القرآن",
+      "en": "Quran"
+     },
+     "body": {
+      "ar": "",
+      "en": ""
+     },
+     "icon": "menu_book",
+     "surface": "none",
+     "columns": 2,
+     "when": null,
+     "target": "/quran",
+     "asset": null,
+     "crop": "center",
+     "items": []
+    }
+   ]
+  },
+  {
+   "name": "unknown screen to open",
+   "screen": "home",
+   "ok": false,
+   "blocks": [
+    {
+     "id": "header",
+     "type": "header",
+     "visible": true,
+     "title": {
+      "ar": "",
+      "en": ""
+     },
+     "body": {
+      "ar": "",
+      "en": ""
+     },
+     "icon": null,
+     "surface": "none",
+     "columns": 1,
+     "when": null,
+     "target": null,
+     "asset": null,
+     "crop": "center",
+     "items": []
+    },
+    {
+     "id": "q",
+     "type": "link",
+     "visible": true,
+     "title": {
+      "ar": "القرآن",
+      "en": "Quran"
+     },
+     "body": {
+      "ar": "",
+      "en": ""
+     },
+     "icon": "menu_book",
+     "surface": "none",
+     "columns": 1,
+     "when": null,
+     "target": "/nowhere",
+     "asset": null,
+     "crop": "center",
+     "items": []
+    }
+   ]
+  },
+  {
+   "name": "outside link",
+   "screen": "home",
+   "ok": false,
+   "blocks": [
+    {
+     "id": "header",
+     "type": "header",
+     "visible": true,
+     "title": {
+      "ar": "",
+      "en": ""
+     },
+     "body": {
+      "ar": "",
+      "en": ""
+     },
+     "icon": null,
+     "surface": "none",
+     "columns": 1,
+     "when": null,
+     "target": null,
+     "asset": null,
+     "crop": "center",
+     "items": []
+    },
+    {
+     "id": "q",
+     "type": "link",
+     "visible": true,
+     "title": {
+      "ar": "القرآن",
+      "en": "Quran"
+     },
+     "body": {
+      "ar": "",
+      "en": ""
+     },
+     "icon": "menu_book",
+     "surface": "none",
+     "columns": 1,
+     "when": null,
+     "target": "https://example.com",
+     "asset": null,
+     "crop": "center",
+     "items": []
+    }
+   ]
+  },
+  {
+   "name": "nothing to open",
+   "screen": "home",
+   "ok": false,
+   "blocks": [
+    {
+     "id": "header",
+     "type": "header",
+     "visible": true,
+     "title": {
+      "ar": "",
+      "en": ""
+     },
+     "body": {
+      "ar": "",
+      "en": ""
+     },
+     "icon": null,
+     "surface": "none",
+     "columns": 1,
+     "when": null,
+     "target": null,
+     "asset": null,
+     "crop": "center",
+     "items": []
+    },
+    {
+     "id": "q",
+     "type": "link",
+     "visible": true,
+     "title": {
+      "ar": "القرآن",
+      "en": "Quran"
+     },
+     "body": {
+      "ar": "",
+      "en": ""
+     },
+     "icon": "menu_book",
+     "surface": "none",
+     "columns": 1,
+     "when": null,
+     "target": null,
+     "asset": null,
+     "crop": "center",
+     "items": []
+    }
+   ]
+  },
+  {
+   "name": "target on a block that opens nothing",
+   "screen": "home",
+   "ok": false,
+   "blocks": [
+    {
+     "id": "header",
+     "type": "header",
+     "visible": true,
+     "title": {
+      "ar": "",
+      "en": ""
+     },
+     "body": {
+      "ar": "",
+      "en": ""
+     },
+     "icon": null,
+     "surface": "none",
+     "columns": 1,
+     "when": null,
+     "target": null,
+     "asset": null,
+     "crop": "center",
+     "items": []
+    },
+    {
+     "id": "k",
+     "type": "khatma",
+     "visible": true,
+     "title": {
+      "ar": "",
+      "en": ""
+     },
+     "body": {
+      "ar": "",
+      "en": ""
+     },
+     "icon": null,
+     "surface": "none",
+     "columns": 1,
+     "when": null,
+     "target": "/quran",
+     "asset": null,
+     "crop": "center",
+     "items": []
+    }
+   ]
+  },
+  {
+   "name": "journey that is not a journey",
+   "screen": "home",
+   "ok": false,
+   "blocks": [
+    {
+     "id": "header",
+     "type": "header",
+     "visible": true,
+     "title": {
+      "ar": "",
+      "en": ""
+     },
+     "body": {
+      "ar": "",
+      "en": ""
+     },
+     "icon": null,
+     "surface": "none",
+     "columns": 1,
+     "when": null,
+     "target": null,
+     "asset": null,
+     "crop": "center",
+     "items": []
+    },
+    {
+     "id": "j",
+     "type": "journey",
+     "visible": true,
+     "title": {
+      "ar": "",
+      "en": ""
+     },
+     "body": {
+      "ar": "",
+      "en": ""
+     },
+     "icon": null,
+     "surface": "none",
+     "columns": 1,
+     "when": null,
+     "target": "/quran",
+     "asset": null,
+     "crop": "center",
+     "items": []
+    }
+   ]
+  },
+  {
+   "name": "journey page is not one session",
+   "screen": "home",
+   "ok": false,
+   "blocks": [
+    {
+     "id": "header",
+     "type": "header",
+     "visible": true,
+     "title": {
+      "ar": "",
+      "en": ""
+     },
+     "body": {
+      "ar": "",
+      "en": ""
+     },
+     "icon": null,
+     "surface": "none",
+     "columns": 1,
+     "when": null,
+     "target": null,
+     "asset": null,
+     "crop": "center",
+     "items": []
+    },
+    {
+     "id": "j",
+     "type": "journey",
+     "visible": true,
+     "title": {
+      "ar": "",
+      "en": ""
+     },
+     "body": {
+      "ar": "",
+      "en": ""
+     },
+     "icon": null,
+     "surface": "none",
+     "columns": 1,
+     "when": null,
+     "target": "/journeys/x/plan",
+     "asset": null,
+     "crop": "center",
+     "items": []
+    }
+   ]
+  },
+  {
+   "name": "lesson that is not a lesson",
+   "screen": "home",
+   "ok": false,
+   "blocks": [
+    {
+     "id": "header",
+     "type": "header",
+     "visible": true,
+     "title": {
+      "ar": "",
+      "en": ""
+     },
+     "body": {
+      "ar": "",
+      "en": ""
+     },
+     "icon": null,
+     "surface": "none",
+     "columns": 1,
+     "when": null,
+     "target": null,
+     "asset": null,
+     "crop": "center",
+     "items": []
+    },
+    {
+     "id": "l",
+     "type": "lessons",
+     "visible": true,
+     "title": {
+      "ar": "",
+      "en": ""
+     },
+     "body": {
+      "ar": "",
+      "en": ""
+     },
+     "icon": null,
+     "surface": "none",
+     "columns": 1,
+     "when": null,
+     "target": null,
+     "asset": null,
+     "crop": "center",
+     "items": [
+      {
+       "id": "l1",
+       "type": "lesson",
+       "visible": true,
+       "title": {
+        "ar": "",
+        "en": ""
+       },
+       "body": {
+        "ar": "",
+        "en": ""
+       },
+       "icon": null,
+       "surface": "none",
+       "columns": 1,
+       "when": null,
+       "target": "/academy",
+       "asset": null,
+       "crop": "center",
+       "items": []
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "one language",
+   "screen": "home",
+   "ok": false,
+   "blocks": [
+    {
+     "id": "header",
+     "type": "header",
+     "visible": true,
+     "title": {
+      "ar": "",
+      "en": ""
+     },
+     "body": {
+      "ar": "",
+      "en": ""
+     },
+     "icon": null,
+     "surface": "none",
+     "columns": 1,
+     "when": null,
+     "target": null,
+     "asset": null,
+     "crop": "center",
+     "items": []
+    },
+    {
+     "id": "q",
+     "type": "link",
+     "visible": true,
+     "title": {
+      "ar": "القرآن",
+      "en": ""
+     },
+     "body": {
+      "ar": "",
+      "en": ""
+     },
+     "icon": "menu_book",
+     "surface": "none",
+     "columns": 1,
+     "when": null,
+     "target": "/quran",
+     "asset": null,
+     "crop": "center",
+     "items": []
+    }
+   ]
+  },
+  {
+   "name": "body in one language",
+   "screen": "home",
+   "ok": false,
+   "blocks": [
+    {
+     "id": "header",
+     "type": "header",
+     "visible": true,
+     "title": {
+      "ar": "",
+      "en": ""
+     },
+     "body": {
+      "ar": "",
+      "en": ""
+     },
+     "icon": null,
+     "surface": "none",
+     "columns": 1,
+     "when": null,
+     "target": null,
+     "asset": null,
+     "crop": "center",
+     "items": []
+    },
+    {
+     "id": "q",
+     "type": "link",
+     "visible": true,
+     "title": {
+      "ar": "القرآن",
+      "en": "Quran"
+     },
+     "body": {
+      "ar": "",
+      "en": "Read"
+     },
+     "icon": "menu_book",
+     "surface": "none",
+     "columns": 1,
+     "when": null,
+     "target": "/quran",
+     "asset": null,
+     "crop": "center",
+     "items": []
+    }
+   ]
+  },
+  {
+   "name": "a link without words",
+   "screen": "home",
+   "ok": false,
+   "blocks": [
+    {
+     "id": "header",
+     "type": "header",
+     "visible": true,
+     "title": {
+      "ar": "",
+      "en": ""
+     },
+     "body": {
+      "ar": "",
+      "en": ""
+     },
+     "icon": null,
+     "surface": "none",
+     "columns": 1,
+     "when": null,
+     "target": null,
+     "asset": null,
+     "crop": "center",
+     "items": []
+    },
+    {
+     "id": "q",
+     "type": "link",
+     "visible": true,
+     "title": {
+      "ar": "",
+      "en": ""
+     },
+     "body": {
+      "ar": "",
+      "en": ""
+     },
+     "icon": "menu_book",
+     "surface": "none",
+     "columns": 1,
+     "when": null,
+     "target": "/quran",
+     "asset": null,
+     "crop": "center",
+     "items": []
+    }
+   ]
+  },
+  {
+   "name": "words on a block that takes none",
+   "screen": "home",
+   "ok": false,
+   "blocks": [
+    {
+     "id": "header",
+     "type": "header",
+     "visible": true,
+     "title": {
+      "ar": "",
+      "en": ""
+     },
+     "body": {
+      "ar": "",
+      "en": ""
+     },
+     "icon": null,
+     "surface": "none",
+     "columns": 1,
+     "when": null,
+     "target": null,
+     "asset": null,
+     "crop": "center",
+     "items": []
+    },
+    {
+     "id": "k",
+     "type": "khatma",
+     "visible": true,
+     "title": {
+      "ar": "ختمة",
+      "en": "Khatma"
+     },
+     "body": {
+      "ar": "",
+      "en": ""
+     },
+     "icon": null,
+     "surface": "none",
+     "columns": 1,
+     "when": null,
+     "target": null,
+     "asset": null,
+     "crop": "center",
+     "items": []
+    }
+   ]
+  },
+  {
+   "name": "body on a block that takes none",
+   "screen": "home",
+   "ok": false,
+   "blocks": [
+    {
+     "id": "header",
+     "type": "header",
+     "visible": true,
+     "title": {
+      "ar": "",
+      "en": ""
+     },
+     "body": {
+      "ar": "",
+      "en": ""
+     },
+     "icon": null,
+     "surface": "none",
+     "columns": 1,
+     "when": null,
+     "target": null,
+     "asset": null,
+     "crop": "center",
+     "items": []
+    },
+    {
+     "id": "u",
+     "type": "quick_access",
+     "visible": true,
+     "title": {
+      "ar": "",
+      "en": ""
+     },
+     "body": {
+      "ar": "نص",
+      "en": "Text"
+     },
+     "icon": null,
+     "surface": "none",
+     "columns": 1,
+     "when": null,
+     "target": null,
+     "asset": null,
+     "crop": "center",
+     "items": []
+    }
+   ]
+  },
+  {
+   "name": "unknown icon",
+   "screen": "home",
+   "ok": false,
+   "blocks": [
+    {
+     "id": "header",
+     "type": "header",
+     "visible": true,
+     "title": {
+      "ar": "",
+      "en": ""
+     },
+     "body": {
+      "ar": "",
+      "en": ""
+     },
+     "icon": null,
+     "surface": "none",
+     "columns": 1,
+     "when": null,
+     "target": null,
+     "asset": null,
+     "crop": "center",
+     "items": []
+    },
+    {
+     "id": "q",
+     "type": "link",
+     "visible": true,
+     "title": {
+      "ar": "القرآن",
+      "en": "Quran"
+     },
+     "body": {
+      "ar": "",
+      "en": ""
+     },
+     "icon": "rocket",
+     "surface": "none",
+     "columns": 1,
+     "when": null,
+     "target": "/quran",
+     "asset": null,
+     "crop": "center",
+     "items": []
+    }
+   ]
+  },
+  {
+   "name": "icon on a block that takes none",
+   "screen": "home",
+   "ok": false,
+   "blocks": [
+    {
+     "id": "header",
+     "type": "header",
+     "visible": true,
+     "title": {
+      "ar": "",
+      "en": ""
+     },
+     "body": {
+      "ar": "",
+      "en": ""
+     },
+     "icon": null,
+     "surface": "none",
+     "columns": 1,
+     "when": null,
+     "target": null,
+     "asset": null,
+     "crop": "center",
+     "items": []
+    },
+    {
+     "id": "k",
+     "type": "khatma",
+     "visible": true,
+     "title": {
+      "ar": "",
+      "en": ""
+     },
+     "body": {
+      "ar": "",
+      "en": ""
+     },
+     "icon": "star",
+     "surface": "none",
+     "columns": 1,
+     "when": null,
+     "target": null,
+     "asset": null,
+     "crop": "center",
+     "items": []
+    }
+   ]
+  },
+  {
+   "name": "no icon",
+   "screen": "home",
+   "ok": true,
+   "blocks": [
+    {
+     "id": "header",
+     "type": "header",
+     "visible": true,
+     "title": {
+      "ar": "",
+      "en": ""
+     },
+     "body": {
+      "ar": "",
+      "en": ""
+     },
+     "icon": null,
+     "surface": "none",
+     "columns": 1,
+     "when": null,
+     "target": null,
+     "asset": null,
+     "crop": "center",
+     "items": []
+    },
+    {
+     "id": "q",
+     "type": "link",
+     "visible": true,
+     "title": {
+      "ar": "القرآن",
+      "en": "Quran"
+     },
+     "body": {
+      "ar": "",
+      "en": ""
+     },
+     "icon": null,
+     "surface": "none",
+     "columns": 1,
+     "when": null,
+     "target": "/quran",
+     "asset": null,
+     "crop": "center",
+     "items": []
+    }
+   ]
+  },
+  {
+   "name": "unknown background",
+   "screen": "home",
+   "ok": false,
+   "blocks": [
+    {
+     "id": "header",
+     "type": "header",
+     "visible": true,
+     "title": {
+      "ar": "",
+      "en": ""
+     },
+     "body": {
+      "ar": "",
+      "en": ""
+     },
+     "icon": null,
+     "surface": "none",
+     "columns": 1,
+     "when": null,
+     "target": null,
+     "asset": null,
+     "crop": "center",
+     "items": []
+    },
+    {
+     "id": "q",
+     "type": "link",
+     "visible": true,
+     "title": {
+      "ar": "القرآن",
+      "en": "Quran"
+     },
+     "body": {
+      "ar": "",
+      "en": ""
+     },
+     "icon": "menu_book",
+     "surface": "red",
+     "columns": 1,
+     "when": null,
+     "target": "/quran",
+     "asset": null,
+     "crop": "center",
+     "items": []
+    }
+   ]
+  },
+  {
+   "name": "strong background",
+   "screen": "home",
+   "ok": true,
+   "blocks": [
+    {
+     "id": "header",
+     "type": "header",
+     "visible": true,
+     "title": {
+      "ar": "",
+      "en": ""
+     },
+     "body": {
+      "ar": "",
+      "en": ""
+     },
+     "icon": null,
+     "surface": "none",
+     "columns": 1,
+     "when": null,
+     "target": null,
+     "asset": null,
+     "crop": "center",
+     "items": []
+    },
+    {
+     "id": "q",
+     "type": "link",
+     "visible": true,
+     "title": {
+      "ar": "القرآن",
+      "en": "Quran"
+     },
+     "body": {
+      "ar": "",
+      "en": ""
+     },
+     "icon": "menu_book",
+     "surface": "accent",
+     "columns": 1,
+     "when": null,
+     "target": "/quran",
+     "asset": null,
+     "crop": "center",
+     "items": []
+    }
+   ]
+  },
+  {
+   "name": "unknown crop",
+   "screen": "home",
+   "ok": false,
+   "blocks": [
+    {
+     "id": "header",
+     "type": "header",
+     "visible": true,
+     "title": {
+      "ar": "",
+      "en": ""
+     },
+     "body": {
+      "ar": "",
+      "en": ""
+     },
+     "icon": null,
+     "surface": "none",
+     "columns": 1,
+     "when": null,
+     "target": null,
+     "asset": null,
+     "crop": "center",
+     "items": []
+    },
+    {
+     "id": "b",
+     "type": "banner",
+     "visible": true,
+     "title": {
+      "ar": "ا",
+      "en": "a"
+     },
+     "body": {
+      "ar": "",
+      "en": ""
+     },
+     "icon": null,
+     "surface": "none",
+     "columns": 1,
+     "when": null,
+     "target": "/quran",
+     "asset": null,
+     "crop": "middle",
+     "items": []
+    }
+   ]
+  },
+  {
+   "name": "bundled seasonal picture",
+   "screen": "home",
+   "ok": true,
+   "blocks": [
+    {
+     "id": "header",
+     "type": "header",
+     "visible": true,
+     "title": {
+      "ar": "",
+      "en": ""
+     },
+     "body": {
+      "ar": "",
+      "en": ""
+     },
+     "icon": null,
+     "surface": "none",
+     "columns": 1,
+     "when": null,
+     "target": null,
+     "asset": null,
+     "crop": "center",
+     "items": []
+    },
+    {
+     "id": "b",
+     "type": "banner",
+     "visible": true,
+     "title": {
+      "ar": "ا",
+      "en": "a"
+     },
+     "body": {
+      "ar": "",
+      "en": ""
+     },
+     "icon": null,
+     "surface": "none",
+     "columns": 1,
+     "when": null,
+     "target": "/quran",
+     "asset": {
+      "kind": "bundled",
+      "asset": "assets/brand/ramadan-screen-background-light.png"
+     },
+     "crop": "center",
+     "items": []
+    }
+   ]
+  },
+  {
+   "name": "picture that is not in the app",
+   "screen": "home",
+   "ok": false,
+   "blocks": [
+    {
+     "id": "header",
+     "type": "header",
+     "visible": true,
+     "title": {
+      "ar": "",
+      "en": ""
+     },
+     "body": {
+      "ar": "",
+      "en": ""
+     },
+     "icon": null,
+     "surface": "none",
+     "columns": 1,
+     "when": null,
+     "target": null,
+     "asset": null,
+     "crop": "center",
+     "items": []
+    },
+    {
+     "id": "b",
+     "type": "banner",
+     "visible": true,
+     "title": {
+      "ar": "ا",
+      "en": "a"
+     },
+     "body": {
+      "ar": "",
+      "en": ""
+     },
+     "icon": null,
+     "surface": "none",
+     "columns": 1,
+     "when": null,
+     "target": "/quran",
+     "asset": {
+      "kind": "bundled",
+      "asset": "assets/brand/none.png"
+     },
+     "crop": "center",
+     "items": []
+    }
+   ]
+  },
+  {
+   "name": "picture on a link",
+   "screen": "home",
+   "ok": false,
+   "blocks": [
+    {
+     "id": "header",
+     "type": "header",
+     "visible": true,
+     "title": {
+      "ar": "",
+      "en": ""
+     },
+     "body": {
+      "ar": "",
+      "en": ""
+     },
+     "icon": null,
+     "surface": "none",
+     "columns": 1,
+     "when": null,
+     "target": null,
+     "asset": null,
+     "crop": "center",
+     "items": []
+    },
+    {
+     "id": "q",
+     "type": "link",
+     "visible": true,
+     "title": {
+      "ar": "القرآن",
+      "en": "Quran"
+     },
+     "body": {
+      "ar": "",
+      "en": ""
+     },
+     "icon": "menu_book",
+     "surface": "none",
+     "columns": 1,
+     "when": null,
+     "target": "/quran",
+     "asset": {
+      "kind": "bundled",
+      "asset": "assets/brand/ramadan-screen-background-light.png"
+     },
+     "crop": "center",
+     "items": []
+    }
+   ]
+  },
+  {
+   "name": "a field too many",
+   "screen": "home",
+   "ok": false,
+   "blocks": [
+    {
+     "id": "header",
+     "type": "header",
+     "visible": true,
+     "title": {
+      "ar": "",
+      "en": ""
+     },
+     "body": {
+      "ar": "",
+      "en": ""
+     },
+     "icon": null,
+     "surface": "none",
+     "columns": 1,
+     "when": null,
+     "target": null,
+     "asset": null,
+     "crop": "center",
+     "items": []
+    },
+    {
+     "id": "q",
+     "type": "link",
+     "visible": true,
+     "title": {
+      "ar": "القرآن",
+      "en": "Quran"
+     },
+     "body": {
+      "ar": "",
+      "en": ""
+     },
+     "icon": "menu_book",
+     "surface": "none",
+     "columns": 1,
+     "when": null,
+     "target": "/quran",
+     "asset": null,
+     "crop": "center",
+     "items": [],
+     "script": "x"
+    }
+   ]
+  },
+  {
+   "name": "a field missing",
+   "screen": "home",
+   "ok": false,
+   "blocks": [
+    {
+     "id": "header",
+     "type": "header",
+     "visible": true,
+     "title": {
+      "ar": "",
+      "en": ""
+     },
+     "body": {
+      "ar": "",
+      "en": ""
+     },
+     "icon": null,
+     "surface": "none",
+     "columns": 1,
+     "when": null,
+     "target": null,
+     "asset": null,
+     "crop": "center",
+     "items": []
+    },
+    {
+     "id": "q",
+     "type": "link",
+     "visible": true,
+     "title": {
+      "ar": "القرآن",
+      "en": "Quran"
+     },
+     "body": {
+      "ar": "",
+      "en": ""
+     },
+     "icon": "menu_book",
+     "columns": 1,
+     "when": null,
+     "target": "/quran",
+     "asset": null,
+     "crop": "center",
+     "items": []
+    }
+   ]
+  },
+  {
+   "name": "visible as a word",
+   "screen": "home",
+   "ok": false,
+   "blocks": [
+    {
+     "id": "header",
+     "type": "header",
+     "visible": true,
+     "title": {
+      "ar": "",
+      "en": ""
+     },
+     "body": {
+      "ar": "",
+      "en": ""
+     },
+     "icon": null,
+     "surface": "none",
+     "columns": 1,
+     "when": null,
+     "target": null,
+     "asset": null,
+     "crop": "center",
+     "items": []
+    },
+    {
+     "id": "q",
+     "type": "link",
+     "visible": "yes",
+     "title": {
+      "ar": "القرآن",
+      "en": "Quran"
+     },
+     "body": {
+      "ar": "",
+      "en": ""
+     },
+     "icon": "menu_book",
+     "surface": "none",
+     "columns": 1,
+     "when": null,
+     "target": "/quran",
+     "asset": null,
+     "crop": "center",
+     "items": []
+    }
+   ]
+  },
+  {
+   "name": "season",
+   "screen": "home",
+   "ok": true,
+   "blocks": [
+    {
+     "id": "header",
+     "type": "header",
+     "visible": true,
+     "title": {
+      "ar": "",
+      "en": ""
+     },
+     "body": {
+      "ar": "",
+      "en": ""
+     },
+     "icon": null,
+     "surface": "none",
+     "columns": 1,
+     "when": null,
+     "target": null,
+     "asset": null,
+     "crop": "center",
+     "items": []
+    },
+    {
+     "id": "q",
+     "type": "link",
+     "visible": true,
+     "title": {
+      "ar": "القرآن",
+      "en": "Quran"
+     },
+     "body": {
+      "ar": "",
+      "en": ""
+     },
+     "icon": "menu_book",
+     "surface": "none",
+     "columns": 1,
+     "when": {
+      "season": "eid",
+      "weekdays": [],
+      "from": null,
+      "to": null
+     },
+     "target": "/quran",
+     "asset": null,
+     "crop": "center",
+     "items": []
+    }
+   ]
+  },
+  {
+   "name": "weekdays",
+   "screen": "home",
+   "ok": true,
+   "blocks": [
+    {
+     "id": "header",
+     "type": "header",
+     "visible": true,
+     "title": {
+      "ar": "",
+      "en": ""
+     },
+     "body": {
+      "ar": "",
+      "en": ""
+     },
+     "icon": null,
+     "surface": "none",
+     "columns": 1,
+     "when": null,
+     "target": null,
+     "asset": null,
+     "crop": "center",
+     "items": []
+    },
+    {
+     "id": "q",
+     "type": "link",
+     "visible": true,
+     "title": {
+      "ar": "القرآن",
+      "en": "Quran"
+     },
+     "body": {
+      "ar": "",
+      "en": ""
+     },
+     "icon": "menu_book",
+     "surface": "none",
+     "columns": 1,
+     "when": {
+      "season": null,
+      "weekdays": [
+       5,
+       1
+      ],
+      "from": null,
+      "to": null
+     },
+     "target": "/quran",
+     "asset": null,
+     "crop": "center",
+     "items": []
+    }
+   ]
+  },
+  {
+   "name": "night hours",
+   "screen": "home",
+   "ok": true,
+   "blocks": [
+    {
+     "id": "header",
+     "type": "header",
+     "visible": true,
+     "title": {
+      "ar": "",
+      "en": ""
+     },
+     "body": {
+      "ar": "",
+      "en": ""
+     },
+     "icon": null,
+     "surface": "none",
+     "columns": 1,
+     "when": null,
+     "target": null,
+     "asset": null,
+     "crop": "center",
+     "items": []
+    },
+    {
+     "id": "q",
+     "type": "link",
+     "visible": true,
+     "title": {
+      "ar": "القرآن",
+      "en": "Quran"
+     },
+     "body": {
+      "ar": "",
+      "en": ""
+     },
+     "icon": "menu_book",
+     "surface": "none",
+     "columns": 1,
+     "when": {
+      "season": null,
+      "weekdays": [],
+      "from": "21:00",
+      "to": "02:30"
+     },
+     "target": "/quran",
+     "asset": null,
+     "crop": "center",
+     "items": []
+    }
+   ]
+  },
+  {
+   "name": "empty condition",
+   "screen": "home",
+   "ok": false,
+   "blocks": [
+    {
+     "id": "header",
+     "type": "header",
+     "visible": true,
+     "title": {
+      "ar": "",
+      "en": ""
+     },
+     "body": {
+      "ar": "",
+      "en": ""
+     },
+     "icon": null,
+     "surface": "none",
+     "columns": 1,
+     "when": null,
+     "target": null,
+     "asset": null,
+     "crop": "center",
+     "items": []
+    },
+    {
+     "id": "q",
+     "type": "link",
+     "visible": true,
+     "title": {
+      "ar": "القرآن",
+      "en": "Quran"
+     },
+     "body": {
+      "ar": "",
+      "en": ""
+     },
+     "icon": "menu_book",
+     "surface": "none",
+     "columns": 1,
+     "when": {
+      "season": null,
+      "weekdays": [],
+      "from": null,
+      "to": null
+     },
+     "target": "/quran",
+     "asset": null,
+     "crop": "center",
+     "items": []
+    }
+   ]
+  },
+  {
+   "name": "unknown season",
+   "screen": "home",
+   "ok": false,
+   "blocks": [
+    {
+     "id": "header",
+     "type": "header",
+     "visible": true,
+     "title": {
+      "ar": "",
+      "en": ""
+     },
+     "body": {
+      "ar": "",
+      "en": ""
+     },
+     "icon": null,
+     "surface": "none",
+     "columns": 1,
+     "when": null,
+     "target": null,
+     "asset": null,
+     "crop": "center",
+     "items": []
+    },
+    {
+     "id": "q",
+     "type": "link",
+     "visible": true,
+     "title": {
+      "ar": "القرآن",
+      "en": "Quran"
+     },
+     "body": {
+      "ar": "",
+      "en": ""
+     },
+     "icon": "menu_book",
+     "surface": "none",
+     "columns": 1,
+     "when": {
+      "season": "hajj",
+      "weekdays": [],
+      "from": null,
+      "to": null
+     },
+     "target": "/quran",
+     "asset": null,
+     "crop": "center",
+     "items": []
+    }
+   ]
+  },
+  {
+   "name": "day eight",
+   "screen": "home",
+   "ok": false,
+   "blocks": [
+    {
+     "id": "header",
+     "type": "header",
+     "visible": true,
+     "title": {
+      "ar": "",
+      "en": ""
+     },
+     "body": {
+      "ar": "",
+      "en": ""
+     },
+     "icon": null,
+     "surface": "none",
+     "columns": 1,
+     "when": null,
+     "target": null,
+     "asset": null,
+     "crop": "center",
+     "items": []
+    },
+    {
+     "id": "q",
+     "type": "link",
+     "visible": true,
+     "title": {
+      "ar": "القرآن",
+      "en": "Quran"
+     },
+     "body": {
+      "ar": "",
+      "en": ""
+     },
+     "icon": "menu_book",
+     "surface": "none",
+     "columns": 1,
+     "when": {
+      "season": null,
+      "weekdays": [
+       8
+      ],
+      "from": null,
+      "to": null
+     },
+     "target": "/quran",
+     "asset": null,
+     "crop": "center",
+     "items": []
+    }
+   ]
+  },
+  {
+   "name": "a day twice",
+   "screen": "home",
+   "ok": false,
+   "blocks": [
+    {
+     "id": "header",
+     "type": "header",
+     "visible": true,
+     "title": {
+      "ar": "",
+      "en": ""
+     },
+     "body": {
+      "ar": "",
+      "en": ""
+     },
+     "icon": null,
+     "surface": "none",
+     "columns": 1,
+     "when": null,
+     "target": null,
+     "asset": null,
+     "crop": "center",
+     "items": []
+    },
+    {
+     "id": "q",
+     "type": "link",
+     "visible": true,
+     "title": {
+      "ar": "القرآن",
+      "en": "Quran"
+     },
+     "body": {
+      "ar": "",
+      "en": ""
+     },
+     "icon": "menu_book",
+     "surface": "none",
+     "columns": 1,
+     "when": {
+      "season": null,
+      "weekdays": [
+       5,
+       5
+      ],
+      "from": null,
+      "to": null
+     },
+     "target": "/quran",
+     "asset": null,
+     "crop": "center",
+     "items": []
+    }
+   ]
+  },
+  {
+   "name": "start without an end",
+   "screen": "home",
+   "ok": false,
+   "blocks": [
+    {
+     "id": "header",
+     "type": "header",
+     "visible": true,
+     "title": {
+      "ar": "",
+      "en": ""
+     },
+     "body": {
+      "ar": "",
+      "en": ""
+     },
+     "icon": null,
+     "surface": "none",
+     "columns": 1,
+     "when": null,
+     "target": null,
+     "asset": null,
+     "crop": "center",
+     "items": []
+    },
+    {
+     "id": "q",
+     "type": "link",
+     "visible": true,
+     "title": {
+      "ar": "القرآن",
+      "en": "Quran"
+     },
+     "body": {
+      "ar": "",
+      "en": ""
+     },
+     "icon": "menu_book",
+     "surface": "none",
+     "columns": 1,
+     "when": {
+      "season": null,
+      "weekdays": [],
+      "from": "21:00",
+      "to": null
+     },
+     "target": "/quran",
+     "asset": null,
+     "crop": "center",
+     "items": []
+    }
+   ]
+  },
+  {
+   "name": "start is the end",
+   "screen": "home",
+   "ok": false,
+   "blocks": [
+    {
+     "id": "header",
+     "type": "header",
+     "visible": true,
+     "title": {
+      "ar": "",
+      "en": ""
+     },
+     "body": {
+      "ar": "",
+      "en": ""
+     },
+     "icon": null,
+     "surface": "none",
+     "columns": 1,
+     "when": null,
+     "target": null,
+     "asset": null,
+     "crop": "center",
+     "items": []
+    },
+    {
+     "id": "q",
+     "type": "link",
+     "visible": true,
+     "title": {
+      "ar": "القرآن",
+      "en": "Quran"
+     },
+     "body": {
+      "ar": "",
+      "en": ""
+     },
+     "icon": "menu_book",
+     "surface": "none",
+     "columns": 1,
+     "when": {
+      "season": null,
+      "weekdays": [],
+      "from": "21:00",
+      "to": "21:00"
+     },
+     "target": "/quran",
+     "asset": null,
+     "crop": "center",
+     "items": []
+    }
+   ]
+  },
+  {
+   "name": "hour 24",
+   "screen": "home",
+   "ok": false,
+   "blocks": [
+    {
+     "id": "header",
+     "type": "header",
+     "visible": true,
+     "title": {
+      "ar": "",
+      "en": ""
+     },
+     "body": {
+      "ar": "",
+      "en": ""
+     },
+     "icon": null,
+     "surface": "none",
+     "columns": 1,
+     "when": null,
+     "target": null,
+     "asset": null,
+     "crop": "center",
+     "items": []
+    },
+    {
+     "id": "q",
+     "type": "link",
+     "visible": true,
+     "title": {
+      "ar": "القرآن",
+      "en": "Quran"
+     },
+     "body": {
+      "ar": "",
+      "en": ""
+     },
+     "icon": "menu_book",
+     "surface": "none",
+     "columns": 1,
+     "when": {
+      "season": null,
+      "weekdays": [],
+      "from": "21:00",
+      "to": "24:00"
+     },
+     "target": "/quran",
+     "asset": null,
+     "crop": "center",
+     "items": []
+    }
+   ]
+  }
+ ],
+ "navigation": [
+  {
+   "name": "original",
+   "ok": true,
+   "navigation": null
+  },
+  {
+   "name": "all five",
+   "ok": true,
+   "navigation": {
+    "tabs": [
+     {
+      "id": "home",
+      "label": {
+       "ar": "",
+       "en": ""
+      },
+      "icon": "star"
+     },
+     {
+      "id": "quran",
+      "label": {
+       "ar": "",
+       "en": ""
+      },
+      "icon": "star"
+     },
+     {
+      "id": "adhkar",
+      "label": {
+       "ar": "",
+       "en": ""
+      },
+      "icon": "star"
+     },
+     {
+      "id": "academy",
+      "label": {
+       "ar": "",
+       "en": ""
+      },
+      "icon": "star"
+     },
+     {
+      "id": "library",
+      "label": {
+       "ar": "",
+       "en": ""
+      },
+      "icon": "star"
+     }
+    ],
+    "wide": "rail",
+    "current": "filled"
+   }
+  },
+  {
+   "name": "three, another order",
+   "ok": true,
+   "navigation": {
+    "tabs": [
+     {
+      "id": "quran",
+      "label": {
+       "ar": "",
+       "en": ""
+      },
+      "icon": "star"
+     },
+     {
+      "id": "home",
+      "label": {
+       "ar": "",
+       "en": ""
+      },
+      "icon": "star"
+     },
+     {
+      "id": "library",
+      "label": {
+       "ar": "",
+       "en": ""
+      },
+      "icon": "star"
+     }
+    ],
+    "wide": "rail",
+    "current": "filled"
+   }
+  },
+  {
+   "name": "two",
+   "ok": false,
+   "navigation": {
+    "tabs": [
+     {
+      "id": "home",
+      "label": {
+       "ar": "",
+       "en": ""
+      },
+      "icon": "star"
+     },
+     {
+      "id": "quran",
+      "label": {
+       "ar": "",
+       "en": ""
+      },
+      "icon": "star"
+     }
+    ],
+    "wide": "rail",
+    "current": "filled"
+   }
+  },
+  {
+   "name": "without home",
+   "ok": false,
+   "navigation": {
+    "tabs": [
+     {
+      "id": "quran",
+      "label": {
+       "ar": "",
+       "en": ""
+      },
+      "icon": "star"
+     },
+     {
+      "id": "adhkar",
+      "label": {
+       "ar": "",
+       "en": ""
+      },
+      "icon": "star"
+     },
+     {
+      "id": "academy",
+      "label": {
+       "ar": "",
+       "en": ""
+      },
+      "icon": "star"
+     },
+     {
+      "id": "library",
+      "label": {
+       "ar": "",
+       "en": ""
+      },
+      "icon": "star"
+     }
+    ],
+    "wide": "rail",
+    "current": "filled"
+   }
+  },
+  {
+   "name": "one twice",
+   "ok": false,
+   "navigation": {
+    "tabs": [
+     {
+      "id": "home",
+      "label": {
+       "ar": "",
+       "en": ""
+      },
+      "icon": "star"
+     },
+     {
+      "id": "quran",
+      "label": {
+       "ar": "",
+       "en": ""
+      },
+      "icon": "star"
+     },
+     {
+      "id": "quran",
+      "label": {
+       "ar": "",
+       "en": ""
+      },
+      "icon": "star"
+     }
+    ],
+    "wide": "rail",
+    "current": "filled"
+   }
+  },
+  {
+   "name": "unknown tab",
+   "ok": false,
+   "navigation": {
+    "tabs": [
+     {
+      "id": "home",
+      "label": {
+       "ar": "",
+       "en": ""
+      },
+      "icon": "star"
+     },
+     {
+      "id": "quran",
+      "label": {
+       "ar": "",
+       "en": ""
+      },
+      "icon": "star"
+     },
+     {
+      "id": "adhkar",
+      "label": {
+       "ar": "",
+       "en": ""
+      },
+      "icon": "star"
+     },
+     {
+      "id": "prayer",
+      "label": {
+       "ar": "",
+       "en": ""
+      },
+      "icon": "star"
+     }
+    ],
+    "wide": "rail",
+    "current": "filled"
+   }
+  },
+  {
+   "name": "unknown icon",
+   "ok": false,
+   "navigation": {
+    "tabs": [
+     {
+      "id": "home",
+      "label": {
+       "ar": "",
+       "en": ""
+      },
+      "icon": "rocket"
+     },
+     {
+      "id": "quran",
+      "label": {
+       "ar": "",
+       "en": ""
+      },
+      "icon": "star"
+     },
+     {
+      "id": "adhkar",
+      "label": {
+       "ar": "",
+       "en": ""
+      },
+      "icon": "star"
+     },
+     {
+      "id": "academy",
+      "label": {
+       "ar": "",
+       "en": ""
+      },
+      "icon": "star"
+     },
+     {
+      "id": "library",
+      "label": {
+       "ar": "",
+       "en": ""
+      },
+      "icon": "star"
+     }
+    ],
+    "wide": "rail",
+    "current": "filled"
+   }
+  },
+  {
+   "name": "own words",
+   "ok": true,
+   "navigation": {
+    "tabs": [
+     {
+      "id": "home",
+      "label": {
+       "ar": "بيتي",
+       "en": "My home"
+      },
+      "icon": "home"
+     },
+     {
+      "id": "quran",
+      "label": {
+       "ar": "",
+       "en": ""
+      },
+      "icon": "star"
+     },
+     {
+      "id": "adhkar",
+      "label": {
+       "ar": "",
+       "en": ""
+      },
+      "icon": "star"
+     },
+     {
+      "id": "academy",
+      "label": {
+       "ar": "",
+       "en": ""
+      },
+      "icon": "star"
+     },
+     {
+      "id": "library",
+      "label": {
+       "ar": "",
+       "en": ""
+      },
+      "icon": "star"
+     }
+    ],
+    "wide": "rail",
+    "current": "filled"
+   }
+  },
+  {
+   "name": "words in one language",
+   "ok": false,
+   "navigation": {
+    "tabs": [
+     {
+      "id": "home",
+      "label": {
+       "ar": "بيتي",
+       "en": ""
+      },
+      "icon": "home"
+     },
+     {
+      "id": "quran",
+      "label": {
+       "ar": "",
+       "en": ""
+      },
+      "icon": "star"
+     },
+     {
+      "id": "adhkar",
+      "label": {
+       "ar": "",
+       "en": ""
+      },
+      "icon": "star"
+     },
+     {
+      "id": "academy",
+      "label": {
+       "ar": "",
+       "en": ""
+      },
+      "icon": "star"
+     },
+     {
+      "id": "library",
+      "label": {
+       "ar": "",
+       "en": ""
+      },
+      "icon": "star"
+     }
+    ],
+    "wide": "rail",
+    "current": "filled"
+   }
+  },
+  {
+   "name": "bottom bar and outline",
+   "ok": true,
+   "navigation": {
+    "tabs": [
+     {
+      "id": "home",
+      "label": {
+       "ar": "",
+       "en": ""
+      },
+      "icon": "star"
+     },
+     {
+      "id": "quran",
+      "label": {
+       "ar": "",
+       "en": ""
+      },
+      "icon": "star"
+     },
+     {
+      "id": "adhkar",
+      "label": {
+       "ar": "",
+       "en": ""
+      },
+      "icon": "star"
+     },
+     {
+      "id": "academy",
+      "label": {
+       "ar": "",
+       "en": ""
+      },
+      "icon": "star"
+     },
+     {
+      "id": "library",
+      "label": {
+       "ar": "",
+       "en": ""
+      },
+      "icon": "star"
+     }
+    ],
+    "wide": "bar",
+    "current": "outlined"
+   }
+  },
+  {
+   "name": "unknown style",
+   "ok": false,
+   "navigation": {
+    "tabs": [
+     {
+      "id": "home",
+      "label": {
+       "ar": "",
+       "en": ""
+      },
+      "icon": "star"
+     },
+     {
+      "id": "quran",
+      "label": {
+       "ar": "",
+       "en": ""
+      },
+      "icon": "star"
+     },
+     {
+      "id": "adhkar",
+      "label": {
+       "ar": "",
+       "en": ""
+      },
+      "icon": "star"
+     },
+     {
+      "id": "academy",
+      "label": {
+       "ar": "",
+       "en": ""
+      },
+      "icon": "star"
+     },
+     {
+      "id": "library",
+      "label": {
+       "ar": "",
+       "en": ""
+      },
+      "icon": "star"
+     }
+    ],
+    "wide": "left",
+    "current": "filled"
+   }
+  },
+  {
+   "name": "a field too many",
+   "ok": false,
+   "navigation": {
+    "tabs": [
+     {
+      "id": "home",
+      "label": {
+       "ar": "",
+       "en": ""
+      },
+      "icon": "star"
+     },
+     {
+      "id": "quran",
+      "label": {
+       "ar": "",
+       "en": ""
+      },
+      "icon": "star"
+     },
+     {
+      "id": "adhkar",
+      "label": {
+       "ar": "",
+       "en": ""
+      },
+      "icon": "star"
+     },
+     {
+      "id": "academy",
+      "label": {
+       "ar": "",
+       "en": ""
+      },
+      "icon": "star"
+     },
+     {
+      "id": "library",
+      "label": {
+       "ar": "",
+       "en": ""
+      },
+      "icon": "star"
+     }
+    ],
+    "wide": "rail",
+    "current": "filled",
+    "color": "#fff"
+   }
+  }
+ ],
+ "open": [
+  {
+   "when": {
+    "season": "ramadan",
+    "weekdays": [],
+    "from": null,
+    "to": null
+   },
+   "at": "2027-02-07 23:59",
+   "open": false
+  },
+  {
+   "when": {
+    "season": "ramadan",
+    "weekdays": [],
+    "from": null,
+    "to": null
+   },
+   "at": "2027-02-08 00:00",
+   "open": true
+  },
+  {
+   "when": {
+    "season": "ramadan",
+    "weekdays": [],
+    "from": null,
+    "to": null
+   },
+   "at": "2027-03-09 23:59",
+   "open": true
+  },
+  {
+   "when": {
+    "season": "ramadan",
+    "weekdays": [],
+    "from": null,
+    "to": null
+   },
+   "at": "2027-03-10 00:00",
+   "open": false
+  },
+  {
+   "when": {
+    "season": "eid",
+    "weekdays": [],
+    "from": null,
+    "to": null
+   },
+   "at": "2027-03-10 08:00",
+   "open": true
+  },
+  {
+   "when": {
+    "season": "eid",
+    "weekdays": [],
+    "from": null,
+    "to": null
+   },
+   "at": "2027-03-11 08:00",
+   "open": false
+  },
+  {
+   "when": {
+    "season": "ordinary",
+    "weekdays": [],
+    "from": null,
+    "to": null
+   },
+   "at": "2027-03-11 08:00",
+   "open": true
+  },
+  {
+   "when": {
+    "season": "ordinary",
+    "weekdays": [],
+    "from": null,
+    "to": null
+   },
+   "at": "2027-02-20 08:00",
+   "open": false
+  },
+  {
+   "when": {
+    "season": null,
+    "weekdays": [
+     5
+    ],
+    "from": null,
+    "to": null
+   },
+   "at": "2027-01-01 00:00",
+   "open": true
+  },
+  {
+   "when": {
+    "season": null,
+    "weekdays": [
+     5
+    ],
+    "from": null,
+    "to": null
+   },
+   "at": "2027-01-02 00:00",
+   "open": false
+  },
+  {
+   "when": {
+    "season": null,
+    "weekdays": [
+     7
+    ],
+    "from": null,
+    "to": null
+   },
+   "at": "2027-01-03 12:00",
+   "open": true
+  },
+  {
+   "when": {
+    "season": null,
+    "weekdays": [],
+    "from": "21:00",
+    "to": "02:30"
+   },
+   "at": "2027-01-01 20:59",
+   "open": false
+  },
+  {
+   "when": {
+    "season": null,
+    "weekdays": [],
+    "from": "21:00",
+    "to": "02:30"
+   },
+   "at": "2027-01-01 21:00",
+   "open": true
+  },
+  {
+   "when": {
+    "season": null,
+    "weekdays": [],
+    "from": "21:00",
+    "to": "02:30"
+   },
+   "at": "2027-01-02 02:29",
+   "open": true
+  },
+  {
+   "when": {
+    "season": null,
+    "weekdays": [],
+    "from": "21:00",
+    "to": "02:30"
+   },
+   "at": "2027-01-02 02:30",
+   "open": false
+  },
+  {
+   "when": {
+    "season": null,
+    "weekdays": [],
+    "from": "05:00",
+    "to": "12:00"
+   },
+   "at": "2027-01-01 12:00",
+   "open": false
+  },
+  {
+   "when": {
+    "season": "ramadan",
+    "weekdays": [
+     5
+    ],
+    "from": "18:00",
+    "to": "19:00"
+   },
+   "at": "2027-02-12 18:30",
+   "open": true
+  },
+  {
+   "when": {
+    "season": "ramadan",
+    "weekdays": [
+     5
+    ],
+    "from": "18:00",
+    "to": "19:00"
+   },
+   "at": "2027-02-13 18:30",
+   "open": false
+  },
+  {
+   "when": {
+    "season": null,
+    "weekdays": [
+     5
+    ],
+    "from": "22:00",
+    "to": "02:00"
+   },
+   "at": "2027-01-01 01:00",
+   "open": false
+  },
+  {
+   "when": {
+    "season": null,
+    "weekdays": [
+     5
+    ],
+    "from": "22:00",
+    "to": "02:00"
+   },
+   "at": "2027-01-01 21:59",
+   "open": false
+  },
+  {
+   "when": {
+    "season": null,
+    "weekdays": [
+     5
+    ],
+    "from": "22:00",
+    "to": "02:00"
+   },
+   "at": "2027-01-01 23:00",
+   "open": true
+  },
+  {
+   "when": {
+    "season": null,
+    "weekdays": [
+     5
+    ],
+    "from": "22:00",
+    "to": "02:00"
+   },
+   "at": "2027-01-02 01:00",
+   "open": true
+  },
+  {
+   "when": {
+    "season": null,
+    "weekdays": [
+     5
+    ],
+    "from": "22:00",
+    "to": "02:00"
+   },
+   "at": "2027-01-02 02:00",
+   "open": false
+  },
+  {
+   "when": {
+    "season": null,
+    "weekdays": [
+     5
+    ],
+    "from": "22:00",
+    "to": "02:00"
+   },
+   "at": "2027-01-02 23:00",
+   "open": false
+  },
+  {
+   "when": {
+    "season": null,
+    "weekdays": [
+     7
+    ],
+    "from": "22:00",
+    "to": "02:00"
+   },
+   "at": "2027-01-04 01:00",
+   "open": true
+  },
+  {
+   "when": {
+    "season": null,
+    "weekdays": [
+     1
+    ],
+    "from": "22:00",
+    "to": "02:00"
+   },
+   "at": "2027-01-04 01:00",
+   "open": false
+  },
+  {
+   "when": {
+    "season": "ramadan",
+    "weekdays": [],
+    "from": "22:00",
+    "to": "02:00"
+   },
+   "at": "2027-02-08 01:00",
+   "open": true
+  }
+ ]
+}

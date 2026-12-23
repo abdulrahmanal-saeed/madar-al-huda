@@ -41,6 +41,39 @@ function catalogAgentFail(string $message): never
     throw new InvalidArgumentException($message);
 }
 
+/** Status values that decide nothing; every other value of these fields is a person's decision. */
+const CATALOG_UNDECIDED = [
+    'publicationStatus' => ['draft', 'pending_review'],
+    'scientificReviewStatus' => ['not_reviewed', 'pending', 'in_review'],
+    'linguisticReviewStatus' => ['not_reviewed', 'pending', 'in_review'],
+    'rightsStatus' => ['unknown', 'pending', 'not_reviewed', 'in_review'],
+    'reviewStatus' => ['proposed', 'pending'],
+];
+
+/**
+ * The restricted connector prepares and a person decides: metadata or a topic that arrives already approved, rejected,
+ * published or cleared is refused as a whole, at the preview too. An unchanged topic saves nothing, so it passes.
+ *
+ * @param list<mixed> $records catalog metadata records
+ * @param list<array{record: mixed, outcome: string}> $topics results of topicsValidateBatch
+ */
+function catalogRefuseDecisions(array $records, array $topics = []): void
+{
+    foreach ($topics as $topic) if (($topic['outcome'] ?? '') !== 'unchanged') $records[] = $topic['record'] ?? null;
+    $found = [];
+    foreach ($records as $record) {
+        if (!is_array($record)) continue;
+        foreach (CATALOG_UNDECIDED as $field => $undecided) {
+            if (!isset($record[$field]) || in_array($record[$field], $undecided, true)) continue;
+            $id = $record['originalId'] ?? $record['id'] ?? '?';
+            $found[] = (is_string($id) ? mb_substr($id, 0, 80) : '?') . '.' . $field;
+        }
+    }
+    if ($found === []) return;
+    catalogAgentFail('DECISION_NOT_ALLOWED: approval, publication and rights are decided by a person in the dashboard. Leave these fields out: '
+        . implode(', ', array_slice($found, 0, 10)) . (count($found) > 10 ? ' and ' . (count($found) - 10) . ' more' : '') . '. Nothing was saved.');
+}
+
 function catalogAgentTools(): array
 {
     $schema = static fn (array $props, array $required = []): array => ['type' => 'object', 'properties' => $props ?: new stdClass(),
@@ -408,7 +441,8 @@ function catalogAgentCall(PDO $db, array $key, string $tool, array $args): array
 {
     catalogCacheClear($db);
     $context = ['actor' => function_exists('agentActor') ? agentActor($key) : ('MCP · ' . ($key['label'] ?? 'key')),
-        'keyId' => (int) ($key['id'] ?? 0), 'scope' => 'draft_write', 'ownerConfirmed' => ($args['ownerConfirmed'] ?? null) === true];
+        'keyId' => (int) ($key['id'] ?? 0), 'scope' => 'draft_write', 'ownerConfirmed' => ($args['ownerConfirmed'] ?? null) === true,
+        'preparesOnly' => function_exists('m1Enabled') && m1Enabled()];
     $scope = static fn (): string => 'draft_write';
     switch ($tool) {
         case 'catalog_overview':
@@ -739,6 +773,7 @@ function catalogAgentCall(PDO $db, array $key, string $tool, array $args): array
         case 'topics_commit_upsert':
             if (!is_array($args['topics'] ?? null)) catalogAgentFail('topics is required');
             $payload = ['topics' => $args['topics']];
+            if ($context['preparesOnly']) catalogRefuseDecisions([], topicsValidateBatch($db, $payload));
             $hash = catalogPayloadHash($payload);
             if (str_contains($tool, 'preview')) {
                 return catalogAgentResult(['results' => topicsValidateBatch($db, $payload), 'saved' => false, 'published' => false,
@@ -860,6 +895,7 @@ function catalogAgentMetadataRun(PDO $db, array $context, string $tool, array $a
         $checked[] = ['index' => $index, 'contentType' => $record['contentType'] ?? null, 'originalId' => $record['originalId'] ?? null,
             'valid' => $errors === [], 'errors' => $errors];
     }
+    if ($context['preparesOnly'] ?? false) catalogRefuseDecisions($updates);
     $hash = catalogPayloadHash($payload);
     if ($tool === 'catalog_validate_metadata') return catalogAgentResult(['valid' => $invalid === 0, 'results' => $checked], 'validate');
     if ($tool === 'catalog_preview_metadata_updates') {

@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../theme/app_look.dart';
 import '../theme/app_tokens.dart';
 
 /// Rounded, tinted square holding an icon. Used by cards and tiles.
@@ -17,7 +18,7 @@ class IconBadge extends StatelessWidget {
       height: size,
       decoration: BoxDecoration(
         color: scheme.primaryContainer,
-        borderRadius: AppRadii.mdAll,
+        borderRadius: context.corners(AppRadii.md),
       ),
       alignment: Alignment.center,
       child: Icon(icon, size: size * 0.5, color: scheme.onPrimaryContainer),

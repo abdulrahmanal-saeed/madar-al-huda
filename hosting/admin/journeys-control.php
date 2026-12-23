@@ -297,42 +297,51 @@ function jrnControlRemote(PDO $db, string $journeyId): void
  */
 function jrnControlDraftSave(PDO $db, array $user, string $journeyId, array $raw, string $baseRevision, string $expectedDraft = ''): array
 {
-    $actor = jrnControlOwner($user);
+    jrnControlOwner($user);
     jrnControlMigrate($db);
     jrnControlRemote($db, $journeyId);
     $db->exec('BEGIN IMMEDIATE');
     try {
-        $live = jrnSettings($db, $journeyId);
-        if (!hash_equals(jrnControlRevision($db, $journeyId), $baseRevision)) {
-            throw new InvalidArgumentException('تغيّرت إعدادات هذه الرحلة وأنت تعدّل (من نافذة أخرى أو من إجراء آخر). أعد فتح الصفحة؛ لم يُحفظ شيء.');
-        }
-        $existing = jrnControlDraft($db, $journeyId);
-        if (jrnControlDraftToken($existing) !== $expectedDraft) {
-            throw new InvalidArgumentException('المسودة تغيّرت من نافذة أخرى بعد أن فتحتها. أعد فتح الصفحة لترى مسودتها قبل أن تكتب فوقها؛ لم يُحفظ شيء.');
-        }
-        // A form that does not carry the window leaves the window as it is; one that carries it empty clears it.
-        $carry = array_intersect_key($live, ['availableFrom' => 1, 'availableUntil' => 1]);
-        $body = jrnSettingsBody($journeyId, ['explicit' => true] + $raw + $carry);
-        $revision = ($existing['revision'] ?? 0) + 1;
-        if ($existing === null) {
-            // A new lifecycle: a new permanent identity, never one that was used before.
-            $draftId = bin2hex(random_bytes(8));
-            $db->prepare('INSERT INTO journey_draft_lifecycles(draft_id, journey_id, created_by, created_at) VALUES (?,?,?,?)')->execute([$draftId, $journeyId, $actor, time()]);
-            $db->prepare('INSERT INTO journey_setting_drafts(journey_id, body, base_updated_at, base_revision, revision, draft_id, actor, updated_at) VALUES (?,?,?,?,?,?,?,?)')
-                ->execute([$journeyId, catalogJson($body), (int) ($live['updatedAt'] ?? 0), $baseRevision, $revision, $draftId, $actor, time()]);
-        } else {
-            $draftId = $existing['draftId'];
-            $changed = $db->prepare('UPDATE journey_setting_drafts SET body = ?, base_updated_at = ?, base_revision = ?, revision = ?, actor = ?, updated_at = ? WHERE journey_id = ? AND draft_id = ? AND revision = ?');
-            $changed->execute([catalogJson($body), (int) ($live['updatedAt'] ?? 0), $baseRevision, $revision, $actor, time(), $journeyId, $draftId, $existing['revision']]);
-            if ($changed->rowCount() !== 1) throw new InvalidArgumentException('المسودة تغيّرت أثناء الحفظ. أعد فتح الصفحة؛ لم يُحفظ شيء.');
-        }
-        // Confirmations issued for an older state of this draft cannot be used any more.
-        m4PreviewRevokeSubject($db, JRN_CONTROL_DOMAIN, jrnControlSubject('apply', $journeyId));
+        $saved = jrnControlDraftWrite($db, $user, $journeyId, $raw, $baseRevision, $expectedDraft);
         $db->exec('COMMIT');
     } catch (Throwable $error) {
         catalogRollback($db);
         throw $error;
     }
+    return $saved;
+}
+
+/** The writing itself, for a caller that already holds the write transaction (the media centre changes several drafts at once). */
+function jrnControlDraftWrite(PDO $db, array $user, string $journeyId, array $raw, string $baseRevision, string $expectedDraft): array
+{
+    $actor = jrnControlOwner($user);
+    jrnControlRemote($db, $journeyId);
+    $live = jrnSettings($db, $journeyId);
+    if (!hash_equals(jrnControlRevision($db, $journeyId), $baseRevision)) {
+        throw new InvalidArgumentException('تغيّرت إعدادات هذه الرحلة وأنت تعدّل (من نافذة أخرى أو من إجراء آخر). أعد فتح الصفحة؛ لم يُحفظ شيء.');
+    }
+    $existing = jrnControlDraft($db, $journeyId);
+    if (jrnControlDraftToken($existing) !== $expectedDraft) {
+        throw new InvalidArgumentException('المسودة تغيّرت من نافذة أخرى بعد أن فتحتها. أعد فتح الصفحة لترى مسودتها قبل أن تكتب فوقها؛ لم يُحفظ شيء.');
+    }
+    // A form that does not carry the window leaves the window as it is; one that carries it empty clears it.
+    $carry = array_intersect_key($live, ['availableFrom' => 1, 'availableUntil' => 1]);
+    $body = jrnSettingsBody($journeyId, ['explicit' => true] + $raw + $carry);
+    $revision = ($existing['revision'] ?? 0) + 1;
+    if ($existing === null) {
+        // A new lifecycle: a new permanent identity, never one that was used before.
+        $draftId = bin2hex(random_bytes(8));
+        $db->prepare('INSERT INTO journey_draft_lifecycles(draft_id, journey_id, created_by, created_at) VALUES (?,?,?,?)')->execute([$draftId, $journeyId, $actor, time()]);
+        $db->prepare('INSERT INTO journey_setting_drafts(journey_id, body, base_updated_at, base_revision, revision, draft_id, actor, updated_at) VALUES (?,?,?,?,?,?,?,?)')
+            ->execute([$journeyId, catalogJson($body), (int) ($live['updatedAt'] ?? 0), $baseRevision, $revision, $draftId, $actor, time()]);
+    } else {
+        $draftId = $existing['draftId'];
+        $changed = $db->prepare('UPDATE journey_setting_drafts SET body = ?, base_updated_at = ?, base_revision = ?, revision = ?, actor = ?, updated_at = ? WHERE journey_id = ? AND draft_id = ? AND revision = ?');
+        $changed->execute([catalogJson($body), (int) ($live['updatedAt'] ?? 0), $baseRevision, $revision, $actor, time(), $journeyId, $draftId, $existing['revision']]);
+        if ($changed->rowCount() !== 1) throw new InvalidArgumentException('المسودة تغيّرت أثناء الحفظ. أعد فتح الصفحة؛ لم يُحفظ شيء.');
+    }
+    // Confirmations issued for an older state of this draft cannot be used any more.
+    m4PreviewRevokeSubject($db, JRN_CONTROL_DOMAIN, jrnControlSubject('apply', $journeyId));
     return ['journeyId' => $journeyId, 'draft' => $body, 'draftRevision' => $revision, 'draftId' => $draftId, 'draftToken' => $draftId . ':' . $revision, 'live' => false];
 }
 

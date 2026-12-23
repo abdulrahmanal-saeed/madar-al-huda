@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../content/feature_preview.dart';
 import '../localization/l10n_extension.dart';
 import '../routing/app_sections.dart';
+import '../theme/app_look.dart';
 import '../theme/app_tokens.dart';
 import 'status_pill.dart';
 
@@ -51,7 +52,7 @@ class SectionCard extends StatelessWidget {
                   height: 44,
                   decoration: BoxDecoration(
                     color: background,
-                    borderRadius: AppRadii.lgAll,
+                    borderRadius: context.corners(AppRadii.lg),
                   ),
                   child: Icon(section.icon, color: foreground),
                 ),
