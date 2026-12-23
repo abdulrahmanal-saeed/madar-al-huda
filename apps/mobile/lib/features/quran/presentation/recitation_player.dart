@@ -166,14 +166,18 @@ Future<void> playRecitation(
     await playback.startQueue(first, () async {
       final url = firstFile ?? reader.publisherStream(surah.id);
       if (url == null) throw StateError('Recording unavailable');
+      var source = (url: url, start: resumeAt);
+      if (verse != null) {
+        try {
+          source = (url: url, start: await publishedStart(verse));
+        } on VerseTimingUnavailable {
+          // The same reader's other recording may have the time.
+          if (api == null || foundation == null || offlineOnly) rethrow;
+          source = await api.audioAtVerse(verse, foundation);
+        }
+      }
       return [
-        (
-          track: first,
-          source: (
-            url: url,
-            start: verse == null ? resumeAt : await publishedStart(verse),
-          ),
-        ),
+        (track: first, source: source),
         for (final item in chapters.skip(1))
           if ((saved[item.id] ??
                   (offlineOnly ? null : reader.publisherStream(item.id)))
