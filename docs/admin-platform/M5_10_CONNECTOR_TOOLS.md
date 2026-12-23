@@ -65,7 +65,7 @@ M1 كان يخفي 38 أداة. رجع 34، وبقي 4 مقفولة. يظهر ل
 
 الاختبار الدائم: `hosting/tests/m1_connector_tools_test.php`. جُرّب عليه 16 كسرًا متعمدًا للحماية، وأمسكها كلها.
 
-Linux: 197 من 198. `catalog_performance_test` تخطى الزمن مع التشغيل المتوازي ونجح وحده، و`hadith_package_test` فشل قديم قبل M5. Windows، المجموعات المتأثرة: 38 من 42. الأربعة الباقية (`academy_drive` و`academy_drive_import` و`academy_media` و`hadith_review_scale`) تفشل بالشكل نفسه على الكود قبل هذا التعديل، وتنجح على Linux.
+Linux: 197 من 198. `catalog_performance_test` تخطى الزمن مع التشغيل المتوازي ونجح وحده، و`hadith_package_test` فشل قديم قبل M5. Windows، المجموعات المتأثرة: 38 من 42. `academy_drive` و`academy_drive_import` و`academy_media` تفشل بالشكل نفسه على الكود قبل هذا التعديل. `hadith_review_scale` اختبار زمن: تخطى الحد قبل التعديل وبعده، ثم نجح عند الإعادة. الأربعة تنجح على Linux.
 
 ## 6. الحدود
 
