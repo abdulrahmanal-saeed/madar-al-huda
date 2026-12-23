@@ -32,7 +32,7 @@ const WORD_PLACES = [
 const WORD_DEFAULTS = [
     'appName' => ['ar' => 'مدار الهدى', 'en' => 'Madar Al-Huda'],
     'welcomeTitle' => ['ar' => 'مرحبًا بك في مدار الهدى', 'en' => 'Welcome to Madar Al-Huda'],
-    'welcomeBody' => ['ar' => 'سجّل الدخول لتحفظ تقدّمك في الأكاديمية والختمة وتنقله إلى أي جهاز. يمكنك البدء كضيف وتسجيل الدخول لاحقًا.', 'en' => 'Sign in to keep your Academy and khatma progress and take it to any device. You can start as a guest and sign in later.'], 'setupTitle' => ['ar' => 'اختر اللغة والمظهر', 'en' => 'Choose your language and look'], 'splashWelcome' => ['ar' => '', 'en' => ''],
+    'welcomeBody' => ['ar' => 'سجّل الدخول لتحفظ تقدّمك في الصلاة والأكاديمية والختمة وتنقله إلى أي جهاز. يمكنك البدء كضيف وتسجيل الدخول لاحقًا.', 'en' => 'Sign in to keep your prayer, Academy and khatma progress and take it to any device. You can start as a guest and sign in later.'], 'setupTitle' => ['ar' => 'اختر اللغة والمظهر', 'en' => 'Choose your language and look'], 'splashWelcome' => ['ar' => '', 'en' => ''],
     'loading' => ['ar' => 'جارٍ التحميل', 'en' => 'Loading'], 'emptyText' => ['ar' => 'لم يُضف محتوى هنا بعد.', 'en' => 'Nothing has been added here yet.'],
     'problemText' => ['ar' => 'تعذّر تحميل الأكاديمية. تحقق من الاتصال وحاول مرة أخرى.', 'en' => 'The Academy could not be loaded. Check your connection and try again.'], 'retry' => ['ar' => 'إعادة المحاولة', 'en' => 'Retry'],
 ];
