@@ -194,6 +194,7 @@ class _AcademyMediaPanelState extends ConsumerState<AcademyMediaPanel> {
                 tooltip: l10n.academyMediaPlay,
                 onPressed: busy ? null : () => _play(item),
                 iconSize: 28,
+                color: Theme.of(context).colorScheme.onPrimary,
                 style: IconButton.styleFrom(fixedSize: const Size.square(52)),
                 icon: Icon(
                   item.isVideo
