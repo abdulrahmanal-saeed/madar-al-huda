@@ -100,6 +100,8 @@ Future<InMemoryKeyValueStore> pumpMadarApp(
   AcademyUserStore? academyStore,
   AcademyMadeOutline? academyMade,
   WorshipLogStore? worshipLog,
+  Stream<Uri> appLinks = const Stream.empty(),
+  Future<Uri?>? initialAppLink,
   List<Override> additionalOverrides = const [],
 }) async {
   final kv = store ?? InMemoryKeyValueStore();
@@ -145,7 +147,8 @@ Future<InMemoryKeyValueStore> pumpMadarApp(
           () => LoadedAcademyMade(academyMade ?? AcademyMadeOutline.empty),
         ),
         // No platform link plugin in widget tests.
-        appLinkStreamProvider.overrideWithValue(const Stream.empty()),
+        appLinkStreamProvider.overrideWithValue(appLinks),
+        initialAppLinkProvider.overrideWithValue(() async => initialAppLink),
         if (quranApi != null) quranApiProvider.overrideWithValue(quranApi),
         if (audioPlayer != null)
           audioPlayerProvider.overrideWithValue(audioPlayer),

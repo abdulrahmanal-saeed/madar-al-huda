@@ -40,9 +40,12 @@ import 'recitation_player.dart';
 import 'verse_sheets.dart';
 
 class MushafScreen extends ConsumerWidget {
-  const MushafScreen({super.key, this.initialVerse});
+  const MushafScreen({super.key, this.initialVerse, this.request});
 
   final AyahRef? initialVerse;
+
+  /// Tells one opening of [initialVerse] from the next.
+  final Object? request;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -55,7 +58,7 @@ class MushafScreen extends ConsumerWidget {
       // Changing the edition keeps the open reader, and so its place.
       skipLoadingOnReload: true,
       data: (reading) => _Reader(
-        key: ValueKey(initialVerse),
+        key: ValueKey((initialVerse, request)),
         edition: reading.mushaf.edition,
         source: reading.mushaf.source,
         editionUnavailable: reading.mushaf.unavailable,

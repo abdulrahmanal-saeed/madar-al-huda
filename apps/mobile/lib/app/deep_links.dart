@@ -69,6 +69,15 @@ final appLinkStreamProvider = Provider<Stream<Uri>>((ref) {
   }
 });
 
+/// The link that started the app. Asked for by itself, because the stream gives
+/// it only to its first listener, and the Google account listens before us.
+final initialAppLinkProvider = Provider<Future<Uri?> Function()>((ref) {
+  if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) {
+    return () async => null;
+  }
+  return AppLinks().getInitialLink;
+});
+
 /// Opens app links in the router; other links (sign-in callbacks) are left
 /// to their own handlers.
 class DeepLinks extends ConsumerStatefulWidget {
@@ -82,18 +91,35 @@ class DeepLinks extends ConsumerStatefulWidget {
 
 class _DeepLinksState extends ConsumerState<DeepLinks> {
   StreamSubscription<Uri>? _links;
+  int _opened = 0;
 
   @override
   void initState() {
     super.initState();
-    _links = ref.read(appLinkStreamProvider).listen(
-      (uri) {
-        final route = routeForLink(uri);
-        if (route != null) ref.read(appRouterProvider).go(route);
-      },
-      // A missing plugin or a malformed link never reaches the user.
-      onError: (Object _) {},
-    );
+    _links = ref
+        .read(appLinkStreamProvider)
+        .listen(
+          _open,
+          // A missing plugin or a malformed link never reaches the user.
+          onError: (Object _) {},
+        );
+    unawaited(_openInitial());
+  }
+
+  void _open(Uri uri) {
+    final route = routeForLink(uri);
+    if (route == null) return;
+    // Numbered, so that the same verse opens again after reading elsewhere.
+    ref.read(appRouterProvider).go(route, extra: ++_opened);
+  }
+
+  Future<void> _openInitial() async {
+    try {
+      final uri = await ref.read(initialAppLinkProvider)();
+      if (uri != null && mounted && _opened == 0) _open(uri);
+    } on Object {
+      // As above.
+    }
   }
 
   @override

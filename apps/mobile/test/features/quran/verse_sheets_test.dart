@@ -17,6 +17,7 @@ import 'package:madar_al_huda/features/quran/data/mushaf_edition.dart';
 import 'package:madar_al_huda/features/quran/data/quran_services.dart';
 import 'package:madar_al_huda/features/quran/data/verse_timings.dart';
 import 'package:madar_al_huda/features/quran/presentation/page_flip_view.dart';
+import 'package:madar_al_huda/features/quran/presentation/verse_image.dart';
 import 'package:madar_al_huda/features/tafsir/application/tafsir_providers.dart';
 import 'package:madar_al_huda/features/tafsir/data/tafsir_repository.dart';
 import 'package:madar_al_huda/features/tafsir/domain/tafsir_models.dart';
@@ -258,7 +259,23 @@ void main() {
     }
 
     await sheet();
-    expect(find.byKey(const ValueKey('verse-card')), findsOneWidget);
+    final card = find.byKey(const ValueKey('verse-card'));
+    expect(card, findsOneWidget);
+    VerseCard shownCard() => tester.widget<VerseCard>(
+      find.descendant(
+        of: card,
+        matching: find.byType(VerseCard),
+        matchRoot: true,
+      ),
+    );
+    for (final key in ['verse-look-brand', 'verse-story']) {
+      await tester.ensureVisible(find.byKey(ValueKey(key)));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(ValueKey(key)));
+      await tester.pumpAndSettle();
+    }
+    expect(shownCard().look, VerseLook.brand);
+    expect(shownCard().story, isTrue);
     await send();
     expect(pictures, ['verse-2-255.png']);
     expect(find.byKey(const ValueKey('verse-share-send')), findsNothing);
