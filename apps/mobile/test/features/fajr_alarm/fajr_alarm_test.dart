@@ -17,7 +17,7 @@ import '../../helpers/pump_app.dart';
 class _Phone implements FajrAlarmDevice {
   _Phone({this.allowed = true, this.volume = 5});
 
-  final bool allowed;
+  bool allowed;
   final int volume;
   final plans = <Map<String, Object?>?>[];
   final trials = <Map<String, Object?>>[];
@@ -41,6 +41,12 @@ class _Phone implements FajrAlarmDevice {
 }
 
 class _Reminders extends Fake implements ReminderScheduler {
+  _Reminders(this.phone, {required this.grants});
+
+  final _Phone phone;
+
+  /// Whether the user allows exact alarms in Android's settings.
+  final bool grants;
   int exactRequests = 0;
 
   @override
@@ -55,7 +61,7 @@ class _Reminders extends Fake implements ReminderScheduler {
   @override
   Future<bool> requestExactAlarms() async {
     exactRequests++;
-    return true;
+    return phone.allowed = grants;
   }
 }
 
@@ -214,18 +220,29 @@ void main() {
       expect(phone.plans.last, isNull);
     });
 
-    testWidgets('turning it on asks for exact alarms when they are off', (
-      tester,
-    ) async {
-      final reminders = _Reminders();
-      await open(tester, _Phone(allowed: false), reminders: reminders);
-      await tester.tap(find.byKey(const Key('fajr-alarm-switch')));
-      await tester.pumpAndSettle();
-      expect(find.byKey(const Key('exact-alarm-prompt')), findsOneWidget);
-      await tester.tap(find.byKey(const Key('exact-alarm-allow')));
-      await tester.pumpAndSettle();
-      expect(reminders.exactRequests, 1);
-    });
+    for (final grants in [true, false]) {
+      testWidgets('turns on only with exact alarms (allowed: $grants)', (
+        tester,
+      ) async {
+        final phone = _Phone(allowed: false);
+        final reminders = _Reminders(phone, grants: grants);
+        final store = await open(tester, phone, reminders: reminders);
+        await tester.tap(find.byKey(const Key('fajr-alarm-switch')));
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('exact-alarm-prompt')), findsOneWidget);
+        await tester.tap(find.byKey(const Key('exact-alarm-allow')));
+        await tester.pumpAndSettle();
+        expect(reminders.exactRequests, 1);
+        expect(
+          FajrAlarm.decode(store.getString(FajrAlarmController.key)).on,
+          grants,
+        );
+        expect(
+          find.text(en.fajrAlarmNeedsExact),
+          grants ? findsNothing : findsOneWidget,
+        );
+      });
+    }
 
     testWidgets('says what the phone does not allow', (tester) async {
       await open(

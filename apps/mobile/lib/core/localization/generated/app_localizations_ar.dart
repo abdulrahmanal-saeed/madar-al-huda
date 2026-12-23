@@ -4547,7 +4547,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get fajrAlarmNeedsExact =>
-      'بدون إذن «المنبّهات والتذكيرات» قد يتأخر المنبه حتى ساعة.';
+      'لا يعمل المنبه بدون إذن «المنبّهات والتذكيرات»: قد يتأخر كثيرًا أو لا يرن والهاتف مقفل.';
 
   @override
   String get fajrAlarmNeedsScreen =>

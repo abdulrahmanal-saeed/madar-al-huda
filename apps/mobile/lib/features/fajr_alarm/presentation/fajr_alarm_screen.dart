@@ -55,6 +55,20 @@ class _FajrAlarmScreenState extends ConsumerState<FajrAlarmScreen> {
 
   Future<void> _change(FajrAlarm next) async {
     final turnedOn = next.on && !ref.read(fajrAlarmProvider).on;
+    // Some phones freeze the app while it is locked, and then only an exact
+    // alarm wakes it. Without that access the alarm stays off rather than
+    // promise a ring that may not come.
+    if (turnedOn && _status?.exact == false) {
+      await askExactAlarms(context, ref.read(reminderSchedulerProvider));
+      await _refresh();
+      if (!mounted) return;
+      if (_status?.exact == false) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(context.l10n.fajrAlarmNeedsExact)),
+        );
+        return;
+      }
+    }
     try {
       await ref.read(fajrAlarmProvider.notifier).update(next);
     } on Object {
@@ -66,10 +80,6 @@ class _FajrAlarmScreenState extends ConsumerState<FajrAlarmScreen> {
     }
     if (turnedOn && _status?.notifications == false) {
       await ref.read(reminderSchedulerProvider).requestNotifications();
-      await _refresh();
-    }
-    if (turnedOn && mounted && _status?.exact == false) {
-      await askExactAlarms(context, ref.read(reminderSchedulerProvider));
       await _refresh();
     }
   }

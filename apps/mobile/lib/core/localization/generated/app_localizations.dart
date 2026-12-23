@@ -7793,7 +7793,7 @@ abstract class AppLocalizations {
   /// Permission notice
   ///
   /// In en, this message translates to:
-  /// **'Without «Alarms & reminders» access the alarm may be up to an hour late.'**
+  /// **'The alarm needs “Alarms & reminders” access: without it, it may be very late or not ring while the phone is locked.'**
   String get fajrAlarmNeedsExact;
 
   /// Permission notice
