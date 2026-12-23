@@ -27,10 +27,10 @@ function m4ActionClasses(): array
             academy_assessment_publish academy_certificate_publish academy_certificate_withdraw
             jrn_control_apply jrn_control_only_apply jrn_control_restore_apply jrn_editor_lesson_apply jrn_release jrn_withdraw
             media_replace_apply media_hold_apply pub_schedule pub_stop cmp_approve cmp_stop scr_approve scr_stop dsg_approve dsg_stop
-            site_publish site_legal_approve site_switch',
+            site_publish site_legal_approve site_switch ntf_send',
         'contract' => 'release_upload release_publish release_notify release_withdraw release_required release_play_minimum
             m3_key_register m3_key_status m3_key_rotate m3_pair_create m3_pair_activate m3_pair_deactivate m3_release_create m3_release_activate
-            m3_release_rollback m3_release_revoke m3_asset_withdraw news_retry
+            m3_release_rollback m3_release_revoke m3_asset_withdraw news_retry ntf_again
             relationship_remediation_batch_close relationship_remediation_batch_commit relationship_remediation_batch_load relationship_remediation_batch_preview
             relationship_remediation_batch_skip relationship_remediation_close relationship_remediation_commit relationship_remediation_preview
             relationship_remediation_rollback relationship_remediation_rollback_preview',
@@ -49,7 +49,7 @@ function m4ActionClasses(): array
             qr_publish_preview qr_edition_toggle qr_proposal_save qr_proposal_remove qr_font_save qr_font_remove qr_font_assign qr_reciter_save
             qr_translation_set qr_translation_check qr_upload_start qr_upload_chunk qr_upload_finish qr_hosted_build qr_hosted_use qr_hosted_toggle
             qr_audio_save qr_health_probe df_publish_preview df_reading_save df_memorize_save df_playback_save df_prayer_set df_prayer_remove
-            df_qibla_save df_calendar_save df_override_set df_override_remove df_simulate ws_publish_preview ws_approve ws_revoke ws_move ws_reorder
+            df_qibla_save df_calendar_save df_reminders_save df_override_set df_override_remove df_simulate ws_publish_preview ws_approve ws_revoke ws_move ws_reorder
             ws_hisn_restore ws_zakat_save ws_defaults_save ws_simulate
             jrn_control_draft jrn_control_discard jrn_control_preview jrn_control_only_preview jrn_control_restore_preview jrn_release_preview
             jrn_withdraw_preview jrn_editor_lesson_save jrn_editor_autosave jrn_editor_autosave_discard jrn_editor_sync_copy jrn_editor_schedule
@@ -69,11 +69,12 @@ function m4ActionClasses(): array
             pub_preview pub_stop_preview pub_reuse cmp_create cmp_copy cmp_remove cmp_save cmp_look cmp_approve_preview cmp_stop_preview
             scr_start scr_edit scr_move scr_add scr_save scr_tabs scr_undo scr_look scr_approve_preview scr_stop_preview
             dsg_copy dsg_use dsg_archive dsg_restore dsg_colours dsg_theme dsg_style dsg_words dsg_reset dsg_undo dsg_look dsg_approve_preview dsg_stop_preview
-            site_page_new site_page_delete site_downloads_save site_page_save site_block_add site_block_save site_block_do site_menu_save site_identity_save site_help_save site_question_save site_question_do site_contact_save site_search_page site_search_articles site_search_save site_legal_save site_restore site_preview site_switch_preview',
+            site_page_new site_page_delete site_downloads_save site_page_save site_block_add site_block_save site_block_do site_menu_save site_identity_save site_help_save site_question_save site_question_do site_contact_save site_search_page site_search_articles site_search_save site_legal_save site_restore site_preview site_switch_preview ntf_new ntf_save ntf_template ntf_delete ntf_preview',
         'protect' => 'logout totp_enable totp_disable password_change user_disable agent_key_revoke agent_publish_reject academy_grant_revoke
             m4_publish_cancel m4_screen_close lib_cancel pub_cancel qr_cancel df_cancel ws_cancel academy_curriculum_cancel academy_preview_cancel jrn_control_cancel m3_preview_revoke pilot_key_revoke
-            site_rewrite',
+            site_rewrite ntf_cancel ntf_stop',
         'none' => 'm1_access user_add user_role user_enable user_reset report_settings report_done report_open report_delete
+            sup_save sup_note sup_draft sup_send sup_link sup_unlink sup_code sup_confirm sup_step sup_finish
             agent_key_create agent_key_limits agent_publish_mode academy_grant_create academy_errors
             cloud_save_config cloud_connect cloud_disconnect cloud_test cloud_backup_now cloud_run_worker cloud_scan_existing cloud_set_wrap
             tafsir_export fiqh_export hadith_review_export hadith_export article_export report_image

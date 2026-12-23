@@ -7,7 +7,7 @@ declare(strict_types=1);
  */
 
 /** Sections only the owner manages. */
-const OWNER_SECTIONS = ['appearance', 'app_settings', 'widget_content', 'library_sections', 'reciters', 'releases', 'users', 'audit', 'reports', 'chatgpt', 'cloud', 'tafsir_journey', 'journeys', 'design_studio', 'm3_release', 'pilot', 'library_catalog', 'media_center', 'publication', 'campaigns', 'screens', 'app_look', 'site', 'quran_catalog', 'defaults_catalog', 'worship_catalog'];
+const OWNER_SECTIONS = ['appearance', 'app_settings', 'widget_content', 'library_sections', 'reciters', 'releases', 'users', 'audit', 'reports', 'chatgpt', 'cloud', 'tafsir_journey', 'journeys', 'design_studio', 'm3_release', 'pilot', 'library_catalog', 'media_center', 'publication', 'campaigns', 'screens', 'app_look', 'site', 'notifications', 'quran_catalog', 'defaults_catalog', 'worship_catalog'];
 
 /** Actions and the roles allowed to take them. */
 const ACTION_ROLES = [
@@ -131,6 +131,8 @@ const ACTION_ROLES = [
     'cmp_create' => ['owner'], 'cmp_copy' => ['owner'], 'cmp_remove' => ['owner'], 'cmp_save' => ['owner'], 'cmp_look' => ['owner'], 'cmp_approve_preview' => ['owner'], 'cmp_approve' => ['owner'], 'cmp_stop_preview' => ['owner'], 'cmp_stop' => ['owner'],
     'dsg_copy' => ['owner'], 'dsg_use' => ['owner'], 'dsg_archive' => ['owner'], 'dsg_restore' => ['owner'], 'dsg_colours' => ['owner'], 'dsg_theme' => ['owner'], 'dsg_style' => ['owner'], 'dsg_words' => ['owner'], 'dsg_reset' => ['owner'], 'dsg_undo' => ['owner'], 'dsg_look' => ['owner'], 'dsg_approve_preview' => ['owner'], 'dsg_approve' => ['owner'], 'dsg_stop_preview' => ['owner'], 'dsg_stop' => ['owner'],
     'scr_start' => ['owner'], 'scr_edit' => ['owner'], 'scr_move' => ['owner'], 'scr_add' => ['owner'], 'scr_save' => ['owner'], 'scr_tabs' => ['owner'], 'scr_undo' => ['owner'], 'scr_look' => ['owner'], 'scr_approve_preview' => ['owner'], 'scr_approve' => ['owner'], 'scr_stop_preview' => ['owner'], 'scr_stop' => ['owner'],
+    'ntf_new' => ['owner'], 'ntf_save' => ['owner'], 'ntf_template' => ['owner'], 'ntf_delete' => ['owner'], 'ntf_preview' => ['owner'], 'ntf_send' => ['owner'], 'ntf_cancel' => ['owner'], 'ntf_stop' => ['owner'], 'ntf_again' => ['owner'],
+    'sup_save' => ['owner'], 'sup_note' => ['owner'], 'sup_draft' => ['owner'], 'sup_send' => ['owner'], 'sup_link' => ['owner'], 'sup_unlink' => ['owner'], 'sup_code' => ['owner'], 'sup_confirm' => ['owner'], 'sup_step' => ['owner'], 'sup_finish' => ['owner'],
     'site_page_new' => ['owner'], 'site_page_delete' => ['owner'], 'site_downloads_save' => ['owner'], 'site_page_save' => ['owner'], 'site_block_add' => ['owner'], 'site_block_save' => ['owner'], 'site_block_do' => ['owner'], 'site_menu_save' => ['owner'], 'site_identity_save' => ['owner'], 'site_help_save' => ['owner'], 'site_question_save' => ['owner'], 'site_question_do' => ['owner'], 'site_contact_save' => ['owner'], 'site_search_page' => ['owner'], 'site_search_articles' => ['owner'], 'site_search_save' => ['owner'], 'site_legal_save' => ['owner'], 'site_legal_approve' => ['owner'], 'site_restore' => ['owner'], 'site_preview' => ['owner'], 'site_publish' => ['owner'], 'site_switch_preview' => ['owner'], 'site_switch' => ['owner'], 'site_rewrite' => ['owner'],
     'pub_preview' => ['owner'], 'pub_schedule' => ['owner'], 'pub_cancel' => ['owner'], 'pub_stop_preview' => ['owner'], 'pub_stop' => ['owner'], 'pub_reuse' => ['owner'],
     'media_upload_start' => ['owner'], 'media_upload_chunk' => ['owner'], 'media_upload_finish' => ['owner'], 'media_upload_cancel' => ['owner'], 'media_meta' => ['owner'], 'media_optimize' => ['owner'],
@@ -170,7 +172,7 @@ const ACTION_ROLES = [
     'df_playback_save' => ['owner'],
     'df_prayer_set' => ['owner'],
     'df_prayer_remove' => ['owner'],
-    'df_qibla_save' => ['owner'],
+    'df_qibla_save' => ['owner'], 'df_reminders_save' => ['owner'],
     'df_calendar_save' => ['owner'],
     'df_override_set' => ['owner'],
     'df_override_remove' => ['owner'],
@@ -398,6 +400,8 @@ const AUDIT_ACTIONS = [
     'scr_stop_preview' => 'مراجعة العودة للترتيب الأصلي (لم يُنفذ)', 'scr_stop' => 'العودة للترتيب الأصلي عند المستخدمين',
     'site_page_new' => 'إنشاء مسودة صفحة في الموقع', 'site_page_delete' => 'حذف مسودة صفحة لم تُنشر', 'site_downloads_save' => 'حفظ مسودة قنوات التحميل', 'site_page_save' => 'حفظ مسودة صفحة في الموقع', 'site_block_add' => 'إضافة قسم في مسودة الموقع', 'site_block_save' => 'حفظ قسم في مسودة الموقع', 'site_block_do' => 'ترتيب أو إخفاء قسم في مسودة الموقع', 'site_menu_save' => 'حفظ مسودة قوائم الموقع', 'site_identity_save' => 'حفظ مسودة هوية الموقع وصورها', 'site_restore' => 'إرجاع نسخة من الموقع إلى المسودة',
     'site_search_page' => 'حفظ ظهور صفحة في البحث (مسودة)', 'site_search_articles' => 'تأكيد مقالات للويب (مسودة)', 'site_search_save' => 'حفظ إعدادات البحث (مسودة)', 'site_help_save' => 'حفظ مسودة صفحة المساعدة', 'site_question_save' => 'حفظ سؤال في مسودة المساعدة', 'site_question_do' => 'ترتيب أو إخفاء أو حذف سؤال في المسودة', 'site_contact_save' => 'حفظ مسودة وسائل التواصل', 'site_legal_save' => 'حفظ مسودة نص قانوني', 'site_legal_approve' => 'اعتماد نص قانوني أو سحب نسخة منه',
+    'ntf_new' => 'إنشاء مسودة إشعار أو نسخها', 'ntf_save' => 'حفظ مسودة إشعار', 'ntf_template' => 'حفظ قالب إشعار', 'ntf_delete' => 'حذف مسودة أو قالب إشعار', 'ntf_preview' => 'معاينة إشعار (لم يُرسل)', 'ntf_send' => 'اعتماد إرسال إشعار أو موعده', 'ntf_cancel' => 'إلغاء موعد إشعار أو سلسلة', 'ntf_stop' => 'إيقاف ظهور إشعار لمن لم يصله', 'ntf_again' => 'إعادة محاولة إرسال إشعار',
+    'sup_save' => 'تعديل حالة بلاغ أو أولويته', 'sup_note' => 'ملاحظة داخلية على بلاغ', 'sup_draft' => 'حفظ مسودة رد على بلاغ (لم يُرسل)', 'sup_send' => 'إرسال رد لصاحب بلاغ', 'sup_link' => 'ربط بلاغ بمشكلة', 'sup_unlink' => 'فك بلاغ من مشكلة', 'sup_code' => 'إرسال رمز إثبات الملكية', 'sup_confirm' => 'تسجيل إثبات ملكية حساب', 'sup_step' => 'تسجيل خطوة في طلب خصوصية', 'sup_finish' => 'إنهاء طلب خصوصية',
     'site_preview' => 'معاينة نشر في الموقع (لم يُنفذ)', 'site_publish' => 'نشر أو سحب جزء من الموقع', 'site_switch_preview' => 'مراجعة تشغيل الموقع أو إيقافه (لم يُنفذ)', 'site_switch' => 'تشغيل الموقع أو إيقافه', 'site_rewrite' => 'إعادة كتابة ملف الموقع من المنشور',
     'pub_preview' => 'معاينة موعد نشر', 'pub_schedule' => 'تحديد موعد نشر', 'pub_cancel' => 'إلغاء موعد نشر', 'pub_stop_preview' => 'معاينة إيقاف عنصر معروض', 'pub_stop' => 'إيقاف عنصر معروض قبل نهايته', 'pub_reuse' => 'إعادة عنصر من موعد سابق إلى المسودة',
     'media_scan' => 'فحص الوسائط', 'media_verify' => 'فحص بصمات الوسائط', 'media_folder' => 'تغيير مجلد عرض لملف', 'media_file' => 'فتح ملف من مركز الوسائط',
@@ -409,7 +413,7 @@ const AUDIT_ACTIONS = [
     'qr_publish_preview' => 'معاينة نشر المكتبة (القرآن)', 'qr_cancel' => 'إلغاء معاينة القرآن بلا أثر', 'qr_edition_toggle' => 'إتاحة أو إيقاف طبعة مصحف في المسودة',
     'qr_proposal_save' => 'حفظ مسودة طبعة مصحف', 'qr_proposal_remove' => 'إزالة مسودة طبعة مصحف', 'qr_font_save' => 'تسجيل خط في المسودة', 'qr_font_remove' => 'إزالة خط من المسودة',
     'df_publish_preview' => 'معاينة نشر المكتبة (الإعدادات الافتراضية والتقويم)', 'df_cancel' => 'إلغاء معاينة الإعدادات الافتراضية بلا أثر', 'df_reading_save' => 'حفظ افتراضيات القراءة في المسودة', 'df_memorize_save' => 'حفظ افتراضيات التحفيظ في المسودة',
-    'df_playback_save' => 'حفظ سرعة التشغيل الافتراضية في المسودة', 'df_prayer_set' => 'حفظ إعداد صلاة إقليمي في المسودة', 'df_prayer_remove' => 'إزالة إعداد صلاة إقليمي', 'df_qibla_save' => 'حفظ إرشاد القبلة في المسودة',
+    'df_reminders_save' => 'حفظ بداية تذكيرات الجهاز في المسودة', 'df_playback_save' => 'حفظ سرعة التشغيل الافتراضية في المسودة', 'df_prayer_set' => 'حفظ إعداد صلاة إقليمي في المسودة', 'df_prayer_remove' => 'إزالة إعداد صلاة إقليمي', 'df_qibla_save' => 'حفظ إرشاد القبلة في المسودة',
     'df_calendar_save' => 'حفظ إزاحة التقويم والمناسبات المخفية في المسودة', 'df_override_set' => 'حفظ تاريخ مناسبة بعد الرؤية في المسودة', 'df_override_remove' => 'إزالة تاريخ مناسبة مخصّص', 'df_simulate' => 'محاكاة الإعدادات الافتراضية ليوم وبلد',
     'ws_publish_preview' => 'معاينة نشر المكتبة (الأذكار والأدعية والأسماء والزكاة)', 'ws_cancel' => 'إلغاء معاينة الأذكار والأسماء بلا أثر', 'ws_approve' => 'اعتماد نص ذكر أو دعاء أو اسم أو فضيلة', 'ws_revoke' => 'إلغاء اعتماد عنصر',
     'ws_move' => 'نقل عنصر في ترتيب الروتين أو الفضائل أو الحصن', 'ws_reorder' => 'إعادة ترتيب قائمة أذكار بمعرّفاتها', 'ws_hisn_restore' => 'استعادة نسخة معتمدة من موضوع حصن للمراجعة',

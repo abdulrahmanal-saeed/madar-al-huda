@@ -100,7 +100,8 @@ final class Help
                 } . '<span class="sr"> — ' . self::e($m['label'][$locale]) . '</span></a>', $link($m, 'button')) . '</p>') . '</li>';
         }
         return ($html === '' ? '' : '<ul class="cards ways" role="list">' . $html . '</ul>')
-            . '<p class="privacy-way">' . ($ar ? 'لطلب يخص بياناتك أو حذفها: ' : 'For a request about your data or its deletion: ') . '<a href="/privacy/#request">' . ($ar ? 'نموذج طلبات الخصوصية' : 'the privacy request form') . '</a></p>';
+            . '<p class="privacy-way">' . ($ar ? 'لطلب يخص بياناتك أو حذفها: ' : 'For a request about your data or its deletion: ') . '<a href="/privacy/#request">' . ($ar ? 'نموذج طلبات الخصوصية' : 'the privacy request form') . '</a></p>'
+            . '<p class="privacy-way">' . ($ar ? 'أرسلت رسالة ومعك رقمها: ' : 'You sent a message and have its number: ') . '<a href="/admin/?support=1' . ($ar ? '' : '&amp;lang=en') . '">' . ($ar ? 'تابعها هنا' : 'follow it here') . '</a></p>';
     }
 
     /** The terms in force on the day of the visit, and the version that comes after them. */

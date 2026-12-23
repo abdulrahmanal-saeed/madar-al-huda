@@ -121,8 +121,8 @@ function adminNavigation(array $sections, array $librarySections, callable $canS
         'knowledge' => ['المعرفة والعلاقات' => [$page('catalog'), $page('relationships'), $page('topics'), $page('graph')]],
         'import' => ['الاستيراد' => [$page('import_wizard'), $page('import_center'), $tab('import'), $tab('drive')]],
         'app' => ['التطبيق' => [$page('app_look'), $page('appearance'), $page('media_center'), $page('app_settings'), $page('defaults_catalog'), $page('releases')]],
-        'website' => ['الموقع والتواصل' => [$page('site')]],
-        'system' => ['النظام' => [$page('reports'), $page('users'), $page('audit'), $page('cloud'), $page('account')]],
+        'website' => ['الموقع والتواصل' => [$page('site'), $page('notifications'), ...(getenv('MADAR_M6') === '1' ? [$page('reports')] : [])]],
+        'system' => ['النظام' => [...(getenv('MADAR_M6') === '1' ? [] : [$page('reports')]), $page('users'), $page('audit'), $page('cloud'), $page('account')]],
     ];
     if (function_exists('m2Enabled') && m2Enabled()) {
         $areas['review']['المراجعة والنشر'][] = $page('workspace');
@@ -254,7 +254,7 @@ const ADMIN_SHELL_EN = [
     'الثيم والألوان' => 'Theme & colors', 'أقسام المكتبة' => 'Library sections', 'إصدارات التطبيق' => 'App releases',
     'إعدادات التطبيق' => 'App settings', 'محتوى الويدجت' => 'Widget content', 'بطاقات المكتبة' => 'Library cards',
     'عناوين القصص' => 'Story titles', 'نصوص الحلقات' => 'Episode texts', 'مجموعات الأذكار' => 'Adhkar groups',
-    'البلاغات والاقتراحات' => 'Reports & feedback', 'ChatGPT و Claude' => 'ChatGPT & Claude',
+    'البلاغات والاقتراحات' => 'Reports & feedback', 'الدعم والبلاغات' => 'Support and reports', 'الإشعارات' => 'Notifications', 'ChatGPT و Claude' => 'ChatGPT & Claude',
     'المستخدمون' => 'Users', 'سجل التعديلات' => 'Audit log', 'حسابي' => 'My account', 'التخزين السحابي' => 'Cloud storage',
     'كتالوج المحتوى' => 'Content catalog', 'مدير العلاقات' => 'Relationship manager', 'الموضوعات والتصنيف' => 'Topics & taxonomy',
     'مستكشف الشبكة المعرفية' => 'Knowledge graph explorer', 'مركز الاستيراد' => 'Import center', 'إدارة التفاسير' => 'Tafsir admin',

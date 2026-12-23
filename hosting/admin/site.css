@@ -61,3 +61,15 @@
 .site-result p { margin: 0; }
 .site-urls { max-height: 20rem; overflow: auto; }
 .site-choices { display: grid; gap: .25rem; max-height: 24rem; overflow: auto; padding-block: .5rem; }
+/* M6-06: a notification roughly as a phone draws it. */
+.ntf-phones { display: flex; flex-wrap: wrap; gap: 1rem; margin-block: 1rem .5rem; }
+.ntf-phones figure { margin: 0; flex: 0 1 22rem; min-inline-size: 0; }
+.ntf-phones figcaption { margin-block-end: .4rem; }
+.ntf-phone { padding: .85rem 1rem; border: 1px solid var(--line); border-radius: 18px; background: var(--accent-soft); text-align: start; overflow-wrap: anywhere; }
+.ntf-phone p { margin: .2rem 0; }
+.ntf-phone img { display: block; inline-size: 100%; block-size: auto; max-block-size: 11rem; object-fit: cover; border-radius: 10px; margin-block: .5rem; }
+/* M6-07: support. */
+.sup-sender { max-inline-size: 38rem; padding: .85rem 1rem; border: 1px solid var(--line); border-radius: .75rem; background: var(--accent-soft); overflow-wrap: anywhere; }
+.sup-sender ol { margin: 0; padding-inline-start: 1.25rem; display: grid; gap: .6rem; }
+.sup-step { padding-block: .75rem; border-block-start: 1px solid var(--line); }
+.sup-proof { max-inline-size: 100%; overflow-x: auto; padding: .75rem; border: 1px solid var(--line); border-radius: .5rem; font-size: .875rem; }

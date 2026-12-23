@@ -1,6 +1,6 @@
 import 'dart:convert';
-import 'dart:typed_data';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -106,5 +106,82 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text(l10n.feedbackTooMany), findsOneWidget);
     expect(find.byKey(const Key('feedback-sent')), findsNothing);
+  });
+
+  testWidgets('shows the follow-up number and code once, and copies both', (
+    tester,
+  ) async {
+    final client = MockClient(
+      (_) async => http.Response(
+        '{"ok":true,"ref":"MD-PPBK-JNY5","code":"3J6PZ226TWQ7"}',
+        201,
+      ),
+    );
+    String? copied;
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async {
+        if (call.method == 'Clipboard.setData') {
+          copied = (call.arguments as Map)['text'] as String;
+        }
+        return null;
+      },
+    );
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        null,
+      ),
+    );
+    await pumpMadarApp(
+      tester,
+      initialLocation: AppRoutes.feedback,
+      additionalOverrides: [
+        feedbackApiProvider.overrideWithValue(FeedbackApi(client)),
+      ],
+    );
+    await tester.enterText(
+      find.byKey(const Key('feedback-message')),
+      'The radio stops after a minute',
+    );
+    await tester.ensureVisible(find.byKey(const Key('feedback-send')));
+    await tester.tap(find.byKey(const Key('feedback-send')));
+    await tester.pumpAndSettle();
+    expect(find.text('MD-PPBK-JNY5'), findsOneWidget);
+    expect(find.text('3J6PZ226TWQ7'), findsOneWidget);
+    await tester.ensureVisible(find.byKey(const Key('feedback-ticket-copy')));
+    await tester.tap(find.byKey(const Key('feedback-ticket-copy')));
+    await tester.pumpAndSettle();
+    expect(copied, contains('MD-PPBK-JNY5'));
+    expect(copied, contains('3J6PZ226TWQ7'));
+  });
+
+  test('a message still counts as sent without a usable number', () async {
+    for (final body in [
+      '{"ok":true}',
+      'not json',
+      '[]',
+      '{"ref":5,"code":"x"}',
+      '{"ref":"<b>","code":"3J6PZ226TWQ7"}',
+    ]) {
+      FeedbackTicket? ticket;
+      final client = MockClient((_) async => http.Response(body, 201));
+      final result = await FeedbackApi(client).send(
+        kind: FeedbackKind.problem,
+        message: 'A sample report',
+        onTicket: (value) => ticket = value,
+      );
+      expect(result, FeedbackResult.sent, reason: body);
+      expect(ticket, isNull, reason: body);
+      client.close();
+    }
+  });
+
+  test('the follow-up address carries the number but never the code', () {
+    final page = feedbackFollowPage('MD-PPBK-JNY5', arabic: false);
+    expect(
+      page.toString(),
+      'https://quran.abdulrahmanalsaeed.com/admin/?support=1&lang=en#MD-PPBK-JNY5',
+    );
   });
 }

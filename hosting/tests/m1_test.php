@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 // Only in-memory SQLite and synthetic content.
 require __DIR__ . '/hadith_support.php';
-foreach (['account','governance','manage','appearance','reports','lessons-agent','apk-signature','releases','cloud-admin'] as $name) {
+foreach (['account','governance','manage','appearance','reports','support','lessons-agent','apk-signature','releases','cloud-admin'] as $name) {
     require_once __DIR__ . '/../admin/' . $name . '.php';
 }
 
