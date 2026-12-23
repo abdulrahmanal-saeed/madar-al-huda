@@ -1,9 +1,13 @@
+import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:madar_al_huda/core/routing/app_routes.dart';
 import 'package:madar_al_huda/core/storage/key_value_store.dart';
+import 'package:madar_al_huda/features/adhkar/data/adhkar_catalog.dart';
 import 'package:madar_al_huda/features/adhkar/presentation/hisn_screen.dart';
+import 'package:madar_al_huda/features/adhkar/presentation/merits_screen.dart';
 import 'package:madar_al_huda/features/prayer/domain/prayer_schedule.dart';
 import 'package:madar_al_huda/features/qibla/domain/qibla_bearing.dart';
 import 'package:madar_al_huda/features/travel/application/travel_mode.dart';
@@ -50,6 +54,38 @@ void main() {
     await tester.tap(find.byKey(const Key('travel-duas')));
     await tester.pumpAndSettle();
     expect(find.byType(HisnScreen), findsOneWidget);
+  });
+
+  testWidgets('published rulings stay with travel, not among the merits', (
+    tester,
+  ) async {
+    final data = jsonDecode(
+      File('assets/adhkar/catalog.json').readAsStringSync(),
+    ) as Map<String, Object?>;
+    (data['merits']! as List<Object?>).insert(0, {
+      'id': 'travel-shortening',
+      'title': {'ar': 'حكم للاختبار', 'en': 'A test ruling'},
+      'wording': {'ar': 'نص للاختبار', 'en': 'Test text'},
+    });
+    final catalog = AdhkarCatalog.fromJson(data);
+    await pumpMadarApp(
+      tester,
+      size: const Size(412, 1800),
+      initialLocation: AppRoutes.travel,
+      deviceLocales: const [Locale('ar')],
+      adhkarCatalog: catalog,
+    );
+    expect(find.text('حكم للاختبار'), findsOneWidget);
+
+    unawaited(
+      Navigator.of(tester.element(find.text('حكم للاختبار'))).push(
+        MaterialPageRoute<void>(builder: (_) => MeritsScreen(catalog: catalog)),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(MeritsScreen), findsOneWidget);
+    expect(find.text('حكم للاختبار'), findsNothing);
+    expect(find.text(catalog.merits[1].title.inLanguage('ar')), findsOneWidget);
   });
 
   testWidgets('a traveller can note that a prayer was shortened', (

@@ -16,14 +16,19 @@ class MeritsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final language = context.adhkarLanguage;
+    // Rulings on travel are kept with the merits but shown in travel mode.
+    final merits = [
+      for (final entry in catalog.merits)
+        if (!entry.id.startsWith('travel-')) entry,
+    ];
     return AdhkarPage(
       title: catalog.sections['merits']!.inLanguage(language),
       body: ListView.separated(
         padding: const EdgeInsets.all(16),
-        itemCount: catalog.merits.length,
+        itemCount: merits.length,
         separatorBuilder: (_, _) => const SizedBox(height: 8),
         itemBuilder: (context, index) {
-          final entry = catalog.merits[index];
+          final entry = merits[index];
           return Card(
             child: ListTile(
               leading: const Icon(Icons.auto_awesome_outlined),
