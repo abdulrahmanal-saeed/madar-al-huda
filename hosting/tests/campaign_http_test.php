@@ -45,21 +45,18 @@ $edit = M4Site::form($page, 'value="cmp_save"');
 gh($edit !== null && str_contains($page, 'رمضان كريم'), 'the editor opens');
 $site->send(...$fill($edit, ['greeting_ar' => 'رمضان <مبارك>', 'greeting_en' => '']));
 gh(str_contains($site->last, 'التحية بالعربية والإنجليزية'), 'a greeting in one language is refused, with its reason');
-$site->send(...$fill($edit, ['greeting_ar' => 'رمضان <مبارك>', 'greeting_en' => 'Ramadan Mubarak', 'banner[0][title_ar]' => 'اقرأ وردك', 'banner[0][title_en]' => 'Read today', 'banner[0][route]' => '/quran', 'own_home' => '1', 'art[garlandLight]' => 'bundled:assets/brand/eid-top-garland-light.png']));
+$site->send(...$fill($edit, ['greeting_ar' => 'رمضان <مبارك>', 'greeting_en' => 'Ramadan Mubarak', 'banner[0][title_ar]' => 'اقرأ وردك', 'banner[0][title_en]' => 'Read today', 'banner[0][route]' => '/quran', 'art[garlandLight]' => 'bundled:assets/brand/eid-top-garland-light.png']));
 gh($site->status === 303, 'the form saves: ' . $site->status);
 $c = $draft()[0];
-gh($c['greeting']['ar'] === 'رمضان <مبارك>' && $c['banners'][0]['route'] === '/quran' && $c['sections'] !== null && $c['artwork']['garlandLight']['asset'] === 'assets/brand/eid-top-garland-light.png' && $c['window'] === ['type' => 'hijri', 'from' => '09-01', 'to' => '09-30', 'year' => 1448], 'everything arrived: ' . json_encode($c, JSON_UNESCAPED_UNICODE));
+gh($c['greeting']['ar'] === 'رمضان <مبارك>' && $c['banners'][0]['route'] === '/quran' && $c['artwork']['garlandLight']['asset'] === 'assets/brand/eid-top-garland-light.png' && $c['window'] === ['type' => 'hijri', 'from' => '09-01', 'to' => '09-30', 'year' => 1448], 'everything arrived: ' . json_encode($c, JSON_UNESCAPED_UNICODE));
 $page = $site->get($open);
 gh(str_contains($page, 'رمضان &lt;مبارك&gt;') && !str_contains($page, 'رمضان <مبارك>'), 'text is shown, not run');
-// Order and hiding of Home, then back to the ordinary order.
-$form = M4Site::form($page, 'value="cmp_save"');
-$first = $c['sections'][0]['id'];
-$second = $c['sections'][1]['id'];
-$site->send(...$fill($without($form, "home[$second][show]"), ["home[$first][order]" => '19']));
-$sections = $draft()[0]['sections'];
-gh(end($sections)['id'] === $first && array_column($sections, 'visible', 'id')[$second] === false && $draft()[0]['banners'][0]['id'] === $c['banners'][0]['id'], 'a section moves down, another hides, the banner keeps its name');
-$site->send(...$without(M4Site::form($site->get($open), 'value="cmp_save"'), 'own_home'));
-gh($draft()[0]['sections'] === null, 'the ordinary order again');
+// Home during the campaign is arranged in the screen editor (screen_http_test.php); saving this form keeps it.
+$site->send(...$fill(M4Site::form($site->get('section=screens&place=campaign:' . $id), 'value="simple"'), []));
+gh(is_array($draft()[0]['layout']) && str_contains($site->get($open), 'section=screens&amp;place=campaign%3A' . $id), 'the campaign has a Home of its own, and its page leads to it');
+$home = $draft()[0]['layout'];
+$site->send(...M4Site::form($site->get($open), 'value="cmp_save"'));
+gh($draft()[0]['layout'] === $home && $draft()[0]['banners'][0]['id'] === $c['banners'][0]['id'], 'the form keeps it, and the banner keeps its name');
 $site->send(...$fill(M4Site::form($site->get($open), 'value="cmp_save"'), ['art[logoLight]' => 'media:nothing']));
 gh(str_contains($site->last, 'لم تعد في القائمة'), 'a picture outside the list is refused');
 

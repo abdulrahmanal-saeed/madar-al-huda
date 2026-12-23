@@ -199,7 +199,8 @@ void main() {
       expect(campaign.greetingAr, isNotEmpty);
       expect(campaign.banners.single.titleEn, 'Read today');
       expect(campaign.banners.single.route, '/quran');
-      expect(campaign.sections!.first.visible, isFalse);
+      expect(campaign.layout!.first.type, 'header');
+      expect(campaign.layout![3].when!.season, BrandSeason.ramadan);
       expect(campaign.window.isOpen(DateTime(2027, 2, 7)), isFalse);
       expect(campaign.window.isOpen(DateTime(2027, 2, 8)), isTrue);
       expect(campaign.window.isOpen(DateTime(2027, 3, 9)), isTrue);

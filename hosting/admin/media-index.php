@@ -559,6 +559,7 @@ function mediaRefsDesign(PDO $db): array
     $describe = static function (array $path) use ($slots): array {
         foreach ($path as $key) {
             if (is_string($key) && isset($slots[$key])) return ['design', 'تصميم التطبيق: ' . $slots[$key], 'section=m3_release'];
+            if ($key === 'layouts') return ['design', 'ترتيب شاشة', 'section=screens'];
             if ($key === 'home') return ['design', 'الصفحة الرئيسية', 'section=m3_release'];
             if ($key === 'campaigns') return ['design', 'حملة موسمية', 'section=m3_release'];
         }

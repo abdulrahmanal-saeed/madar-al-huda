@@ -9,16 +9,20 @@ import '../theme/design_contract.dart';
 import 'm3_campaign.dart';
 import 'm3_crypto.dart';
 import 'm3_design.dart';
+import 'm3_layout.dart';
 import 'm3_parse.dart';
 
-/// The newest configuration this build reads. Schema 2 (M5) adds campaigns;
-/// schema 1 stays readable, so a release without them serves every build.
+/// The newest configuration this build reads. Schema 2 (M5) adds campaigns,
+/// screens and tabs; schema 1 stays readable, so a release without them serves
+/// every build.
 const m3SchemaVersion = 2;
 const m3Renderer = 'flutter';
 
 const m3SupportedCapabilities = {
   'config-v2',
   'campaigns-v1',
+  'layouts-v1',
+  'navigation-v1',
   'config-v1',
   'theme-pair-v1',
   'home-layout-v1',
@@ -331,7 +335,7 @@ class M3HomeCard {
 
 const m3HomeTabOrder = ['home', 'quran', 'adhkar', 'academy', 'library'];
 
-/// The ordered sections of Home; a campaign may carry its own (M5-05).
+/// The ordered sections of Home in schema 1; a layout (M5-06) goes before them.
 List<M3HomeSection> m3ParseHomeSections(Object? value) {
   final rawSections = m3Array(value, 'Home sections');
   if (rawSections.isEmpty || rawSections.length > 20) {
@@ -1309,6 +1313,8 @@ class M3RuntimeConfig {
     required this.search,
     required this.rollout,
     this.campaigns = const [],
+    this.layouts = const {},
+    this.navigation,
   });
 
   final int generation;
@@ -1321,29 +1327,29 @@ class M3RuntimeConfig {
   final M3RolloutSpec rollout;
   final List<M3Campaign> campaigns;
 
+  /// Screens with an arrangement of their own (M5-06).
+  final Map<M3Screen, List<M3Block>> layouts;
+
+  /// Null for the tabs this build came with.
+  final M3Navigation? navigation;
+
   /// This configuration with an open campaign laid over it: its pictures in the
   /// ordinary slots and its own order of Home, if it has one.
   M3RuntimeConfig withCampaign({
     required Map<String, M3ArtworkRef> artwork,
-    required List<M3HomeSection>? sections,
+    required List<M3Block>? layout,
   }) => M3RuntimeConfig(
     generation: generation,
     preview: preview,
     design: artwork.isEmpty ? design : design.withArtwork(artwork),
-    home: sections == null
-        ? home
-        : M3HomeSpec(
-            enabled: true,
-            sections: sections,
-            shortcuts: home.shortcuts,
-            cards: home.cards,
-            tabs: home.tabs,
-          ),
+    home: home,
     features: features,
     updatePolicy: updatePolicy,
     search: search,
     rollout: rollout,
     campaigns: campaigns,
+    layouts: layout == null ? layouts : {...layouts, M3Screen.home: layout},
+    navigation: navigation,
   );
 
   static M3RuntimeConfig? _bundled;
@@ -1419,7 +1425,7 @@ class M3RuntimeConfig {
       'updatePolicy',
       'search',
       'rollout',
-      if (schema == 2) 'campaigns',
+      if (schema == 2) ...['campaigns', 'layouts', 'navigation'],
     }, 'Payload');
     if ((schema != 1 && schema != 2) || payload['kind'] != 'madar-config') {
       throw const FormatException('Unsupported configuration payload schema');
@@ -1437,6 +1443,7 @@ class M3RuntimeConfig {
     final updatePolicy = M3UpdatePolicy.parse(payload['updatePolicy']);
     final search = M3SearchSpec.parse(payload['search']);
     final rollout = M3RolloutSpec.parse(payload['rollout']);
+    final pictures = M3PictureReader();
     return M3RuntimeConfig(
       generation: generation,
       preview: preview,
@@ -1447,8 +1454,14 @@ class M3RuntimeConfig {
       search: search,
       rollout: rollout,
       campaigns: schema == 2
-          ? M3Campaign.parseAll(payload['campaigns'])
+          ? M3Campaign.parseAll(payload['campaigns'], pictures)
           : const [],
+      layouts: schema == 2
+          ? m3ParseLayouts(payload['layouts'], pictures)
+          : const {},
+      navigation: schema == 2
+          ? M3Navigation.parse(payload['navigation'])
+          : null,
     );
   }
 

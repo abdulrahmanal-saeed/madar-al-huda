@@ -2,7 +2,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../app/screen_blocks.dart';
 import '../../../core/audio/audio_playback.dart';
+import '../../../core/config/m3_layout.dart';
 import '../../../core/content/app_settings.dart';
 import '../../../core/content/feature_preview.dart';
 import '../../../core/content/managed_library.dart';
@@ -95,6 +97,11 @@ class LibraryHubScreen extends ConsumerWidget {
       body: MadarBackdrop(
         child: CustomScrollView(
           slivers: [
+            const SliverToBoxAdapter(
+              child: ResponsiveContent(
+                child: ScreenBlocks(M3Screen.library, BlockSide.before),
+              ),
+            ),
             SliverResponsiveContent(
               sliver: SliverList.list(
                 children: [
@@ -120,6 +127,11 @@ class LibraryHubScreen extends ConsumerWidget {
                 ),
                 itemCount: tiles.length,
                 itemBuilder: (context, index) => tiles[index],
+              ),
+            ),
+            const SliverToBoxAdapter(
+              child: ResponsiveContent(
+                child: ScreenBlocks(M3Screen.library, BlockSide.after),
               ),
             ),
             const SliverToBoxAdapter(child: SizedBox(height: AppSpacing.xl)),

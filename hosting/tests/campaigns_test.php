@@ -154,7 +154,7 @@ ct($new['payload']['campaigns'][0]['greeting']['en'] === 'Ramadan Mubarak' && !i
 ct($older['payload']['schemaVersion'] === 1 && !isset($older['payload']['campaigns']) && $older['manifest']['schemaVersion'] === 1, 'an older build gets the same release without it');
 ct($new['payload']['generation'] === $older['payload']['generation'] + 1 && (int) $live['generation'] === $older['payload']['generation'], 'the newer one is numbered later');
 ct($new['payload']['design']['tokens']['baseTextScale'] !== 120, 'no other change of the draft went out');
-$same = static function (array $a, array $b): bool { foreach (['schemaVersion', 'generation', 'campaigns', 'preview'] as $k) unset($a['payload'][$k], $b['payload'][$k]); return $a['payload'] == $b['payload']; };
+$same = static function (array $a, array $b): bool { foreach (['schemaVersion', 'generation', 'campaigns', 'layouts', 'navigation', 'preview'] as $k) unset($a['payload'][$k], $b['payload'][$k]); return $a['payload'] == $b['payload']; };
 ct($same($new, $older), 'and the two are otherwise equal');
 ct($same($envelope, $new), 'what was seen is what went out');
 ct(m3VerifyBytes(m3CanonicalJson($new['manifest']), $new['signature'], m3KeyRow($db, 'campaign-key')['jwk']), 'it is signed');

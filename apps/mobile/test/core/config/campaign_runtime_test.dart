@@ -13,6 +13,7 @@ import 'package:madar_al_huda/core/config/m3_config_cache_io.dart';
 import 'package:madar_al_huda/core/config/m3_config_cache_stub.dart'
     show MemoryM3ConfigCache;
 import 'package:madar_al_huda/core/config/m3_config_controller.dart';
+import 'package:madar_al_huda/core/config/m3_layout.dart';
 import 'package:madar_al_huda/core/storage/key_value_store.dart';
 import 'package:madar_al_huda/core/storage/storage_providers.dart';
 import 'package:madar_al_huda/core/theme/app_theme.dart';
@@ -55,7 +56,7 @@ Map<String, Object?> campaign({
   Map<String, Object?> artwork = const {},
   String greeting = 'A blessed month',
   List<Object?> banners = const [],
-  Object? sections,
+  Object? layout,
   String? primary,
 }) => {
   'id': id,
@@ -67,7 +68,7 @@ Map<String, Object?> campaign({
   'artwork': {for (final slot in m3CampaignSlots) slot: artwork[slot]},
   'greeting': {'ar': greeting.isEmpty ? '' : 'شهر مبارك', 'en': greeting},
   'banners': banners,
-  'sections': sections,
+  'layout': layout,
   'colors': primary == null
       ? null
       : {
@@ -305,14 +306,7 @@ void main() {
           campaign(
             primary: '#0A5A4A',
             banners: [banner()],
-            sections: [
-              {
-                'id': 'only',
-                'component': 'prayer',
-                'visible': true,
-                'title': {'ar': '', 'en': ''},
-              },
-            ],
+            layout: [m3TestBlock('header'), m3TestBlock('khatma')],
             artwork: {
               // The reader who turned decorations off sees none of these.
               'garlandLight': {
@@ -343,7 +337,7 @@ void main() {
         isNot('assets/brand/ramadan-logo-light.png'),
       );
       expect(off.campaign!.banners, hasLength(1));
-      expect(off.runtime.home.sections.single.component, 'prayer');
+      expect(off.runtime.layouts[M3Screen.home]!.last.type, 'khatma');
       expect(
         view(const [], during, decorations: false).season,
         BrandSeason.regular,

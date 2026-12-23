@@ -7,12 +7,15 @@ import 'package:intl/intl.dart' show DateFormat;
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../../app/app_tabs.dart';
+import '../../../app/screen_blocks.dart';
 import '../../../app/season_view.dart';
 import '../../../core/audio/audio_playback.dart';
 import '../../../core/audio/devotional_audio_button.dart';
 import '../../../core/config/m3_campaign.dart';
 import '../../../core/config/m3_config.dart';
 import '../../../core/config/m3_config_controller.dart';
+import '../../../core/config/m3_layout.dart';
 import '../../../core/config/m3_runtime_scope.dart';
 import '../../../core/content/app_settings.dart';
 import '../../../core/content/feature_preview.dart';
@@ -137,6 +140,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final homeLayout = runtime?.home;
     final customHome =
         runtime != null && homeLayout != null && homeLayout.enabled;
+    final blocks = runtime?.layouts[M3Screen.home];
     final spacing = MadarDesignExtension.tokensOf(context).spacingScale;
     final m3Client = ref.read(m3ClientContextProvider);
     final m3InstallId = ref.read(m3ConfigControllerProvider).installId;
@@ -385,6 +389,58 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       return list;
     }
 
+    // The published arrangement (M5-06). The parts above keep their own rules
+    // about when they have something to show.
+    List<Widget> arrangedChildren() {
+      final at = layoutNow(ref, now);
+      final space = AppSpacing.lg * spacing;
+      final list = <Widget>[gapSm];
+      for (final block in blocks!) {
+        if (!block.isOpen(at)) continue;
+        final part = block.type == 'campaign'
+            ? [if (banners.isNotEmpty) CampaignBanners(banners: banners)]
+            : customSectionWidgets(
+                M3HomeSection(
+                  id: block.id,
+                  component: block.type,
+                  visible: true,
+                  titleAr: block.titleAr,
+                  titleEn: block.titleEn,
+                ),
+              );
+        final child = part.isNotEmpty
+            ? KeyedSubtree(
+                key: ValueKey('block-${block.id}'),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: part,
+                ),
+              )
+            : screenBlock(context, ref, block, at);
+        if (child == null) continue;
+        list.add(
+          list.length == 1
+              ? child
+              : GapAbove(
+                  key: ValueKey('gap-${block.id}'),
+                  gap: space,
+                  child: child,
+                ),
+        );
+      }
+      list.add(gapXl);
+      return list;
+    }
+
+    final children = blocks != null
+        ? arrangedChildren()
+        : customHome
+        ? customChildren()
+        : legacyChildren();
+    if (PagesOutsideBar.of(context).isNotEmpty) {
+      children.addAll([const PagesOutsideBar(), gapXl]);
+    }
+
     return Scaffold(
       body: DecoratedBox(
         decoration: BoxDecoration(
@@ -404,9 +460,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               SliverSafeArea(
                 bottom: false,
                 sliver: SliverResponsiveContent(
-                  sliver: SliverList.list(
-                    children: customHome ? customChildren() : legacyChildren(),
-                  ),
+                  sliver: SliverList.list(children: children),
                 ),
               ),
             ],

@@ -50,7 +50,7 @@ function campaignTemplate(string $template, string $today): array
         $window['year'] = $year['year'] ?? null;
     }
     return ['id' => $template . '-' . bin2hex(random_bytes(4)), 'enabled' => true, 'name' => $name, 'template' => $template, 'look' => $look, 'priority' => $priority, 'window' => $window, 'pairId' => null,
-        'artwork' => array_fill_keys(CAMPAIGN_SLOTS, null), 'greeting' => $greeting, 'banners' => [], 'sections' => null];
+        'artwork' => array_fill_keys(CAMPAIGN_SLOTS, null), 'greeting' => $greeting, 'banners' => [], 'layout' => null];
 }
 
 /** The owner's day. A device changes campaigns at its own midnight, so the two may differ by a few hours. */
@@ -75,7 +75,7 @@ function campaignNext(array $window, string $today, int $days = 800): ?array
 function campaignValidate(mixed $c, ?PDO $db, bool $signed, ?array $withdrawn = null, ?array $routes = null): array
 {
     if (!is_array($c)) throw new InvalidArgumentException('Campaign must be an object.');
-    m3ExactKeys($c, ['id', 'name', 'template', 'look', 'priority', 'window', 'artwork', 'greeting', 'banners', 'sections', ...($signed ? ['colors'] : ['enabled', 'pairId'])], 'Campaign');
+    m3ExactKeys($c, ['id', 'name', 'template', 'look', 'priority', 'window', 'artwork', 'greeting', 'banners', 'layout', ...($signed ? ['colors'] : ['enabled', 'pairId'])], 'Campaign');
     if (!is_string($c['id']) || preg_match('/^[a-z0-9][a-z0-9-]{2,47}$/D', $c['id']) !== 1) throw new InvalidArgumentException('Campaign id is invalid.');
     if (!in_array($c['template'], CAMPAIGN_TEMPLATES, true) || !in_array($c['look'], CAMPAIGN_LOOKS, true)) throw new InvalidArgumentException('Campaign look is not registered.');
     $greeting = m3Bilingual($c['greeting'], 120, false, 'Campaign greeting');
@@ -102,7 +102,7 @@ function campaignValidate(mixed $c, ?PDO $db, bool $signed, ?array $withdrawn = 
         $banners[] = ['id' => $b['id'], 'title' => $title, 'body' => $body, 'asset' => $b['asset'] === null ? null : campaignPicture($b['asset'], $db, 'Campaign banner', $withdrawn), 'crop' => $b['crop'], 'route' => $b['route']];
     }
     $out = ['id' => $c['id'], 'name' => m3Bilingual($c['name'], 120, true, 'Campaign name'), 'template' => $c['template'], 'look' => $c['look'], 'priority' => m3IntIn($c['priority'], 1, 99, 'Campaign priority'),
-        'window' => campaignWindow($c['window']), 'artwork' => $artwork, 'greeting' => $greeting, 'banners' => $banners, 'sections' => $c['sections'] === null ? null : m3ValidateHomeSections($c['sections'])];
+        'window' => campaignWindow($c['window']), 'artwork' => $artwork, 'greeting' => $greeting, 'banners' => $banners, 'layout' => screenValidate('home', $c['layout'], $db, $withdrawn, $routes)];
     if ($signed) return $out + ['colors' => campaignColors($c['colors'])];
     if (!is_bool($c['enabled'])) throw new InvalidArgumentException('Campaign.enabled must be boolean.');
     if ($c['pairId'] !== null && (!is_string($c['pairId']) || preg_match('/^[A-Za-z0-9._-]{3,64}$/D', $c['pairId']) !== 1)) throw new InvalidArgumentException('Campaign design pair is invalid.');
@@ -155,6 +155,7 @@ function campaignPictures(array $campaigns): array
     foreach ($campaigns as $c) {
         foreach ($c['artwork'] as $slot => $ref) if ($ref !== null) $out[] = ['campaign' => $c['id'], 'place' => $slot, 'ref' => $ref, 'crop' => null];
         foreach ($c['banners'] as $b) if ($b['asset'] !== null) $out[] = ['campaign' => $c['id'], 'place' => 'banner:' . $b['id'], 'ref' => $b['asset'], 'crop' => $b['crop']];
+        array_push($out, ...screenPictures($c['id'], $c['layout']));
     }
     return $out;
 }
@@ -191,6 +192,21 @@ function campaignVisible(int $width, int $height): float
     return min($shape, CAMPAIGN_BANNER_SHAPE) / max($shape, CAMPAIGN_BANNER_SHAPE);
 }
 
+/** Pictures that are missing, too large for the app, or cut so far that a logo in them may be hidden. @param list<array> $pictures from campaignPictures @return list<string> */
+function campaignPictureProblems(array $pictures): array
+{
+    $why = [];
+    foreach ($pictures as $p) {
+        if ($p['ref']['kind'] !== 'https') continue;
+        $file = campaignFile($p['ref']);
+        if ($file === null || !hash_equals($p['ref']['sha256'], (string) hash_file('sha256', $file))) { $why[] = m2L('صورة ناقصة أو تغيّرت: ', 'A picture is missing or changed: ') . campaignPlaceName($p['place']); continue; }
+        $size = @getimagesize($file);
+        if ($size === false || filesize($file) > 2097152 || $size[0] * $size[1] > 4194304) $why[] = m2L('صورة أكبر من حد التطبيق (2 ميجابايت و4 ميجابكسل): ', 'A picture is over the app’s limit (2 MB, 4 megapixels): ') . campaignPlaceName($p['place']);
+        elseif ($p['crop'] !== null && campaignVisible($size[0], $size[1]) < CAMPAIGN_BANNER_VISIBLE) $why[] = m2L('القص يخفي أكثر من 40% من صورة البنر، وقد يخفي الشعار. استخدم صورة أعرض (16×7 تقريبًا).', 'The crop hides over 40% of the banner’s picture and may hide the logo. Use a wider picture (about 16×7).');
+    }
+    return $why;
+}
+
 /**
  * Why the draft's campaigns may not go to readers yet, by campaign. Asked by the page, by the preview and again by the approval.
  *
@@ -207,14 +223,7 @@ function campaignProblems(PDO $db, array $campaigns, string $today): array
         foreach (array_slice($on, $i + 1) as $other) if (($day = campaignClash($c, $other, $today)) !== null) {
             $why[] = m2L("تتداخل مع «{$other['name']['ar']}» يوم \u{2066}{$day}\u{2069} بنفس الأولوية. أعطِ واحدة رقمًا أعلى.", "It overlaps “{$other['name']['en']}” on {$day} with the same priority. Give one a higher number.");
         }
-        foreach (campaignPictures([$c]) as $p) {
-            if ($p['ref']['kind'] !== 'https') continue;
-            $file = campaignFile($p['ref']);
-            if ($file === null || !hash_equals($p['ref']['sha256'], (string) hash_file('sha256', $file))) { $why[] = m2L('صورة ناقصة أو تغيّرت: ', 'A picture is missing or changed: ') . campaignPlaceName($p['place']); continue; }
-            $size = @getimagesize($file);
-            if ($size === false || filesize($file) > 2097152 || $size[0] * $size[1] > 4194304) $why[] = m2L('صورة أكبر من حد التطبيق (2 ميجابايت و4 ميجابكسل): ', 'A picture is over the app’s limit (2 MB, 4 megapixels): ') . campaignPlaceName($p['place']);
-            elseif ($p['crop'] !== null && campaignVisible($size[0], $size[1]) < CAMPAIGN_BANNER_VISIBLE) $why[] = m2L('القص يخفي أكثر من 40% من صورة البنر، وقد يخفي الشعار. استخدم صورة أعرض (16×7 تقريبًا).', 'The crop hides over 40% of the banner’s picture and may hide the logo. Use a wider picture (about 16×7).');
-        }
+        array_push($why, ...campaignPictureProblems(campaignPictures([$c])), ...screenProblems($db, $c['layout']));
         foreach ($c['banners'] as $b) {
             if (preg_match('#^/journeys/([^/]+)#', $b['route'], $m) !== 1) continue;
             $journeys ??= function_exists('jrnPublicPayload') && $db->query("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'jrn_releases'")->fetchColumn() !== false ? array_column(jrnPublicPayload($db, 'journeys', [])['journeys'] ?? [], 'id') : [];
@@ -227,7 +236,7 @@ function campaignProblems(PDO $db, array $campaigns, string $today): array
 
 function campaignPlaceName(string $place): string
 {
-    if (str_starts_with($place, 'banner:')) return m2L('البنر', 'Banner');
+    if (str_starts_with($place, 'banner:') || str_starts_with($place, 'block:')) return m2L('البنر', 'Banner');
     $mode = str_ends_with($place, 'Dark') ? m2L('داكن', 'dark') : m2L('فاتح', 'light');
     return m2L(...['logo' => ['الشعار', 'Logo'], 'splash' => ['شاشة البداية', 'Start screen'], 'garland' => ['الزينة العلوية', 'Top garland'], 'background' => ['خلفية الرئيسية', 'Home background']][preg_replace('/(Light|Dark)$/', '', $place)]) . " ({$mode})";
 }

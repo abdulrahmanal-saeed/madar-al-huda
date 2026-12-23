@@ -61,6 +61,8 @@ function m4PreviewTargets(): array
             'proof' => ['data' => ['hosting/tests/publication_jobs_test.php'], 'behaviour' => $dart('test/core/config/campaign_schedule_test.dart')]],
         'campaign-release/1' => ['surface' => 'A seasonal campaign inside the signed design release, shown by the app itself in its private preview', 'claims' => ['data' => 'proven', 'wording' => $none, 'behaviour' => 'partial', 'layout' => $none],
             'proof' => ['data' => ['hosting/tests/campaigns_test.php'], 'behaviour' => $dart('test/core/config/campaign_runtime_test.dart')]],
+        'screen-layout/1' => ['surface' => 'The arrangement of a screen or of the main tabs inside the signed design release, shown by the app itself in its private preview', 'claims' => ['data' => 'proven', 'wording' => $none, 'behaviour' => 'partial', 'layout' => $none],
+            'proof' => ['data' => ['hosting/tests/screens_test.php'], 'behaviour' => $dart('test/core/config/screen_layout_test.dart')]],
         'content-news/1' => ['surface' => 'Content notification text, destination and audience', 'claims' => ['data' => 'proven', 'wording' => $none, 'behaviour' => $none, 'layout' => $none],
             'proof' => ['data' => ['hosting/tests/m1_publish_gate_test.php']]],
     ];
@@ -145,6 +147,9 @@ function m4PreviewPolicy(): array
         'campaign|publish' => $row('campaign-release/1', $simulation, 'الحملة وحدها فوق المنشور الآن، كما يعرضها التطبيق في معاينته الخاصة', ['data'], 'declared', false,
             $layout . '؛ وتصل للهاتف عند أول مزامنة، ثم تبدأ وتنتهي عليه بلا إنترنت'),
         'campaign|withdraw' => $row('campaign-release/1', $simulation, 'المنشور الآن من غير الحملة', ['data'], 'never', true, $layout),
+        // M5-06: seen in the same private preview.
+        'screen|publish' => $row('screen-layout/1', $simulation, 'ترتيب شاشة واحدة أو التبويبات فوق المنشور الآن، كما يعرضه التطبيق في معاينته الخاصة', ['data'], 'declared', false, $layout),
+        'screen|withdraw' => $row('screen-layout/1', $simulation, 'الترتيب الأصلي الموجود في التطبيق', ['data'], 'never', true, $layout),
         'content.news|publish' => $row('content-news/1', $simulation, 'نص الإشعار ووجهته وجمهوره كما سيُرسل', ['data'], 'never', false, 'شكل الإشعار على الجهاز؛ والإشعار المرسل لا يمكن سحبه'),
     ];
 }

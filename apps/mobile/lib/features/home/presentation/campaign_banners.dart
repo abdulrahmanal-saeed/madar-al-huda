@@ -12,19 +12,12 @@ import '../../../core/widgets/madar_surfaces.dart';
 /// Opens a screen a published card points to: the ones inside a tab replace
 /// the page, the ones above the tabs come back to it.
 void openHomeRoute(BuildContext context, String route) {
-  final above =
-      route.startsWith(AppRoutes.settings) ||
-      const {
-        AppRoutes.dailyReading,
-        AppRoutes.qibla,
-        AppRoutes.worship,
-        AppRoutes.tasbih,
-        AppRoutes.memorize,
-        AppRoutes.stats,
-        AppRoutes.zakat,
-        AppRoutes.ramadan,
-        AppRoutes.widgetContent,
-      }.contains(route);
+  // Under a main tab the page has its way back there; anything else is put
+  // above the page it was opened from.
+  final path = Uri.parse(route).path;
+  final above = !AppRoutes.tabs.any(
+    (tab) => path == tab || path.startsWith('$tab/'),
+  );
   if (above) {
     unawaited(context.push(route));
   } else {
@@ -70,15 +63,48 @@ class _Banner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final ar = Localizations.localeOf(context).languageCode == 'ar';
-    final body = ar ? banner.bodyAr : banner.bodyEn;
-    final image = banner.picture?.image(
+    return BannerCard(
+      key: ValueKey('campaign-banner-${banner.id}'),
+      title: ar ? banner.titleAr : banner.titleEn,
+      body: ar ? banner.bodyAr : banner.bodyEn,
+      picture: banner.picture,
+      crop: banner.crop,
+      route: banner.route,
+    );
+  }
+}
+
+/// A picture over a title and a line of text; the whole card opens [route].
+class BannerCard extends StatelessWidget {
+  const BannerCard({
+    required this.title,
+    required this.route,
+    super.key,
+    this.body = '',
+    this.picture,
+    this.crop = Alignment.center,
+    this.color,
+    this.ink,
+  });
+
+  final String title;
+  final String body;
+  final M3CampaignPicture? picture;
+  final Alignment crop;
+  final String route;
+  final Color? color;
+  final Color? ink;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final image = picture?.image(
       M3RuntimeScope.maybeOf(context)?.artwork ?? const {},
     );
     return MadarCard(
-      key: ValueKey('campaign-banner-${banner.id}'),
-      onTap: () => openHomeRoute(context, banner.route),
+      color: color,
+      onTap: () => openHomeRoute(context, route),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -91,7 +117,7 @@ class _Banner extends StatelessWidget {
                 child: Image(
                   image: image,
                   fit: BoxFit.cover,
-                  alignment: banner.crop,
+                  alignment: crop,
                   excludeFromSemantics: true,
                   gaplessPlayback: true,
                   errorBuilder: (_, _, _) => const SizedBox.shrink(),
@@ -100,16 +126,13 @@ class _Banner extends StatelessWidget {
             ),
             const SizedBox(height: AppSpacing.sm),
           ],
-          Text(
-            ar ? banner.titleAr : banner.titleEn,
-            style: theme.textTheme.titleMedium,
-          ),
+          Text(title, style: theme.textTheme.titleMedium?.copyWith(color: ink)),
           if (body.isNotEmpty) ...[
             const SizedBox(height: 4),
             Text(
               body,
               style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
+                color: ink ?? theme.colorScheme.onSurfaceVariant,
               ),
             ),
           ],

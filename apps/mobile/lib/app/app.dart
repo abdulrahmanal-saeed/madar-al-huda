@@ -68,6 +68,9 @@ class _MadarAppState extends ConsumerState<MadarApp> {
   @override
   Widget build(BuildContext context) {
     final settings = ref.watch(settingsControllerProvider);
+    // Kept before the router starts: on the web it writes the page's own
+    // address over the one the private preview was opened with.
+    ref.read(previewAddressProvider);
     final router = ref.watch(appRouterProvider);
     final remote = ref.watch(remoteThemeProvider);
     final view = ref.watch(seasonViewProvider);

@@ -33,9 +33,29 @@ final localDayProvider = Provider<DateTime>((ref) {
 });
 
 /// What the owner asked the private preview to imagine: another day
-/// (`m3_day=2027-02-08`) and a reader without decorations (`m3_season=off`).
+/// (`m3_day=2027-02-08`), another hour (`m3_time=21:00`) and a reader without
+/// decorations (`m3_season=off`).
 /// Outside a private preview it is never read.
 final previewAddressProvider = Provider<Uri>((_) => Uri.base);
+
+/// The clock the conditions of a screen are read by: this device's own, or the
+/// one a private preview was asked to imagine.
+DateTime layoutNow(WidgetRef ref, DateTime now) {
+  if (!ref.watch(m3ConfigControllerProvider.select((c) => c.isPreview))) {
+    return now;
+  }
+  final asked = ref.watch(previewAddressProvider).queryParameters;
+  final day = DateTime.tryParse(asked['m3_day'] ?? '') ?? now;
+  final time = RegExp(r'^([01]\d|2[0-3]):([0-5]\d)$')
+      .firstMatch(asked['m3_time'] ?? '');
+  return DateTime(
+    day.year,
+    day.month,
+    day.day,
+    time == null ? now.hour : int.parse(time[1]!),
+    time == null ? now.minute : int.parse(time[2]!),
+  );
+}
 
 /// The look of the day: a campaign, else a season the app has always had, else
 /// the ordinary design.
@@ -121,10 +141,7 @@ class SeasonView {
     }
     return SeasonView(
       season: decorations ? campaign.season : BrandSeason.regular,
-      runtime: runtime.withCampaign(
-        artwork: slots,
-        sections: campaign.sections,
-      ),
+      runtime: runtime.withCampaign(artwork: slots, layout: campaign.layout),
       artwork: bytes.isEmpty ? artwork : {...artwork, ...bytes},
       campaign: campaign,
       decorated: decorations,

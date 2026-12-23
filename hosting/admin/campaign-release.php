@@ -56,15 +56,17 @@ function campaignTargetsWith(PDO $db, string $id): array
     return array_values(array_filter(CAMPAIGN_TARGETS, static fn (string $t): bool => in_array($id, array_column(campaignLive($db, $t)['campaigns'], 'id'), true)));
 }
 
-/** The live payload with [$campaigns] in place of its own; without a live release, the app's built-in design. */
-function campaignPayload(PDO $db, array $live, array $campaigns, bool $preview = false): array
+/** The live payload with [$campaigns], and what [$change] names of the screens and tabs, in place of its own; without a live release, the app's built-in design. */
+function campaignPayload(PDO $db, array $live, array $campaigns, bool $preview = false, array $change = []): array
 {
     $payload = $live['payload'] ?? m3BuildPayload($db, m3DefaultDraft(), 1);
-    unset($payload['campaigns']);
+    $newer = ['campaigns' => $campaigns] + $change + ['layouts' => $payload['layouts'] ?? screensNone(), 'navigation' => $payload['navigation'] ?? null];
+    unset($payload['campaigns'], $payload['layouts'], $payload['navigation']);
+    $schema = m3PayloadSchema($campaigns, $newer['layouts'], $newer['navigation']);
     $payload['features']['flags'] = m3FeatureFlagsForJson($payload['features']['flags'] ?? []);
     // A preview says so inside what is signed; a release never does.
-    $payload = ['schemaVersion' => $campaigns === [] ? M3_SCHEMA_VERSION : M3_SCHEMA_LATEST, 'generation' => $preview ? 0 : 1, 'preview' => $preview] + $payload;
-    return $campaigns === [] ? $payload : $payload + ['campaigns' => $campaigns];
+    $payload = ['schemaVersion' => $schema, 'generation' => $preview ? 0 : 1, 'preview' => $preview] + $payload;
+    return $schema === M3_SCHEMA_VERSION ? $payload : $payload + $newer;
 }
 
 /**
@@ -73,6 +75,7 @@ function campaignPayload(PDO $db, array $live, array $campaigns, bool $preview =
  */
 function campaignPlan(PDO $db, string $id, string $target, string $mode, ?int $now = null): array
 {
+    if (str_starts_with($id, 'screen:')) return screenPlan($db, $id, $target, $mode, $now);
     $today = campaignToday($now);
     $live = campaignLive($db, $target);
     $before = null;
@@ -102,7 +105,7 @@ function campaignPlan(PDO $db, string $id, string $target, string $mode, ?int $n
         'dependencies' => ['others' => array_column($others, 'id'), 'key' => $key], 'liveBase' => $live['row'] === null ? 'none' : (string) $live['row']['manifest_sha256'],
         'renderer' => ['id' => CAMPAIGN_RENDERER, 'visualChange' => $mode !== 'withdraw'],
         'audience' => ['target' => $target, 'readers' => ['newer-app'], 'locales' => ['ar', 'en']], 'schedule' => ($after ?? $before)['window']];
-    return ['id' => $id, 'name' => $name, 'target' => $target, 'mode' => $mode, 'before' => $before, 'after' => $after, 'others' => $others, 'campaigns' => $campaigns, 'live' => $live, 'payload' => $payload,
+    return ['id' => $id, 'name' => $name, 'target' => $target, 'mode' => $mode, 'before' => $before, 'after' => $after, 'others' => $others, 'campaigns' => $campaigns, 'live' => $live, 'payload' => $payload, 'change' => [], 'domain' => CAMPAIGN_DOMAIN,
         'problems' => array_values(array_unique($problems)), 'parts' => $parts, 'subject' => "{$target}:{$id}"];
 }
 
@@ -117,7 +120,7 @@ function campaignPreviewToken(PDO $db, array $user, string $id, string $target, 
         $plan = campaignPlan($db, $id, $target, 'publish', $now);
         $token = bin2hex(random_bytes(24));
         $db->prepare('INSERT INTO m3_preview_tokens(token_hash, actor, draft_revision, created_at, expires_at, campaign, target, mode, fingerprint) VALUES(?,?,?,?,?,?,?,?,?)')
-            ->execute([hash('sha256', $token), m3Actor($user), m3Draft($db)['revision'], $now, $now + M3_PREVIEW_TTL, $id, $target, 'publish', m4PreviewFingerprint(CAMPAIGN_DOMAIN, $plan['subject'], 'publish', $plan['parts'])]);
+            ->execute([hash('sha256', $token), m3Actor($user), m3Draft($db)['revision'], $now, $now + M3_PREVIEW_TTL, $id, $target, 'publish', m4PreviewFingerprint($plan['domain'], $plan['subject'], 'publish', $plan['parts'])]);
         m3Event($db, m3Actor($user), 'm3.preview.create', 'm3_preview', 'campaign:' . $id, $target, 'success', 0);
         return $token;
     });
@@ -127,9 +130,9 @@ function campaignPreviewToken(PDO $db, array $user, string $id, string $target, 
 function campaignPreviewPayload(PDO $db, array $row, int $now): array
 {
     $plan = campaignPlan($db, (string) $row['campaign'], (string) $row['target'], (string) $row['mode'], $now);
-    if (!hash_equals((string) $row['fingerprint'], m4PreviewFingerprint(CAMPAIGN_DOMAIN, $plan['subject'], (string) $row['mode'], $plan['parts']))) throw new InvalidArgumentException('The campaign changed after this preview was opened.');
+    if (!hash_equals((string) $row['fingerprint'], m4PreviewFingerprint($plan['domain'], $plan['subject'], (string) $row['mode'], $plan['parts']))) throw new InvalidArgumentException('The campaign changed after this preview was opened.');
     $db->prepare('UPDATE m3_preview_tokens SET served_at = COALESCE(served_at, ?) WHERE token_hash = ?')->execute([$now, $row['token_hash']]);
-    return campaignPayload($db, $plan['live'], $plan['campaigns'], true);
+    return campaignPayload($db, $plan['live'], $plan['campaigns'], true, $plan['change']);
 }
 
 /** Did this owner open exactly this release in the app's own renderer within the last half hour? */
@@ -148,8 +151,8 @@ function campaignPreview(PDO $db, array $user, string $id, string $target, strin
     m3Prepare($db);
     campaignTables($db);
     $plan = campaignPlan($db, $id, $target, $mode, $now);
-    $verdict = m4PreviewVerdict($db, m3Actor($user), CAMPAIGN_DOMAIN, $plan['subject'], $mode, $plan['parts'], $now);
-    $issued = $plan['problems'] === [] && $verdict['allowed'] ? m4PreviewIssue($db, m3Actor($user), CAMPAIGN_DOMAIN, $plan['subject'], $mode, $plan['parts'], $now) : null;
+    $verdict = m4PreviewVerdict($db, m3Actor($user), $plan['domain'], $plan['subject'], $mode, $plan['parts'], $now);
+    $issued = $plan['problems'] === [] && $verdict['allowed'] ? m4PreviewIssue($db, m3Actor($user), $plan['domain'], $plan['subject'], $mode, $plan['parts'], $now) : null;
     return $plan + ['publication' => $verdict, 'confirmation' => $issued];
 }
 
@@ -159,14 +162,16 @@ function campaignConfirm(PDO $db, array $user, string $id, string $target, strin
     m3AssertAllowed($user, 'm3_release_create');
     m3AssertAllowed($user, 'm3_release_activate');
     m3Prepare($db);
-    campaignTables($db);
+    screenTables($db);
     return locked($db, static function () use ($db, $user, $id, $target, $mode, $token, $now): array {
         $plan = campaignPlan($db, $id, $target, $mode, $now);
         if ($plan['problems'] !== []) throw new InvalidArgumentException(implode(' ', $plan['problems']));
-        m4PreviewConsume($db, m3Actor($user), $token, CAMPAIGN_DOMAIN, $plan['subject'], $mode, $plan['parts'], $now);
+        m4PreviewConsume($db, m3Actor($user), $token, $plan['domain'], $plan['subject'], $mode, $plan['parts'], $now);
         [$channel, $platform] = campaignTarget($target);
         $row = $plan['live']['row'];
         $reason = ($mode === 'withdraw' ? 'campaign stop ' : 'campaign ') . $id;
+        $screen = $plan['domain'] === SCREEN_DOMAIN ? substr($id, 7) : null;
+        if ($screen !== null) $reason = ($mode === 'withdraw' ? 'screen back to original ' : 'screen ') . $screen;
         $staged = m3StageReleaseInTransaction($db, $user, $plan['payload'], $channel, $platform, (int) ($row['min_app_build'] ?? 0), isset($row['max_app_build']) ? (int) $row['max_app_build'] : null, $reason, $row === null ? null : (int) $row['generation']);
         $live = m3ActivateReleaseInTransaction($db, $user, (string) $staged['generation'], $reason);
         if ($mode === 'withdraw') {
@@ -174,6 +179,7 @@ function campaignConfirm(PDO $db, array $user, string $id, string $target, strin
             $draft = m3Draft($db);
             $changed = false;
             foreach ($draft['body']['campaigns'] ?? [] as $i => $c) if ($c['id'] === $id && $c['enabled']) { $draft['body']['campaigns'][$i]['enabled'] = false; $changed = true; }
+            if ($screen !== null && screenDraft($draft['body'], $screen) !== null) { screenRemember($db, $screen, screenDraft($draft['body'], $screen)); $draft['body'] = screenDraftWith($draft['body'], $screen, null); $changed = true; }
             if ($changed) m3DraftSaveInTransaction($db, $user, $draft['body'], $draft['revision'], $reason);
         }
         return $live;
@@ -229,3 +235,5 @@ function campaignSave(PDO $db, array $user, int $revision, array $campaign): voi
         return array_map(static fn (array $c): array => $c['id'] === $campaign['id'] ? $campaign : $c, $all);
     });
 }
+
+require_once __DIR__ . '/screen-release.php';

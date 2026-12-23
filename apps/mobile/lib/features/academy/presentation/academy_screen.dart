@@ -2,6 +2,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../app/screen_blocks.dart';
+import '../../../core/config/m3_layout.dart';
 import '../../../core/content/app_settings.dart';
 import '../../../core/content/feature_preview.dart';
 import '../../../core/content/managed_library.dart';
@@ -93,6 +95,7 @@ class AcademyScreen extends ConsumerWidget {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              const ScreenBlocks(M3Screen.academy, BlockSide.before),
               const AcademyAccountPrompt(),
               const AcademyCertificates(),
               if (catalog.isEmpty &&
@@ -113,6 +116,7 @@ class AcademyScreen extends ConsumerWidget {
                   levels: true,
                   shown: path?.levels ?? const [],
                 ),
+              const ScreenBlocks(M3Screen.academy, BlockSide.after),
             ],
           );
         },

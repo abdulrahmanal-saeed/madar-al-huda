@@ -13,8 +13,6 @@ const CAMPAIGN_LOOK_NAMES = ['regular' => ['التصميم العادي', 'Ordin
 const CAMPAIGN_TARGET_NAMES = ['play/android' => ['تطبيق أندرويد (Google Play)', 'Android app (Google Play)'], 'web/web' => ['نسخة الويب', 'Web app'], 'dev/android' => ['نسخة أندرويد التجريبية', 'Android test build'], 'preview/web' => ['ويب تجريبي', 'Test web build']];
 const CAMPAIGN_CROP_NAMES = ['center' => ['المنتصف', 'Centre'], 'top' => ['الأعلى', 'Top'], 'bottom' => ['الأسفل', 'Bottom'], 'left' => ['اليسار', 'Left'], 'right' => ['اليمين', 'Right']];
 const CAMPAIGN_MONTHS = [['محرم', 'Muharram'], ['صفر', 'Safar'], ['ربيع الأول', 'Rabi I'], ['ربيع الآخر', 'Rabi II'], ['جمادى الأولى', 'Jumada I'], ['جمادى الآخرة', 'Jumada II'], ['رجب', 'Rajab'], ['شعبان', 'Shaban'], ['رمضان', 'Ramadan'], ['شوال', 'Shawwal'], ['ذو القعدة', 'Dhul Qadah'], ['ذو الحجة', 'Dhul Hijjah']];
-const CAMPAIGN_COMPONENT_NAMES = ['header' => ['الترحيب والتاريخ', 'Greeting and date'], 'update_banner' => ['شريط التحديث', 'Update banner'], 'announcement' => ['الإعلان', 'Announcement'], 'prayer' => ['الصلاة القادمة', 'Next prayer'], 'ramadan' => ['بطاقة رمضان', 'Ramadan card'],
-    'journeys' => ['الرحلات', 'Journeys'], 'quick_access' => ['الوصول السريع', 'Quick access'], 'web_banner' => ['شريط الويب', 'Web banner'], 'library_promo' => ['بطاقات المكتبة', 'Library cards'], 'dua_of_day' => ['دعاء اليوم', 'Supplication of the day'], 'featured_card' => ['البطاقة المميزة', 'Featured card'], 'hadith_day' => ['حديث اليوم', 'Hadith of the day']];
 
 function campaignHandles(string $action): bool { return in_array($action, CAMPAIGN_ACTIONS, true); }
 
@@ -66,22 +64,15 @@ function campaignPosted(PDO $db, array $saved): array
         $at = static fn (string $side): string => sprintf('%02d-%02d', integer(field($side . '_month'), 1, 12), integer(field($side . '_day'), 1, 30));
         $window = ['type' => 'hijri', 'from' => $at('from'), 'to' => $at('to'), 'year' => field('year') === '' ? null : integer(field('year'), 1400, 1600)];
     }
-    $known = campaignPictureChoices($db, $saved);
-    $picture = static function (mixed $value, ?array $now) use ($db, $known, $text): ?array {
-        $value = $text($value);
-        if ($value === '') return null;
-        if (!isset($known[$value])) throw new InvalidArgumentException(m2L('الصورة المختارة لم تعد في القائمة.', 'The chosen picture is no longer in the list.'));
-        // A picture of the media centre gets its public, fixed address when it is first used.
-        if (str_starts_with($value, 'media:')) { $copy = mediaPublish($db, substr($value, 6), 'uploads/m3', true); return ['kind' => 'https', 'url' => $copy['url'], 'sha256' => $copy['sha256']]; }
-        return $known[$value]['ref'];
-    };
+    $known = campaignPictureChoices($db, campaignPictures([$saved]), m2L('في هذه الحملة', 'In this campaign'));
+    $picture = static fn (mixed $value): ?array => campaignPictureFrom($db, $text($value), $known);
     $artwork = [];
-    foreach (CAMPAIGN_SLOTS as $slot) $artwork[$slot] = $picture($rows('art')[$slot] ?? '', $saved['artwork'][$slot]);
+    foreach (CAMPAIGN_SLOTS as $slot) $artwork[$slot] = $picture($rows('art')[$slot] ?? '');
     $banners = [];
     foreach (array_slice(array_values($rows('banner')), 0, CAMPAIGN_MAX_BANNERS) as $i => $b) {
         if (!is_array($b) || ($b['drop'] ?? '') !== '') continue;
         [$ar, $en, $bodyAr, $bodyEn] = array_map($text, [$b['title_ar'] ?? '', $b['title_en'] ?? '', $b['body_ar'] ?? '', $b['body_en'] ?? '']);
-        $asset = $picture($b['asset'] ?? '', null);
+        $asset = $picture($b['asset'] ?? '');
         // The empty row at the end is only an invitation.
         if ($ar . $en . $bodyAr . $bodyEn === '' && $asset === null) continue;
         $key = $text($b['id'] ?? '');
@@ -89,25 +80,25 @@ function campaignPosted(PDO $db, array $saved): array
             'asset' => $asset, 'crop' => $text($b['crop'] ?? 'center'), 'route' => $text($b['route'] ?? '')]];
     }
     usort($banners, static fn (array $a, array $b): int => $a['order'] <=> $b['order']);
-    $sections = null;
-    if (field('own_home') !== '') {
-        $sections = $saved['sections'] ?? m3Draft($db)['body']['home']['sections'];
-        $sent = $rows('home');
-        $place = static fn (array $s): int => (int) $text($sent[$s['id']]['order'] ?? '') ?: 99;
-        foreach ($sections as &$s) $s['visible'] = ($sent[$s['id']]['show'] ?? '') !== '';
-        unset($s);
-        usort($sections, static fn (array $a, array $b): int => $place($a) <=> $place($b));
-    }
     return ['enabled' => field('enabled') !== '', 'name' => $pair('name'), 'look' => field('look'), 'priority' => integer(field('priority'), 1, 99), 'window' => $window, 'pairId' => field('pair') === '' ? null : field('pair'),
-        'artwork' => $artwork, 'greeting' => $pair('greeting'), 'banners' => array_column($banners, 'row'), 'sections' => $sections] + $saved;
+        'artwork' => $artwork, 'greeting' => $pair('greeting'), 'banners' => array_column($banners, 'row')] + $saved;
+}
+
+/** The picture a form chose. One of the media centre gets its public, fixed address when it is first used. */
+function campaignPictureFrom(PDO $db, string $value, array $known): ?array
+{
+    if ($value === '') return null;
+    if (!isset($known[$value])) throw new InvalidArgumentException(m2L('الصورة المختارة لم تعد في القائمة.', 'The chosen picture is no longer in the list.'));
+    if (str_starts_with($value, 'media:')) { $copy = mediaPublish($db, substr($value, 6), 'uploads/m3', true); return ['kind' => 'https', 'url' => $copy['url'], 'sha256' => $copy['sha256']]; }
+    return $known[$value]['ref'];
 }
 
 /**
- * Every picture a campaign may use: the seasonal ones inside the app, those it uses now, and the images of the media centre.
+ * Every picture a campaign or a screen may use: the seasonal ones inside the app, those in [$now], and the images of the media centre.
  *
  * @return array<string, array{label: string, group: string, ref: ?array}>
  */
-function campaignPictureChoices(PDO $db, array $campaign): array
+function campaignPictureChoices(PDO $db, array $now, string $where): array
 {
     $out = [];
     $kinds = ['top-garland' => ['زينة علوية', 'Top garland'], 'screen-background' => ['خلفية', 'Background'], 'logo' => ['شعار', 'Logo'], 'splash' => ['شاشة بداية', 'Start screen']];
@@ -116,9 +107,9 @@ function campaignPictureChoices(PDO $db, array $campaign): array
         $out['bundled:' . $asset] = ['label' => m2L(...$kinds[$m[2]]) . ' — ' . ($m[1] === 'ramadan' ? m2L('رمضان', 'Ramadan') : m2L('العيد', 'Eid')) . ' — ' . ($m[3] === 'dark' ? m2L('داكن', 'dark') : m2L('فاتح', 'light')), 'group' => m2L('داخل التطبيق', 'Inside the app'), 'ref' => ['kind' => 'bundled', 'asset' => $asset]];
     }
     $used = [];
-    foreach (campaignPictures([$campaign]) as $p) if ($p['ref']['kind'] === 'https') {
+    foreach ($now as $p) if ($p['ref']['kind'] === 'https') {
         $used[$p['ref']['sha256']] = true;
-        $out['url:' . $p['ref']['sha256']] = ['label' => m2L('المستخدمة الآن: ', 'In use now: ') . campaignPlaceName($p['place']) . ' (' . substr($p['ref']['sha256'], 0, 8) . ')', 'group' => m2L('في هذه الحملة', 'In this campaign'), 'ref' => $p['ref']];
+        $out['url:' . $p['ref']['sha256']] = ['label' => m2L('المستخدمة الآن: ', 'In use now: ') . campaignPlaceName($p['place']) . ' (' . substr($p['ref']['sha256'], 0, 8) . ')', 'group' => $where, 'ref' => $p['ref']];
     }
     mediaMigrate($db);
     foreach ($db->query("SELECT a.id, a.title, v.bytes, v.width, v.height, v.sha256 FROM media_assets a JOIN media_versions v ON v.asset_id = a.id AND v.state = 'present' AND v.role = 'original'
@@ -131,11 +122,11 @@ function campaignPictureChoices(PDO $db, array $campaign): array
 
 function campaignChoiceOf(?array $ref): string { return $ref === null ? '' : ($ref['kind'] === 'bundled' ? 'bundled:' . $ref['asset'] : 'url:' . $ref['sha256']); }
 
-function campaignPictureSelect(string $name, ?array $now, array $choices, string $none): void
+function campaignPictureSelect(string $name, ?array $now, array $choices, string $none, string $form = ''): void
 {
     $groups = [];
     foreach ($choices as $value => $c) $groups[$c['group']][$value] = $c['label'];
-    ?><select name="<?= e($name) ?>"><option value=""><?= e($none) ?></option><?php foreach ($groups as $group => $rows): ?><optgroup label="<?= e($group) ?>"><?php foreach ($rows as $value => $label): ?><option value="<?= e((string) $value) ?>" <?= campaignChoiceOf($now) === (string) $value ? 'selected' : '' ?>><?= e($label) ?></option><?php endforeach; ?></optgroup><?php endforeach; ?></select><?php
+    ?><select name="<?= e($name) ?>" <?= $form === '' ? '' : 'form="' . e($form) . '"' ?>><option value=""><?= e($none) ?></option><?php foreach ($groups as $group => $rows): ?><optgroup label="<?= e($group) ?>"><?php foreach ($rows as $value => $label): ?><option value="<?= e((string) $value) ?>" <?= campaignChoiceOf($now) === (string) $value ? 'selected' : '' ?>><?= e($label) ?></option><?php endforeach; ?></optgroup><?php endforeach; ?></select><?php
     if ($now !== null && $now['kind'] === 'https' && campaignFile($now) !== null) { ?><img class="cmp-thumb" loading="lazy" alt="" src="<?= e((string) parse_url($now['url'], PHP_URL_PATH)) ?>"><?php }
 }
 
@@ -185,7 +176,7 @@ function campaignFactsView(?array $c, string $today): void
       <?php if ($c['greeting']['ar'] !== ''): ?><li><strong><?= e(m2L('التحية', 'Greeting')) ?></strong> <bdi lang="ar"><?= e($c['greeting']['ar']) ?></bdi> · <bdi lang="en"><?= e($c['greeting']['en']) ?></bdi></li><?php endif; ?>
       <li><strong><?= e(m2L('الصور', 'Pictures')) ?></strong> <?= e((string) count(campaignPictures([$c]))) ?></li>
       <?php foreach ($c['banners'] as $b): ?><li><strong><?= e(m2L('بنر', 'Banner')) ?></strong> <bdi lang="ar"><?= e($b['title']['ar']) ?></bdi> · <bdi lang="en"><?= e($b['title']['en']) ?></bdi> ← <bdi class="media-key"><?= e($b['route']) ?></bdi></li><?php endforeach; ?>
-      <?php if ($c['sections'] !== null): ?><li><strong><?= e(m2L('ترتيب الرئيسية', 'Order of Home')) ?></strong> <?= e(implode('، ', array_map(static fn (array $s): string => m2L(...CAMPAIGN_COMPONENT_NAMES[$s['component']]), array_filter($c['sections'], static fn (array $s): bool => $s['visible'])))) ?></li><?php endif; ?>
+      <?php if ($c['layout'] !== null): ?><li><strong><?= e(m2L('الرئيسية أثناءها', 'Home during it')) ?></strong> <?= e(screenWords($c['layout'])) ?></li><?php endif; ?>
     </ul><?php
 }
 
@@ -236,13 +227,12 @@ function campaignListView(PDO $db, array $campaigns, int $revision, string $toda
 
 function campaignEditorView(PDO $db, array $c, array $body, int $revision): void
 {
-    $choices = campaignPictureChoices($db, $c);
+    $choices = campaignPictureChoices($db, campaignPictures([$c]), m2L('في هذه الحملة', 'In this campaign'));
     $routes = array_keys(m3RouteRegistry($db));
     $w = $c['window'];
     $hijri = $w['type'] === 'hijri';
     [$fromMonth, $fromDay] = $hijri ? array_map('intval', explode('-', $w['from'])) : [9, 1];
     [$toMonth, $toDay] = $hijri ? array_map('intval', explode('-', $w['to'])) : [9, 30];
-    $sections = $c['sections'] ?? $body['home']['sections'];
     $blank = ['id' => '', 'title' => ['ar' => '', 'en' => ''], 'body' => ['ar' => '', 'en' => ''], 'asset' => null, 'crop' => 'center', 'route' => '/home'];
     $both = static function (string $name, string $label, array $v, int $max, string $tag = 'input'): void {
         foreach (['ar' => ['rtl', m2L('بالعربية', 'in Arabic')], 'en' => ['ltr', m2L('بالإنجليزية', 'in English')]] as $lang => [$dir, $which]) {
@@ -284,12 +274,10 @@ function campaignEditorView(PDO $db, array $c, array $body, int $revision): void
               <label><?= e(m2L('الترتيب', 'Order')) ?> <input type="number" name="banner[<?= $i ?>][order]" min="1" max="9" value="<?= $i + 1 ?>"></label>
               <?php if ($b['id'] !== ''): ?><label class="check"><input type="checkbox" name="banner[<?= $i ?>][drop]" value="1"> <?= e(m2L('احذف هذا البنر', 'Remove this banner')) ?></label><?php endif; ?></div></details><?php endforeach; ?>
           <datalist id="cmp-routes"><?php foreach ($routes as $route): ?><option value="<?= e((string) $route) ?>"><?php endforeach; ?></datalist></fieldset>
-        <fieldset><legend><?= e(m2L('ترتيب الرئيسية أثناء الحملة', 'Order of Home during the campaign')) ?></legend>
-          <label class="check"><input type="checkbox" name="own_home" value="1" <?= $c['sections'] === null ? '' : 'checked' ?>> <?= e(m2L('للحملة ترتيب خاص، ويعود الترتيب العادي بعدها', 'The campaign has its own order; the ordinary one comes back after it')) ?></label>
-          <ol class="cmp-home"><?php foreach ($sections as $i => $s): $name = m2L(...CAMPAIGN_COMPONENT_NAMES[$s['component']]); ?><li><label class="check"><input type="checkbox" name="home[<?= e($s['id']) ?>][show]" value="1" <?= $s['visible'] ? 'checked' : '' ?>> <?= e($name) ?></label>
-            <input type="number" name="home[<?= e($s['id']) ?>][order]" min="1" max="20" value="<?= $i + 1 ?>" aria-label="<?= e(m2L('ترتيب: ', 'Order: ') . $name) ?>"></li><?php endforeach; ?></ol></fieldset>
         <button class="primary"><?= e(m2L('احفظ المسودة', 'Save the draft')) ?></button>
       </form>
+      <p><strong><?= e(m2L('الرئيسية أثناء الحملة', 'Home during the campaign')) ?></strong>: <?= e($c['layout'] === null ? m2L('كما هي في الأيام العادية', 'As on ordinary days') : screenWords($c['layout'])) ?>
+        <a class="button quiet" href="./?<?= e(http_build_query(['section' => 'screens', 'place' => 'campaign:' . $c['id']])) ?>"><?= e(m2L('رتّبها في محرر الشاشات', 'Arrange it in the screen editor')) ?></a></p>
     </section>
     <?php
 }

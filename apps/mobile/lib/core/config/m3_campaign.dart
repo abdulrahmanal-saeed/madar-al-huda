@@ -8,6 +8,7 @@ import 'campaign_schedule.dart';
 import 'm3_asset_validation.dart';
 import 'm3_config.dart';
 import 'm3_design.dart';
+import 'm3_layout.dart';
 import 'm3_parse.dart';
 
 /// Campaigns of the signed configuration (M5-05, schema 2). They arrive before
@@ -35,7 +36,7 @@ const m3CampaignBundledArtwork = {
   'assets/brand/eid-screen-background-dark.png',
 };
 
-const _crops = {
+const m3CampaignCrops = {
   'center': Alignment.center,
   'top': Alignment.topCenter,
   'bottom': Alignment.bottomCenter,
@@ -59,6 +60,32 @@ class M3CampaignPicture {
             m3ValidateArtworkBytes(bytes, sha256: ref.sha256!).ok
         ? MemoryImage(bytes)
         : null;
+  }
+}
+
+/// Reads the pictures of campaigns and screens, and counts the remote ones: they
+/// share the room this device keeps for them.
+class M3PictureReader {
+  final _remote = <String>{};
+
+  M3CampaignPicture read(Object? value, String label) {
+    final map = m3Object(value, label);
+    if (map['kind'] == 'bundled' &&
+        m3CampaignBundledArtwork.contains(map['asset'])) {
+      m3ExactKeys(map, const {'kind', 'asset'}, label);
+      return M3CampaignPicture(
+        M3ArtworkRef.bundled(map['asset']! as String),
+        null,
+      );
+    }
+    final ref = m3ParseArtworkRef(value, label);
+    if (!ref.isRemote) return M3CampaignPicture(ref, null);
+    final key = m3CampaignArtworkKey(ref.sha256!);
+    _remote.add(key);
+    if (_remote.length > m3MaxCampaignSlots) {
+      throw const FormatException('Campaign and screen pictures exceed quota');
+    }
+    return M3CampaignPicture(ref, key);
   }
 }
 
@@ -96,7 +123,7 @@ class M3Campaign {
     required this.greetingAr,
     required this.greetingEn,
     required this.banners,
-    required this.sections,
+    required this.layout,
   });
 
   final String id;
@@ -111,48 +138,28 @@ class M3Campaign {
   final String greetingAr;
   final String greetingEn;
   final List<M3CampaignBanner> banners;
-  final List<M3HomeSection>? sections;
+
+  /// Home while this campaign is open, or null for the ordinary one.
+  final List<M3Block>? layout;
 
   Iterable<M3CampaignPicture> get pictures => [
     ...artwork.values,
     for (final banner in banners) ?banner.picture,
+    for (final block in layout ?? const <M3Block>[])
+      for (final part in block.all) ?part.picture,
   ];
 
-  static List<M3Campaign> parseAll(Object? value) {
+  static List<M3Campaign> parseAll(Object? value, M3PictureReader pictures) {
     final raw = m3Array(value, 'Campaigns');
     if (raw.length > 8) throw const FormatException('Too many campaigns');
-    final remote = <String>{};
-    M3CampaignPicture picture(Object? value, String label) {
-      final map = m3Object(value, label);
-      if (map['kind'] == 'bundled' &&
-          m3CampaignBundledArtwork.contains(map['asset'])) {
-        m3ExactKeys(map, const {'kind', 'asset'}, label);
-        return M3CampaignPicture(
-          M3ArtworkRef.bundled(map['asset']! as String),
-          null,
-        );
-      }
-      final ref = m3ParseArtworkRef(value, label);
-      if (!ref.isRemote) return M3CampaignPicture(ref, null);
-      final key = m3CampaignArtworkKey(ref.sha256!);
-      remote.add(key);
-      return M3CampaignPicture(ref, key);
-    }
-
-    final out = [for (final item in raw) _parse(item, picture)];
-    if (remote.length > m3MaxCampaignSlots) {
-      throw const FormatException('Campaign pictures exceed quota');
-    }
+    final out = [for (final item in raw) _parse(item, pictures)];
     if ({for (final campaign in out) campaign.id}.length != out.length) {
       throw const FormatException('Campaign id is repeated');
     }
     return List.unmodifiable(out);
   }
 
-  static M3Campaign _parse(
-    Object? value,
-    M3CampaignPicture Function(Object?, String) picture,
-  ) {
+  static M3Campaign _parse(Object? value, M3PictureReader pictures) {
     final map = m3Object(value, 'Campaign');
     m3ExactKeys(map, const {
       'id',
@@ -165,7 +172,7 @@ class M3Campaign {
       'artwork',
       'greeting',
       'banners',
-      'sections',
+      'layout',
     }, 'Campaign');
     final id = m3String(map['id'], 'Campaign id', maxBytes: 48);
     if (!RegExp(r'^[a-z0-9][a-z0-9-]{2,47}$').hasMatch(id)) {
@@ -209,21 +216,16 @@ class M3Campaign {
       artwork: {
         for (final slot in m3CampaignSlots)
           if (artwork[slot] != null)
-            slot: picture(artwork[slot], 'Campaign $slot'),
+            slot: pictures.read(artwork[slot], 'Campaign $slot'),
       },
       greetingAr: greeting['ar']!,
       greetingEn: greeting['en']!,
-      banners: [for (final item in banners) _banner(item, picture)],
-      sections: map['sections'] == null
-          ? null
-          : m3ParseHomeSections(map['sections']),
+      banners: [for (final item in banners) _banner(item, pictures)],
+      layout: m3ParseLayout(M3Screen.home, map['layout'], pictures),
     );
   }
 
-  static M3CampaignBanner _banner(
-    Object? value,
-    M3CampaignPicture Function(Object?, String) picture,
-  ) {
+  static M3CampaignBanner _banner(Object? value, M3PictureReader pictures) {
     final map = m3Object(value, 'Campaign banner');
     m3ExactKeys(map, const {
       'id',
@@ -240,7 +242,7 @@ class M3Campaign {
       480,
       required: false,
     );
-    final crop = _crops[map['crop']];
+    final crop = m3CampaignCrops[map['crop']];
     if (crop == null) throw const FormatException('Campaign crop is unknown');
     final route = m3String(map['route'], 'Campaign route', maxBytes: 200);
     if (!m3IsKnownRoute(route)) {
@@ -254,7 +256,7 @@ class M3Campaign {
       bodyEn: body['en']!,
       picture: map['asset'] == null
           ? null
-          : picture(map['asset'], 'Campaign banner'),
+          : pictures.read(map['asset'], 'Campaign banner'),
       crop: crop,
       route: route,
     );

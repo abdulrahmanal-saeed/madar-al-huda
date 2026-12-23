@@ -3,49 +3,14 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/audio/audio_mini_player.dart';
-import '../core/config/m3_runtime_scope.dart';
+import '../core/config/m3_icons.dart';
 import '../core/connectivity/offline_banner.dart';
-import '../core/localization/l10n_extension.dart';
 import '../core/routing/app_routes.dart';
 import '../core/theme/app_tokens.dart';
 import '../features/quran/application/reading_preferences.dart';
+import 'app_tabs.dart';
 
-/// Tab destination metadata, in [AppRoutes.tabs] order.
-class _Destination {
-  const _Destination(this.icon, this.selectedIcon, this.label);
-
-  final IconData icon;
-  final IconData selectedIcon;
-  final String Function(BuildContext) label;
-}
-
-const _defaultTabOrder = ['home', 'quran', 'adhkar', 'academy', 'library'];
-
-final Map<String, _Destination> _destinationsById = {
-  'home': _Destination(Icons.home_outlined, Icons.home, (c) => c.l10n.navHome),
-  'quran': _Destination(
-    Icons.menu_book_outlined,
-    Icons.menu_book,
-    (c) => c.l10n.navQuran,
-  ),
-  'adhkar': _Destination(
-    Icons.wb_twilight_outlined,
-    Icons.wb_twilight,
-    (c) => c.l10n.navAdhkar,
-  ),
-  'academy': _Destination(
-    Icons.school_outlined,
-    Icons.school,
-    (c) => c.l10n.navAcademy,
-  ),
-  'library': _Destination(
-    Icons.local_library_outlined,
-    Icons.local_library,
-    (c) => c.l10n.navLibrary,
-  ),
-};
-
-/// Five-tab shell. Each tab keeps its own navigation stack and scroll state
+/// The shell of the main tabs. Each tab keeps its own navigation stack and scroll state
 /// (StatefulShellRoute.indexedStack). Uses a bottom bar on phones and a
 /// navigation rail on wider screens.
 class AppShell extends ConsumerWidget {
@@ -90,26 +55,25 @@ class AppNavigationFrame extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final wide = MediaQuery.sizeOf(context).width >= AppBreakpoints.medium;
+    final navigation = appNavigation(context);
+    final wide =
+        navigation.railWhenWide &&
+        MediaQuery.sizeOf(context).width >= AppBreakpoints.medium;
     final select =
         onSelect ?? (int position) => context.go(AppRoutes.tabs[position]);
-    final scope = M3RuntimeScope.maybeOf(context);
-    final home = scope?.runtime.home;
-    // Custom/beta tab ordering is private-preview-only in M3. Even if a test
-    // constructs a runtime directly, published builds never reorder the dock.
-    final order =
-        home != null &&
-            home.enabled &&
-            scope!.runtime.preview &&
-            scope.runtime.preview
-        ? home.tabs
-        : _defaultTabOrder;
-    final display = <(int, _Destination)>[
-      for (final id in order)
-        if (_destinationsById[id] case final destination?)
-          (_defaultTabOrder.indexOf(id), destination),
+    final display = [
+      for (final tab in navigation.tabs)
+        (
+          branch: appBranches.indexOf(tab.id),
+          label: appTabLabel(context, tab),
+          icon: m3Icons[tab.icon]!.$1,
+          current: navigation.filledCurrent
+              ? m3Icons[tab.icon]!.$2
+              : m3Icons[tab.icon]!.$1,
+        ),
     ];
-    final selectedDisplay = display.indexWhere((item) => item.$1 == index);
+    // A page whose tab was taken away stays open, with no tab marked.
+    final selected = display.indexWhere((item) => item.branch == index);
 
     if (wide) {
       return Scaffold(
@@ -120,17 +84,17 @@ class AppNavigationFrame extends StatelessWidget {
               left: false,
               child: NavigationRail(
                 key: AppShell.navigationRailKey,
-                selectedIndex: selectedDisplay < 0 ? 0 : selectedDisplay,
+                selectedIndex: selected < 0 ? null : selected,
                 onDestinationSelected: (position) =>
-                    select(display[position].$1),
+                    select(display[position].branch),
                 labelType: NavigationRailLabelType.all,
                 groupAlignment: -0.85,
                 destinations: [
                   for (final item in display)
                     NavigationRailDestination(
-                      icon: Icon(item.$2.icon),
-                      selectedIcon: Icon(item.$2.selectedIcon),
-                      label: Text(item.$2.label(context)),
+                      icon: Icon(item.icon),
+                      selectedIcon: Icon(item.current),
+                      label: Text(item.label),
                     ),
                 ],
               ),
@@ -176,12 +140,10 @@ class AppNavigationFrame extends StatelessWidget {
                     for (final item in display)
                       Expanded(
                         child: _DockTab(
-                          label: item.$2.label(context),
-                          icon: item.$1 == index
-                              ? item.$2.selectedIcon
-                              : item.$2.icon,
-                          current: item.$1 == index,
-                          select: () => select(item.$1),
+                          label: item.label,
+                          icon: item.branch == index ? item.current : item.icon,
+                          current: item.branch == index,
+                          select: () => select(item.branch),
                         ),
                       ),
                   ],

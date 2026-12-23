@@ -92,8 +92,8 @@ campaignTables($db);
 $campaign = campaignCreate($db, $owner, m3Draft($db)['revision'], 'ramadan');
 $edited = campaignFind(m3Draft($db)['body'], $campaign);
 $edited['banners'] = [['id' => 'b-1', 'title' => ['ar' => 'اقرأ وردك', 'en' => 'Read today'], 'body' => ['ar' => '', 'en' => ''], 'asset' => null, 'crop' => 'center', 'route' => '/quran']];
-$edited['sections'] = m3Draft($db)['body']['home']['sections'];
-$edited['sections'][0]['visible'] = false;
+$edited['layout'] = screenTemplate('simple', m3Draft($db)['body']);
+$edited['layout'][3]['when'] = ['season' => 'ramadan', 'weekdays' => [], 'from' => null, 'to' => null];
 campaignSave($db, $owner, m3Draft($db)['revision'], $edited);
 $feed = static function (int $schema, ?int $base = null) use ($db): string {
     $answer = m3ConfigResponse($db, ['channel' => 'play', 'platform' => 'android', 'renderer' => 'flutter', 'build' => 7, 'schema' => $schema] + ($base === null ? [] : ['delta' => true, 'base' => m3ReleaseRow($db, $base)['manifest_sha256']]));

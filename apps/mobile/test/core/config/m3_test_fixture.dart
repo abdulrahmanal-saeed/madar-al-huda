@@ -450,6 +450,37 @@ String m3TestSign(String message) {
   return base64Encode(_toBytes(signature, k));
 }
 
+/// One block of a screen, as the dashboard writes it.
+Map<String, Object?> m3TestBlock(
+  String type, {
+  String? id,
+  String ar = '',
+  String en = '',
+  String bodyAr = '',
+  String bodyEn = '',
+  String? icon,
+  String surface = 'none',
+  int columns = 1,
+  Map<String, Object?>? when,
+  String? target,
+  Map<String, Object?>? asset,
+  List<Object?> items = const [],
+}) => {
+  'id': id ?? type,
+  'type': type,
+  'visible': true,
+  'title': {'ar': ar, 'en': en},
+  'body': {'ar': bodyAr, 'en': bodyEn},
+  'icon': icon,
+  'surface': surface,
+  'columns': columns,
+  'when': when,
+  'target': target,
+  'asset': asset,
+  'crop': 'center',
+  'items': items,
+};
+
 Map<String, Object?> m3TestEnvelope({
   int generation = 1,
   bool preview = false,
@@ -479,7 +510,10 @@ Map<String, Object?> m3TestEnvelope({
   Map<String, Object?>? highContrast,
   int draftRevision = 7,
   List<Object?>? campaigns,
+  Map<String, Object?>? layouts,
+  Map<String, Object?>? navigation,
 }) {
+  final newer = campaigns != null || layouts != null || navigation != null;
   final payload = m3TestPayload(
     generation: preview ? 0 : generation,
     preview: preview,
@@ -497,13 +531,24 @@ Map<String, Object?> m3TestEnvelope({
     darkPalettes: darkPalettes,
     highContrast: highContrast,
   );
-  if (campaigns != null) {
-    payload.addAll({'schemaVersion': 2, 'campaigns': campaigns});
+  if (newer) {
+    payload.addAll({
+      'schemaVersion': 2,
+      'campaigns': campaigns ?? const <Object?>[],
+      'layouts': {
+        'home': null,
+        'library': null,
+        'worship': null,
+        'academy': null,
+        ...?layouts,
+      },
+      'navigation': navigation,
+    });
   }
   if (payloadOverrides != null) payload.addAll(payloadOverrides);
   final now = issuedAt ?? DateTime.now().toUtc().millisecondsSinceEpoch ~/ 1000;
   final manifest = <String, Object?>{
-    'schemaVersion': campaigns == null ? 1 : 2,
+    'schemaVersion': newer ? 2 : 1,
     'kind': 'madar-config-manifest',
     'preview': preview,
     'generation': preview ? 0 : generation,
