@@ -197,6 +197,7 @@ class AudioFullPlayer extends ConsumerWidget {
                     IconButton.filled(
                       tooltip: playing ? l10n.readerPause : l10n.readerResume,
                       iconSize: 40,
+                      color: theme.colorScheme.onPrimary,
                       onPressed: playing ? controller.pause : controller.resume,
                       icon: Icon(playing ? Icons.pause : Icons.play_arrow),
                     ),

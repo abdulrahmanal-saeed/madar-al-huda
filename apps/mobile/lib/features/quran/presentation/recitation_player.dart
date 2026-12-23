@@ -469,6 +469,7 @@ class _RecitationPlayerState extends ConsumerState<RecitationPlayer> {
                         ? l10n.recitationPlayOffline
                         : l10n.readerListenChapter,
                     iconSize: 30,
+                    color: scheme.onPrimary,
                     onPressed: busy
                         ? null
                         : () => playRecitation(
