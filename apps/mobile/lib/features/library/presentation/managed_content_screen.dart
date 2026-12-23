@@ -7,6 +7,7 @@ import '../../../core/content/managed_library.dart';
 import '../../../core/localization/l10n_extension.dart';
 import '../../../core/routing/app_sections.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../../core/widgets/app_style.dart';
 import '../../../core/widgets/madar_loader.dart';
 import '../../../core/widgets/responsive_content.dart';
 import '../../../core/widgets/section_detail_scaffold.dart';
@@ -112,12 +113,15 @@ class _LoadFailed extends StatelessWidget {
         const SizedBox(width: AppSpacing.md),
         Expanded(
           child: Text(
-            l10n.contentLoadFailed,
+            context.word(AppWord.problemText, l10n.contentLoadFailed),
             style: theme.textTheme.bodyMedium,
           ),
         ),
         const SizedBox(width: AppSpacing.sm),
-        TextButton(onPressed: onRetry, child: Text(l10n.contentRetry)),
+        TextButton(
+          onPressed: onRetry,
+          child: Text(context.word(AppWord.retry, l10n.contentRetry)),
+        ),
       ],
     );
   }

@@ -11,6 +11,7 @@ import '../../../core/localization/numbers.dart';
 import '../../../core/localization/search_text.dart';
 import '../../../core/platform/web_app.dart';
 import '../../../core/storage/storage_providers.dart';
+import '../../../core/theme/app_look.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/cover_image.dart';
 import '../../../core/widgets/madar_loader.dart';
@@ -321,7 +322,7 @@ class _RecitationPlayerState extends ConsumerState<RecitationPlayer> {
         elevation: 3,
         shadowColor: scheme.shadow.withValues(alpha: .25),
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: context.corners(18),
           side: BorderSide(color: scheme.outlineVariant.withValues(alpha: .5)),
         ),
         child: Padding(
@@ -367,7 +368,7 @@ class _RecitationPlayerState extends ConsumerState<RecitationPlayer> {
                   Expanded(
                     child: InkWell(
                       key: const Key('reciter-picker'),
-                      borderRadius: AppRadii.lgAll,
+                      borderRadius: context.corners(AppRadii.lg),
                       onTap: busy ? null : () => _pickReciter(selected),
                       child: Padding(
                         padding: const EdgeInsets.all(AppSpacing.xs),
@@ -580,7 +581,7 @@ class _ReciterSheetState extends State<_ReciterSheet> {
                       portrait,
                       width: 40,
                       height: 40,
-                      borderRadius: BorderRadius.circular(20),
+                      borderRadius: context.corners(20),
                       orElse: icon,
                     ),
                     null => icon,

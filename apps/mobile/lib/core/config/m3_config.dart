@@ -11,6 +11,7 @@ import 'm3_crypto.dart';
 import 'm3_design.dart';
 import 'm3_layout.dart';
 import 'm3_parse.dart';
+import 'm3_style.dart';
 
 /// The newest configuration this build reads. Schema 2 (M5) adds campaigns,
 /// screens and tabs; schema 1 stays readable, so a release without them serves
@@ -23,6 +24,8 @@ const m3SupportedCapabilities = {
   'campaigns-v1',
   'layouts-v1',
   'navigation-v1',
+  'style-v1',
+  'words-v1',
   'config-v1',
   'theme-pair-v1',
   'home-layout-v1',
@@ -1315,6 +1318,8 @@ class M3RuntimeConfig {
     this.campaigns = const [],
     this.layouts = const {},
     this.navigation,
+    this.style = const M3Style(),
+    this.words = const {},
   });
 
   final int generation;
@@ -1333,6 +1338,10 @@ class M3RuntimeConfig {
   /// Null for the tabs this build came with.
   final M3Navigation? navigation;
 
+  /// How the app draws its shared parts, and the owner's words (M5-07).
+  final M3Style style;
+  final Map<AppWord, Map<String, String>> words;
+
   /// This configuration with an open campaign laid over it: its pictures in the
   /// ordinary slots and its own order of Home, if it has one.
   M3RuntimeConfig withCampaign({
@@ -1350,6 +1359,8 @@ class M3RuntimeConfig {
     campaigns: campaigns,
     layouts: layout == null ? layouts : {...layouts, M3Screen.home: layout},
     navigation: navigation,
+    style: style,
+    words: words,
   );
 
   static M3RuntimeConfig? _bundled;
@@ -1425,7 +1436,13 @@ class M3RuntimeConfig {
       'updatePolicy',
       'search',
       'rollout',
-      if (schema == 2) ...['campaigns', 'layouts', 'navigation'],
+      if (schema == 2) ...[
+        'campaigns',
+        'layouts',
+        'navigation',
+        'style',
+        'words',
+      ],
     }, 'Payload');
     if ((schema != 1 && schema != 2) || payload['kind'] != 'madar-config') {
       throw const FormatException('Unsupported configuration payload schema');
@@ -1462,6 +1479,10 @@ class M3RuntimeConfig {
       navigation: schema == 2
           ? M3Navigation.parse(payload['navigation'])
           : null,
+      style: schema == 2
+          ? M3Style.parse(payload['style'], pictures)
+          : const M3Style(),
+      words: schema == 2 ? m3ParseWords(payload['words']) : const {},
     );
   }
 

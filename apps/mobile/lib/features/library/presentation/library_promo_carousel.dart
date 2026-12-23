@@ -13,6 +13,7 @@ import '../../../core/content/library_promo.dart';
 import '../../../core/localization/numbers.dart';
 import '../../../core/routing/app_routes.dart';
 import '../../../core/routing/app_sections.dart';
+import '../../../core/theme/app_look.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/text_room.dart';
 import '../../articles/data/article_catalog.dart';
@@ -400,7 +401,7 @@ class _Frame extends StatelessWidget {
                         ),
                         decoration: BoxDecoration(
                           color: foreground.withValues(alpha: .18),
-                          borderRadius: BorderRadius.circular(20),
+                          borderRadius: context.corners(20),
                         ),
                         child: Text(
                           action,

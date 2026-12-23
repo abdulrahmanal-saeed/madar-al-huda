@@ -11,6 +11,7 @@ import '../../../core/content/library_defaults.dart';
 import '../../../core/localization/l10n_extension.dart';
 import '../../../core/localization/numbers.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../../core/widgets/app_style.dart';
 import '../../../core/widgets/madar_loader.dart';
 import '../../../core/widgets/responsive_content.dart';
 import '../data/learning_catalog.dart';
@@ -169,7 +170,7 @@ class _EpisodeVideoScreenState extends ConsumerState<EpisodeVideoScreen> {
               ),
               TextButton(
                 onPressed: () => _open(_index),
-                child: Text(l10n.learningRetry),
+                child: Text(context.word(AppWord.retry, l10n.learningRetry)),
               ),
             ],
           ),
@@ -915,7 +916,10 @@ class _EpisodeInlineVideoState extends State<EpisodeInlineVideo> {
                 l10n.learningPlaybackFailed,
                 style: const TextStyle(color: Colors.white),
               ),
-              TextButton(onPressed: _start, child: Text(l10n.learningRetry)),
+              TextButton(
+                onPressed: _start,
+                child: Text(context.word(AppWord.retry, l10n.learningRetry)),
+              ),
             ],
           ),
         ),

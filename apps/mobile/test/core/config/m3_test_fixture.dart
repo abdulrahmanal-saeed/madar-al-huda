@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:crypto/crypto.dart';
 import 'package:madar_al_huda/core/config/m3_config.dart';
 import 'package:madar_al_huda/core/config/m3_crypto.dart';
+import 'package:madar_al_huda/core/theme/app_look.dart';
 import 'package:madar_al_huda/core/theme/brand_colors.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -481,6 +482,19 @@ Map<String, Object?> m3TestBlock(
   'items': items,
 };
 
+/// Today's look spelled out, with what [changes] names in place of its own.
+Map<String, Object?> m3TestStyle([Map<String, Object?> changes = const {}]) => {
+  for (final MapEntry(:key, :value) in appLookChoices.entries) key: value.first,
+  'backgrounds': {
+    for (final screen in ['home', 'library', 'worship', 'academy'])
+      screen: null,
+  },
+  'pictures': {
+    for (final place in ['welcome', 'empty', 'problem']) place: null,
+  },
+  ...changes,
+};
+
 Map<String, Object?> m3TestEnvelope({
   int generation = 1,
   bool preview = false,
@@ -512,8 +526,15 @@ Map<String, Object?> m3TestEnvelope({
   List<Object?>? campaigns,
   Map<String, Object?>? layouts,
   Map<String, Object?>? navigation,
+  Map<String, Object?>? style,
+  Map<String, Object?>? words,
 }) {
-  final newer = campaigns != null || layouts != null || navigation != null;
+  final newer =
+      campaigns != null ||
+      layouts != null ||
+      navigation != null ||
+      style != null ||
+      words != null;
   final payload = m3TestPayload(
     generation: preview ? 0 : generation,
     preview: preview,
@@ -543,6 +564,8 @@ Map<String, Object?> m3TestEnvelope({
         ...?layouts,
       },
       'navigation': navigation,
+      'style': style,
+      'words': words,
     });
   }
   if (payloadOverrides != null) payload.addAll(payloadOverrides);

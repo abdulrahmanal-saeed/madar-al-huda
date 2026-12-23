@@ -7,6 +7,7 @@ import '../../../core/content/collection_downloads.dart';
 import '../../../core/localization/l10n_extension.dart';
 import '../../../core/localization/numbers.dart';
 import '../../../core/platform/web_app.dart';
+import '../../../core/theme/app_look.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/madar_loader.dart';
 import '../../../core/widgets/madar_surfaces.dart';
@@ -328,7 +329,7 @@ class _EpisodeSeriesScreenState extends ConsumerState<EpisodeSeriesScreen> {
                   backgroundColor: tint.background,
                   foregroundColor: tint.foreground,
                   shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: context.corners(12),
                   ),
                 ),
                 icon: Icon(

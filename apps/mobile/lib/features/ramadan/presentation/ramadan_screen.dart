@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/localization/l10n_extension.dart';
 import '../../../core/localization/numbers.dart';
 import '../../../core/routing/app_routes.dart';
+import '../../../core/theme/app_look.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/madar_surfaces.dart';
@@ -87,7 +88,7 @@ class RamadanHomeCard extends ConsumerWidget {
     return Material(
       key: const ValueKey('ramadan-home-card'),
       color: _night,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+      shape: RoundedRectangleBorder(borderRadius: context.corners(18)),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: () => context.push(AppRoutes.ramadan),

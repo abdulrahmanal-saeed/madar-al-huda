@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/localization/l10n_extension.dart';
 import '../../../core/localization/numbers.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/app_style.dart';
 import '../../../core/widgets/madar_panel.dart';
 import '../../hadith/data/hadeeth_enc.dart';
 import '../../hadith/presentation/hadith_screen.dart';
@@ -64,7 +65,7 @@ class DhikrContent extends ConsumerWidget {
               loading: () => const LinearProgressIndicator(),
               error: (_, _) => TextButton(
                 onPressed: () => ref.invalidate(mushafEditionProvider),
-                child: Text(l10n.readerRetry),
+                child: Text(context.word(AppWord.retry, l10n.readerRetry)),
               ),
               data: (mushaf) => Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,

@@ -16,10 +16,13 @@ require_once __DIR__ . '/m2.php';
 require_once __DIR__ . '/m3-delta.php';
 require_once __DIR__ . '/campaigns.php';
 require_once __DIR__ . '/screens.php';
+require_once __DIR__ . '/design-style.php';
 
 const M3_SCHEMA_VERSION = 1;
 /** Schema 2 (M5) adds campaigns. It is signed only when there is something in it, always together with a schema 1 release for older builds. */
 const M3_SCHEMA_LATEST = 2;
+/** What schema 2 adds; builds of schema 1 are given the same release without them. */
+const M3_NEWER_KEYS = ['campaigns', 'layouts', 'navigation', 'style', 'words'];
 const M3_MAX_PAYLOAD_BYTES = 524288;
 const M3_MAX_MANIFEST_BYTES = 32768;
 const M3_MAX_KEYS = 16;
@@ -715,6 +718,8 @@ function m3DefaultDraft(): array
         'campaigns' => [],
         'layouts' => screensNone(),
         'navigation' => null,
+        'style' => null,
+        'words' => null,
     ];
 }
 
@@ -1150,8 +1155,8 @@ function m3ValidateDraft(mixed $draft, ?PDO $db = null, bool $allowPreviewTabs =
 {
     if (!is_array($draft)) throw new InvalidArgumentException('M3 draft must be an object.');
     // Drafts saved before M5 have no campaigns, layouts or tabs of their own.
-    $draft += ['campaigns' => [], 'layouts' => screensNone(), 'navigation' => null];
-    m3ExactKeys($draft, ['schemaVersion', 'design', 'home', 'features', 'updatePolicy', 'search', 'rollout', 'campaigns', 'layouts', 'navigation'], 'M3 draft');
+    $draft += ['campaigns' => [], 'layouts' => screensNone(), 'navigation' => null, 'style' => null, 'words' => null];
+    m3ExactKeys($draft, ['schemaVersion', 'design', 'home', 'features', 'updatePolicy', 'search', 'rollout', 'campaigns', 'layouts', 'navigation', 'style', 'words'], 'M3 draft');
     if ($draft['schemaVersion'] !== M3_SCHEMA_VERSION) throw new InvalidArgumentException('Unsupported M3 draft schema.');
     $out = [
         'schemaVersion' => M3_SCHEMA_VERSION,
@@ -1164,8 +1169,10 @@ function m3ValidateDraft(mixed $draft, ?PDO $db = null, bool $allowPreviewTabs =
         'campaigns' => campaignsValidate($draft['campaigns'], $db, false),
         'layouts' => screensValidate($draft['layouts'], $db),
         'navigation' => screenNavigation($draft['navigation']),
+        'style' => styleValidate($draft['style'], $db),
+        'words' => wordsValidate($draft['words']),
     ];
-    screensQuota($out['campaigns'], $out['layouts']);
+    screensQuota($out['campaigns'], $out['layouts'], $out['style']);
     return $out;
 }
 
@@ -1231,7 +1238,7 @@ function m3SaveDraft(PDO $db, array $user, array $body, int $expectedRevision, s
         $current = m3Draft($db);
         if ($current['revision'] !== $expectedRevision) throw new InvalidArgumentException('M3 draft revision conflict.');
         // A page or a tool that does not know campaigns or layouts must not drop them.
-        $body += array_intersect_key($current['body'], ['campaigns' => 1, 'layouts' => 1, 'navigation' => 1]);
+        $body += array_intersect_key($current['body'], array_fill_keys(M3_NEWER_KEYS, 1));
         return m3DraftSaveInTransaction($db, $user, $body, $expectedRevision, $reason);
     });
 }
@@ -1456,7 +1463,7 @@ function m3WithdrawAsset(PDO $db, array $user, string $key, string $note = ''): 
 
 function m3RequiredCapabilities(int $schema = M3_SCHEMA_VERSION): array
 {
-    return [...($schema >= 2 ? ['config-v2', 'campaigns-v1', 'layouts-v1', 'navigation-v1'] : []), 'config-v1', 'theme-pair-v1', 'home-layout-v1', 'feature-flags-v1', 'maintenance-v1', 'update-policy-v1', 'search-gates-v1', 'rollout-v1', 'preview-isolation-v1', 'brand-artwork-v1', 'renderer-flutter-v1'];
+    return [...($schema >= 2 ? ['config-v2', 'campaigns-v1', 'layouts-v1', 'navigation-v1', 'style-v1', 'words-v1'] : []), 'config-v1', 'theme-pair-v1', 'home-layout-v1', 'feature-flags-v1', 'maintenance-v1', 'update-policy-v1', 'search-gates-v1', 'rollout-v1', 'preview-isolation-v1', 'brand-artwork-v1', 'renderer-flutter-v1'];
 }
 
 /** Builds the bounded data payload from validated draft fields; never contains code or secrets. */
@@ -1494,25 +1501,26 @@ function m3BuildPayload(PDO $db, array $draft, int $generation, bool $preview = 
         'updatePolicy' => $valid['updatePolicy'],
         'search' => $valid['search'],
         'rollout' => $valid['rollout'],
-    ] + ($schema >= 2 ? ['campaigns' => campaignsForRelease($db, $valid['campaigns']), 'layouts' => $valid['layouts'], 'navigation' => $valid['navigation']] : []);
+    ] + ($schema >= 2 ? ['campaigns' => campaignsForRelease($db, $valid['campaigns']), 'layouts' => $valid['layouts'], 'navigation' => $valid['navigation'], 'style' => $valid['style'], 'words' => $valid['words']] : []);
 }
 
 /** Does this draft hold anything that only schema 2 can carry? */
 function m3DraftSchema(array $draft): int
 {
-    return m3PayloadSchema(array_filter($draft['campaigns'] ?? [], static fn (array $c): bool => ($c['enabled'] ?? false) === true), $draft['layouts'] ?? [], $draft['navigation'] ?? null);
+    return m3PayloadSchema(['campaigns' => array_filter($draft['campaigns'] ?? [], static fn (array $c): bool => ($c['enabled'] ?? false) === true)] + $draft);
 }
 
 /** The schema a release needs: 2 only when there is something in it that builds of schema 1 cannot read. */
-function m3PayloadSchema(array $campaigns, array $layouts, ?array $navigation): int
+function m3PayloadSchema(array $newer): int
 {
-    return $campaigns === [] && array_filter($layouts) === [] && $navigation === null ? M3_SCHEMA_VERSION : M3_SCHEMA_LATEST;
+    foreach (M3_NEWER_KEYS as $key) if (is_array($newer[$key] ?? null) && array_filter($newer[$key]) !== []) return M3_SCHEMA_LATEST;
+    return M3_SCHEMA_VERSION;
 }
 
 /** The same release for builds that read schema 1 only: everything of schema 2 left out. */
 function m3PayloadForOlder(array $payload): array
 {
-    unset($payload['campaigns'], $payload['layouts'], $payload['navigation']);
+    $payload = array_diff_key($payload, array_fill_keys(M3_NEWER_KEYS, 1));
     return ['schemaVersion' => M3_SCHEMA_VERSION] + $payload;
 }
 
@@ -1521,7 +1529,7 @@ function m3ValidatePayloadForActivation(PDO $db, mixed $payload, bool $allowPrev
 {
     if (!is_array($payload)) throw new InvalidArgumentException('Payload is not an object.');
     $schema = $payload['schemaVersion'] ?? null;
-    $expected = ['schemaVersion', 'kind', 'generation', 'preview', 'design', 'appearance', 'home', 'features', 'updatePolicy', 'search', 'rollout', ...($schema === 2 ? ['campaigns', 'layouts', 'navigation'] : [])];
+    $expected = ['schemaVersion', 'kind', 'generation', 'preview', 'design', 'appearance', 'home', 'features', 'updatePolicy', 'search', 'rollout', ...($schema === 2 ? M3_NEWER_KEYS : [])];
     m3ExactKeys($payload, $expected, 'Payload');
     if (!in_array($schema, [M3_SCHEMA_VERSION, M3_SCHEMA_LATEST], true) || $payload['kind'] !== 'madar-config') throw new InvalidArgumentException('Unsupported payload schema.');
     $generation = m3IntIn($payload['generation'], 0, 2100000000, 'Payload generation');
@@ -1580,9 +1588,11 @@ function m3ValidatePayloadForActivation(PDO $db, mixed $payload, bool $allowPrev
     $rollout = m3ValidateRollout($payload['rollout']);
     $campaigns = $schema === 2 ? campaignsValidate($payload['campaigns'], $db, true, $withdrawn) : [];
     $layouts = $schema === 2 ? screensValidate($payload['layouts'], $db, $withdrawn) : screensNone();
-    screensQuota($campaigns, $layouts);
+    $style = $schema === 2 ? styleValidate($payload['style'], $db, $withdrawn) : null;
+    screensQuota($campaigns, $layouts, $style);
     return [
         'campaigns' => $campaigns, 'layouts' => $layouts, 'navigation' => $schema === 2 ? screenNavigation($payload['navigation']) : null,
+        'style' => $style, 'words' => $schema === 2 ? wordsValidate($payload['words']) : null,
         'generation' => $generation, 'design' => $design, 'tokens' => $tokens, 'artwork' => $artwork,
         'home' => $home, 'features' => $features, 'updatePolicy' => $policy, 'search' => $search, 'rollout' => $rollout,
     ];

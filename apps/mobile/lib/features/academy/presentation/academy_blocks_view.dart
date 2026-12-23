@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/theme/app_look.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../domain/academy_blocks.dart';
 
@@ -75,7 +76,7 @@ class AcademyBlocksView extends StatelessWidget {
         padding: const EdgeInsets.all(AppSpacing.md),
         decoration: BoxDecoration(
           color: scheme.surfaceContainerHighest.withValues(alpha: .5),
-          borderRadius: AppRadii.mdAll,
+          borderRadius: context.corners(AppRadii.md),
         ),
         child: Text(block.text, style: theme.textTheme.bodyMedium),
       ),

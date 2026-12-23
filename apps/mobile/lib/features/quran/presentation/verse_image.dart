@@ -8,6 +8,7 @@ import 'package:path_provider/path_provider.dart';
 
 import '../../../core/localization/l10n_extension.dart';
 import '../../../core/localization/numbers.dart';
+import '../../../core/theme/app_look.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_tokens.dart';
 
@@ -55,7 +56,7 @@ class VerseCard extends StatelessWidget {
         ),
         decoration: BoxDecoration(
           border: Border.all(color: scheme.secondary, width: 1.5),
-          borderRadius: AppRadii.lgAll,
+          borderRadius: context.corners(AppRadii.lg),
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,

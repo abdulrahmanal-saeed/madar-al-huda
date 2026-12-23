@@ -3,6 +3,7 @@ import 'package:just_audio/just_audio.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../localization/l10n_extension.dart';
+import '../theme/app_look.dart';
 import '../theme/app_tokens.dart';
 import '../widgets/madar_loader.dart';
 import '../widgets/madar_surfaces.dart';
@@ -65,7 +66,7 @@ class AudioMiniPlayer extends ConsumerWidget {
             elevation: 3,
             shadowColor: colors.shadow.withValues(alpha: .25),
             shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(28),
+              borderRadius: context.corners(28),
               side: BorderSide(
                 color: colors.outlineVariant.withValues(alpha: .3),
               ),
@@ -82,7 +83,7 @@ class AudioMiniPlayer extends ConsumerWidget {
                       Expanded(
                         child: InkWell(
                           key: const ValueKey('mini-player'),
-                          borderRadius: AppRadii.lgAll,
+                          borderRadius: context.corners(AppRadii.lg),
                           onTap: () => showFullPlayer(context),
                           child: Padding(
                             padding: const EdgeInsets.all(AppSpacing.xs),

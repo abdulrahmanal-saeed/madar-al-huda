@@ -2,11 +2,10 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/screen_blocks.dart';
-import '../../../core/config/m3_layout.dart';
 import '../../../core/localization/l10n_extension.dart';
 import '../../../core/routing/app_routes.dart';
 import '../../../core/theme/app_tokens.dart';
-import '../../../core/widgets/madar_panel.dart';
+import '../../../core/widgets/app_style.dart';
 import '../../../core/widgets/responsive_content.dart';
 import '../../../core/widgets/settings_button.dart';
 
@@ -21,7 +20,8 @@ class WorshipHubScreen extends StatelessWidget {
         title: Text(l10n.navPrayer),
         actions: const [SettingsButton()],
       ),
-      body: MadarBackdrop(
+      body: ScreenBackground(
+        screen: M3Screen.worship,
         child: ListView(
           padding: const EdgeInsets.all(AppSpacing.gutter),
           children: [

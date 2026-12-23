@@ -6,7 +6,9 @@ import '../../../core/content/feature_preview.dart';
 import '../../../core/localization/l10n_extension.dart';
 import '../../../core/localization/numbers.dart';
 import '../../../core/routing/app_sections.dart';
+import '../../../core/theme/app_look.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../../core/widgets/app_style.dart';
 import '../../../core/widgets/madar_loader.dart';
 import '../../../core/widgets/madar_surfaces.dart';
 import '../../../core/widgets/reading_design.dart';
@@ -290,7 +292,10 @@ class _EmptyState extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: AppSpacing.xxl),
       child: Column(
         children: [
-          Icon(icon, size: 44, color: scheme.outline),
+          AppDecoration(
+            M3Decoration.empty,
+            own: Icon(icon, size: 44, color: scheme.outline),
+          ),
           const SizedBox(height: AppSpacing.md),
           Text(
             text,
@@ -933,7 +938,7 @@ class _ComparisonScreenState extends ConsumerState<_ComparisonScreen> {
                     key: const Key('fiqh-comparison-table'),
                     border: TableBorder.all(
                       color: scheme.outlineVariant,
-                      borderRadius: AppRadii.mdAll,
+                      borderRadius: context.corners(AppRadii.md),
                     ),
                     columnWidths: const {0: IntrinsicColumnWidth()},
                     children: [

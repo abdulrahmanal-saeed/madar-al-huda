@@ -237,6 +237,8 @@ function campaignProblems(PDO $db, array $campaigns, string $today): array
 function campaignPlaceName(string $place): string
 {
     if (str_starts_with($place, 'banner:') || str_starts_with($place, 'block:')) return m2L('البنر', 'Banner');
+    if (preg_match('/^(backgrounds|pictures):([a-z]+):(light|dark)$/', $place, $m) === 1) return ($m[1] === 'backgrounds' ? m2L('خلفية ', 'Background: ') : m2L('رسمة ', 'Picture: ')) . m2L(...DESIGN_PLACE_NAMES[$m[2]]) . ' (' . ($m[3] === 'dark' ? m2L('داكن', 'dark') : m2L('فاتح', 'light')) . ')';
+    if (isset(THEME_ARTWORK[$place])) return m2L(...THEME_ARTWORK[$place]);
     $mode = str_ends_with($place, 'Dark') ? m2L('داكن', 'dark') : m2L('فاتح', 'light');
     return m2L(...['logo' => ['الشعار', 'Logo'], 'splash' => ['شاشة البداية', 'Start screen'], 'garland' => ['الزينة العلوية', 'Top garland'], 'background' => ['خلفية الرئيسية', 'Home background']][preg_replace('/(Light|Dark)$/', '', $place)]) . " ({$mode})";
 }

@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/config/m3_campaign.dart';
 import '../../../core/config/m3_runtime_scope.dart';
 import '../../../core/routing/app_routes.dart';
+import '../../../core/theme/app_look.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/madar_surfaces.dart';
 
@@ -111,7 +112,7 @@ class BannerCard extends StatelessWidget {
           // Without its picture the banner stays, as words.
           if (image != null) ...[
             ClipRRect(
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: context.corners(12),
               child: AspectRatio(
                 aspectRatio: 16 / 7,
                 child: Image(

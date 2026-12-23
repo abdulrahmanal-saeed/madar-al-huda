@@ -175,11 +175,11 @@ function screensValidate(mixed $layouts, ?PDO $db, ?array $withdrawn = null): ar
 }
 
 /** The pictures of campaigns and screens share the room a phone keeps for them. */
-function screensQuota(array $campaigns, array $layouts): void
+function screensQuota(array $campaigns, array $layouts, ?array $style = null): void
 {
-    $all = campaignPictures($campaigns);
+    $all = [...campaignPictures($campaigns), ...stylePictures($style)];
     foreach ($layouts as $screen => $blocks) array_push($all, ...screenPictures((string) $screen, $blocks));
-    if (count(array_filter($all, static fn (array $p): bool => $p['ref']['kind'] === 'https')) > CAMPAIGN_MAX_PICTURES) throw new InvalidArgumentException(m2L('صور الحملات والشاشات كلها حدها 24 صورة.', 'All campaigns and screens together hold up to 24 pictures.'));
+    if (count(array_filter($all, static fn (array $p): bool => $p['ref']['kind'] === 'https')) > CAMPAIGN_MAX_PICTURES) throw new InvalidArgumentException(m2L('صور الحملات والشاشات والتصميم كلها حدها 24 صورة.', 'Campaigns, screens and the design together hold up to 24 pictures.'));
 }
 
 function screensNone(): array { return array_fill_keys(SCREENS, null); }

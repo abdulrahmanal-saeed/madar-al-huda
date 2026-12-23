@@ -17,6 +17,7 @@ import '../../../core/routing/app_routes.dart';
 import '../../../core/routing/app_sections.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../../core/widgets/app_style.dart';
 import '../../../core/widgets/madar_loader.dart';
 import '../../../core/widgets/madar_surfaces.dart';
 import '../../../core/widgets/section_detail_scaffold.dart';
@@ -84,7 +85,7 @@ class MushafScreen extends ConsumerWidget {
                   ref.invalidate(mushafReadingProvider);
                   ref.invalidate(_readingProvider);
                 },
-                child: Text(l10n.readerRetry),
+                child: Text(context.word(AppWord.retry, l10n.readerRetry)),
               ),
             ],
           ),
@@ -991,7 +992,9 @@ class _NoticeStrip extends StatelessWidget {
             else
               TextButton(
                 onPressed: onRetry,
-                child: Text(context.l10n.readerRetry),
+                child: Text(
+                  context.word(AppWord.retry, context.l10n.readerRetry),
+                ),
               ),
           ],
         ),

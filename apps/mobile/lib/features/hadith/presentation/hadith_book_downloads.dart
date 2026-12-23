@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/localization/l10n_extension.dart';
 import '../../../core/localization/numbers.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../../core/widgets/app_style.dart';
 import '../../../core/widgets/madar_loader.dart';
 import '../../../core/widgets/madar_surfaces.dart';
 import '../data/hadith_app_data.dart';
@@ -202,7 +203,7 @@ class HadithBookDownloads extends ConsumerWidget {
                 ),
                 TextButton(
                   onPressed: () => ref.invalidate(hadithManifestProvider),
-                  child: Text(l10n.readerRetry),
+                  child: Text(context.word(AppWord.retry, l10n.readerRetry)),
                 ),
               ],
             ),

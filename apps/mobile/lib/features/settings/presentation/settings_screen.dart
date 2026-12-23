@@ -11,7 +11,9 @@ import '../../../core/diagnostics/error_log.dart';
 import '../../../core/localization/l10n_extension.dart';
 import '../../../core/platform/web_app.dart';
 import '../../../core/routing/app_routes.dart';
+import '../../../core/theme/app_look.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../../core/widgets/app_style.dart';
 import '../../../core/widgets/madar_panel.dart';
 import '../../../core/widgets/madar_surfaces.dart';
 import '../../../core/widgets/responsive_content.dart';
@@ -69,7 +71,10 @@ class SettingsScreen extends ConsumerWidget {
                             slot: dark ? 'logoDark' : 'logoLight',
                             width: 112,
                             height: 112,
-                            semanticLabel: l10n.appTitle,
+                            semanticLabel: context.word(
+                              AppWord.appName,
+                              l10n.appTitle,
+                            ),
                           ),
                         ),
                       ),
@@ -211,7 +216,9 @@ class SettingsScreen extends ConsumerWidget {
                           const _Divider(),
                           ListTile(
                             leading: const MadarRowIcon(Icons.info_outline),
-                            title: Text(l10n.appTitle),
+                            title: Text(
+                              context.word(AppWord.appName, l10n.appTitle),
+                            ),
                             subtitle: Text(l10n.settingsAboutBody),
                           ),
                         ],
@@ -333,7 +340,7 @@ class _ChoiceRow extends StatelessWidget {
           DecoratedBox(
             decoration: BoxDecoration(
               color: theme.colorScheme.surfaceContainer,
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: context.corners(12),
             ),
             child: Padding(
               padding: const EdgeInsets.all(4),

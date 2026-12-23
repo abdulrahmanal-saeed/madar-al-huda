@@ -5,7 +5,9 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/localization/l10n_extension.dart';
 import '../../../core/localization/numbers.dart';
 import '../../../core/routing/app_routes.dart';
+import '../../../core/theme/app_look.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../../core/widgets/app_style.dart';
 import '../../../core/widgets/madar_loader.dart';
 import '../../../core/widgets/madar_surfaces.dart';
 import '../../../core/widgets/responsive_content.dart';
@@ -199,7 +201,9 @@ class HadithBooksTab extends ConsumerWidget {
                           TextButton(
                             onPressed: () =>
                                 ref.invalidate(hadithLibraryProvider),
-                            child: Text(l10n.readerRetry),
+                            child: Text(
+                              context.word(AppWord.retry, l10n.readerRetry),
+                            ),
                           ),
                         ],
                       ),
@@ -527,7 +531,7 @@ class HadithBookScreen extends ConsumerWidget {
               Text(l10n.hadithUnavailable),
               TextButton(
                 onPressed: () => ref.invalidate(hadithBookProvider(bookId)),
-                child: Text(l10n.readerRetry),
+                child: Text(context.word(AppWord.retry, l10n.readerRetry)),
               ),
             ],
           ),
@@ -786,7 +790,7 @@ class _HadithEntrySliver extends ConsumerWidget {
               Text(l10n.hadithUnavailable),
               TextButton(
                 onPressed: () => ref.invalidate(provider),
-                child: Text(l10n.readerRetry),
+                child: Text(context.word(AppWord.retry, l10n.readerRetry)),
               ),
             ],
           ),
@@ -857,7 +861,7 @@ class _EntryRow extends StatelessWidget {
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
                   color: tint.background,
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: context.corners(12),
                 ),
                 child: FittedBox(
                   child: Padding(

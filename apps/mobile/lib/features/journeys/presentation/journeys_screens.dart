@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/localization/civil_hijri_date.dart';
 import '../../../core/localization/numbers.dart';
 import '../../../core/routing/app_routes.dart';
+import '../../../core/theme/app_look.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/madar_surfaces.dart';
 import '../../../core/widgets/responsive_content.dart';
@@ -253,7 +254,7 @@ class JourneysHomeSection extends ConsumerWidget {
       key: const ValueKey('home-journeys'),
       decoration: BoxDecoration(
         color: theme.colorScheme.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: context.corners(18),
         border: Border.all(color: theme.colorScheme.outlineVariant),
       ),
       child: Padding(
@@ -513,7 +514,7 @@ class JourneyHomeCard extends StatelessWidget {
     return Material(
       key: ValueKey('journey-home-${definition.id}'),
       color: colors.background,
-      borderRadius: BorderRadius.circular(22),
+      borderRadius: context.corners(22),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: () => context.push(summary.entry.route),
@@ -666,7 +667,7 @@ class JourneyTodayBar extends StatelessWidget {
         tint.withValues(alpha: .08),
         theme.colorScheme.surface,
       ),
-      borderRadius: BorderRadius.circular(18),
+      borderRadius: context.corners(18),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: () => context.push(summary.entry.route),

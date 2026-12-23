@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../content/content_status.dart';
 import '../localization/l10n_extension.dart';
 import '../routing/app_sections.dart';
+import '../theme/app_look.dart';
 import '../theme/app_tokens.dart';
 
 /// Neutral, clearly-labelled empty state for a gated section.
@@ -29,7 +30,7 @@ class ContentStatusPanel extends StatelessWidget {
       child: DecoratedBox(
         decoration: BoxDecoration(
           color: scheme.surfaceContainerLow,
-          borderRadius: AppRadii.lgAll,
+          borderRadius: context.corners(AppRadii.lg),
           border: Border.all(color: scheme.outlineVariant),
         ),
         child: Padding(

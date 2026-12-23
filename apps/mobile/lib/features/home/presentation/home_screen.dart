@@ -15,7 +15,6 @@ import '../../../core/audio/devotional_audio_button.dart';
 import '../../../core/config/m3_campaign.dart';
 import '../../../core/config/m3_config.dart';
 import '../../../core/config/m3_config_controller.dart';
-import '../../../core/config/m3_layout.dart';
 import '../../../core/config/m3_runtime_scope.dart';
 import '../../../core/content/app_settings.dart';
 import '../../../core/content/feature_preview.dart';
@@ -25,13 +24,14 @@ import '../../../core/localization/l10n_extension.dart';
 import '../../../core/platform/web_app.dart';
 import '../../../core/routing/app_routes.dart';
 import '../../../core/routing/app_sections.dart';
+import '../../../core/theme/app_look.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/theme/brand_season.dart';
 import '../../../core/theme/design_contract.dart';
+import '../../../core/widgets/app_style.dart';
 import '../../../core/widgets/fit_longest_word.dart';
 import '../../../core/widgets/madar_media.dart';
-import '../../../core/widgets/madar_panel.dart';
 import '../../../core/widgets/madar_surfaces.dart';
 import '../../../core/widgets/responsive_content.dart';
 import '../../../core/widgets/settings_button.dart';
@@ -454,7 +454,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   alignment: Alignment.topCenter,
                 ),
         ),
-        child: MadarBackdrop(
+        child: ScreenBackground(
+          screen: M3Screen.home,
+          covered: backdrop != null,
           child: CustomScrollView(
             slivers: [
               SliverSafeArea(
@@ -813,7 +815,7 @@ class _M3HomeCards extends StatelessWidget {
                 child: Row(
                   children: [
                     ClipRRect(
-                      borderRadius: BorderRadius.circular(12),
+                      borderRadius: context.corners(12),
                       child: card.asset.isRemote
                           ? _remoteCard(context, card)
                           : Image.asset(
@@ -942,9 +944,7 @@ class _PrayerSetupHero extends StatelessWidget {
               backgroundColor: colors.ink,
               foregroundColor: colors.end,
               minimumSize: const Size(64, 40),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
-              ),
+              shape: RoundedRectangleBorder(borderRadius: context.corners(12)),
             ),
             child: Text(l10n.sectionPrayerTimesTitle),
           ),

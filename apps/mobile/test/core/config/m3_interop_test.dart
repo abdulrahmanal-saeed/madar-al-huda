@@ -9,7 +9,10 @@ import 'package:madar_al_huda/core/config/m3_config_controller.dart';
 import 'package:madar_al_huda/core/config/m3_crypto.dart';
 import 'package:madar_al_huda/core/storage/key_value_store.dart';
 import 'package:madar_al_huda/core/storage/storage_providers.dart';
+import 'package:madar_al_huda/core/theme/app_theme.dart';
 import 'package:madar_al_huda/core/theme/brand_season.dart';
+import 'package:madar_al_huda/core/widgets/app_style.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Real PHP publisher -> Dart verifier/activation -> higher-generation rollback.
 /// Run through `hosting/tests/m3_interop_test.py`; skipped in plain unit runs.
@@ -173,6 +176,8 @@ void main() {
         'campaign2.json',
         'campaign_changed_delta.json',
         'campaign_stopped.json',
+        'look_base.json',
+        'look_delta.json',
       ];
       final phone = ProviderContainer(
         overrides: [
@@ -206,7 +211,7 @@ void main() {
       expect(campaign.window.isOpen(DateTime(2027, 3, 9)), isTrue);
       expect(campaign.window.isOpen(DateTime(2027, 3, 10)), isFalse);
       await phone.read(m3ConfigControllerProvider.notifier).refresh();
-      expect(answers, hasLength(1), reason: 'the difference was enough');
+      expect(answers, hasLength(3), reason: 'the difference was enough');
       expect(
         phone
             .read(m3ConfigControllerProvider)
@@ -222,7 +227,36 @@ void main() {
       final after = phone.read(m3ConfigControllerProvider);
       expect(after.generation, greaterThan(now.generation));
       expect(after.runtime.campaigns, isEmpty);
+
+      // Batch 07: the theme and the parts, then the words as a difference.
+      await phone.read(m3ConfigControllerProvider.notifier).refresh();
+      await phone.read(m3ConfigControllerProvider.notifier).refresh();
+      final look = phone.read(m3ConfigControllerProvider).runtime;
       expect(answers, isEmpty);
+      expect(look.style.look['depth'], 'raised');
+      expect(look.style.look['field'], 'line');
+      expect(look.style.backgrounds.keys, [M3Screen.library]);
+      expect(look.words[AppWord.retry]!['ar'], 'أعد');
+      expect(look.words[AppWord.retry]!['en'], 'Again');
+      expect(look.design.enabled, isTrue);
+      expect(
+        AppTheme.light(design: look.design.runtime).colorScheme.primary,
+        const Color(0xFF0F6A43),
+      );
+      // A build that cannot read the parts still gets the theme, alone.
+      final older = M3EnvelopeVerifier.verifyJson(
+        read('look1.json'),
+        keys: keys,
+        context: client,
+        maxGeneration: 0,
+      );
+      expect(older.payload['schemaVersion'], 1);
+      expect(older.payload.containsKey('style'), isFalse);
+      expect(older.payload.containsKey('words'), isFalse);
+      expect(
+        AppTheme.light(design: older.config.design.runtime).colorScheme.primary,
+        const Color(0xFF0F6A43),
+      );
     },
     skip: dirPath == null
         ? 'Requires M3_INTEROP_DIR from hosting/tests/m3_interop_test.py'

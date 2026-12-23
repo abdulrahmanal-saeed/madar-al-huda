@@ -323,6 +323,7 @@ Map<String, M3ArtworkRef> m3RemoteReferences(M3RuntimeConfig runtime) {
     for (final layout in runtime.layouts.values)
       for (final block in layout)
         for (final part in block.all) ?part.picture?.key: part.picture!.ref,
+    for (final picture in runtime.style.all) ?picture.key: picture.ref,
   };
 }
 

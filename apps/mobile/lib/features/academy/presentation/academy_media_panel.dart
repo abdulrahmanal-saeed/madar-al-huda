@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/audio/audio_playback.dart';
 import '../../../core/localization/l10n_extension.dart';
+import '../../../core/theme/app_look.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/madar_loader.dart';
 import '../../downloads/data/download_usage.dart';
@@ -175,7 +176,7 @@ class _AcademyMediaPanelState extends ConsumerState<AcademyMediaPanel> {
     ];
     return Material(
       color: scheme.surfaceContainerHigh,
-      borderRadius: BorderRadius.circular(22),
+      borderRadius: context.corners(22),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: busy ? null : () => _play(item),

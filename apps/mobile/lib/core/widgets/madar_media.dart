@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/startup_splash.dart';
+import '../theme/app_look.dart';
 import '../theme/app_tokens.dart';
 
 /// The photographs bundled for the redesign: only the location and the
@@ -108,7 +109,7 @@ class _RiseInState extends State<RiseIn> with SingleTickerProviderStateMixin {
 
   late final AnimationController _controller = AnimationController(
     vsync: this,
-    duration: widget.delay + _length,
+    duration: AppLook.of(context).time(widget.delay + _length),
   );
   late final Animation<double> _curve = CurvedAnimation(
     parent: _controller,
@@ -198,7 +199,7 @@ class _LocationHeroState extends State<LocationHero>
     return SizedBox(
       height: widget.height,
       child: ClipRRect(
-        borderRadius: AppRadii.xlAll,
+        borderRadius: context.corners(AppRadii.xl),
         child: AnimatedBuilder(
           animation: _controller,
           builder: (context, _) {

@@ -10,6 +10,7 @@ import '../core/config/m3_layout.dart';
 import '../core/config/m3_runtime_scope.dart';
 import '../core/content/app_settings.dart';
 import '../core/routing/app_routes.dart';
+import '../core/theme/app_look.dart';
 import '../core/theme/app_tokens.dart';
 import '../core/widgets/madar_surfaces.dart';
 import '../features/academy/data/academy_data.dart';
@@ -383,7 +384,7 @@ class _Blocks {
         : DecoratedBox(
             decoration: BoxDecoration(
               color: color,
-              borderRadius: BorderRadius.circular(18),
+              borderRadius: context.corners(18),
             ),
             child: Padding(
               padding: const EdgeInsets.all(AppSpacing.md),

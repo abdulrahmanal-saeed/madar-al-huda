@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/localization/l10n_extension.dart';
+import '../../../core/theme/app_look.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../data/academy_data.dart';
 import '../data/academy_user_store.dart';
@@ -337,7 +338,7 @@ class _ModelAnswer extends StatelessWidget {
         padding: const EdgeInsets.all(AppSpacing.sm),
         decoration: BoxDecoration(
           color: scheme.secondaryContainer.withValues(alpha: .5),
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: context.corners(12),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,

@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/routing/app_routes.dart';
 import '../../../core/storage/storage_providers.dart';
+import '../../../core/theme/app_look.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/madar_loader.dart';
 import '../../../core/widgets/madar_surfaces.dart';
@@ -1169,9 +1170,9 @@ class _JourneyReadingState extends ConsumerState<_JourneyReading> {
             color: index == _offset
                 ? accent.withValues(alpha: .1)
                 : Colors.transparent,
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: context.corners(12),
             child: InkWell(
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: context.corners(12),
               onTap: () => _move(index),
               child: Padding(
                 padding: const EdgeInsets.symmetric(
@@ -1390,7 +1391,7 @@ class _JourneyReadingState extends ConsumerState<_JourneyReading> {
                           padding: const EdgeInsets.all(AppSpacing.md),
                           decoration: BoxDecoration(
                             color: paper.paper,
-                            borderRadius: BorderRadius.circular(16),
+                            borderRadius: context.corners(16),
                           ),
                           child: _passage
                               ? _passageView(preferences, paper)

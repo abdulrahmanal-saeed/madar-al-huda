@@ -7,6 +7,7 @@ import '../../../core/localization/l10n_extension.dart';
 import '../../../core/localization/numbers.dart';
 import '../../../core/routing/app_routes.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/app_style.dart';
 import '../../../core/widgets/madar_loader.dart';
 import '../../quran/data/local_quran_bookmarks.dart';
 import '../../quran/data/mushaf_edition.dart';
@@ -219,7 +220,7 @@ class _QuranDuasState extends ConsumerState<QuranDuas> {
         error: (_, _) => Center(
           child: TextButton(
             onPressed: () => ref.invalidate(mushafEditionProvider),
-            child: Text(l10n.readerRetry),
+            child: Text(context.word(AppWord.retry, l10n.readerRetry)),
           ),
         ),
         data: (edition) => duas.when(
@@ -227,7 +228,7 @@ class _QuranDuasState extends ConsumerState<QuranDuas> {
           error: (_, _) => Center(
             child: TextButton(
               onPressed: () => ref.invalidate(quranDuaIndexProvider),
-              child: Text(l10n.readerRetry),
+              child: Text(context.word(AppWord.retry, l10n.readerRetry)),
             ),
           ),
           data: (index) => _list(edition, index),

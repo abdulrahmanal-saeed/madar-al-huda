@@ -6,6 +6,7 @@ import '../core/audio/audio_mini_player.dart';
 import '../core/config/m3_icons.dart';
 import '../core/connectivity/offline_banner.dart';
 import '../core/routing/app_routes.dart';
+import '../core/theme/app_look.dart';
 import '../core/theme/app_tokens.dart';
 import '../features/quran/application/reading_preferences.dart';
 import 'app_tabs.dart';
@@ -185,7 +186,7 @@ class _DockTab extends StatelessWidget {
         message: label,
         child: InkWell(
           onTap: select,
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: context.corners(16),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [

@@ -284,32 +284,41 @@ function screenTabsView(PDO $db, ?array $navigation, int $revision): void
 }
 
 /** Look at it in the app itself, then approve; or go back to the original. */
+/** Which page the preview and approval of [$place] stand on, and its words. The design studio (design-admin.php) uses the same two views. */
+function screenKit(string $place): array
+{
+    $newer = m2L('يحتاج التطبيق نسخة 7 أو أحدث؛ النسخ الأقدم تبقى كما هي.', 'The app needs version 7 or newer; older ones stay as they are.');
+    if (isset(DESIGN_NAMES[$place])) return ['do' => 'dsg', 'section' => 'app_look', 'link' => 'designLink', 'facts' => 'designFactsView', 'original' => m2L('شكل التطبيق الأصلي', 'the app as it came'), 'back' => m2L('ارجع بالمستخدمين للشكل الأصلي', 'Give readers the app as it came'),
+        'looks' => [[m2L('الوضع الداكن', 'Dark side'), ['m3_mode' => 'dark']], [m2L('معرض الأشكال', 'Gallery of parts'), ['m3_open' => 'gallery']], [m2L('المعرض داكن', 'Gallery, dark'), ['m3_open' => 'gallery', 'm3_mode' => 'dark']]], 'needs' => $place === 'theme' ? m2L('يصل لكل النسخ التي تقرأ التصميم.', 'It reaches every version that reads the design.') : $newer];
+    return ['do' => 'scr', 'section' => 'screens', 'link' => 'screenLink', 'facts' => static function (string $place, ?array $value, ?array $other): void { screenFactsView($place, $value); }, 'original' => m2L('الترتيب الأصلي', 'the original arrangement'), 'back' => m2L('ارجع بالمستخدمين للترتيب الأصلي', 'Give readers the original arrangement'), 'looks' => [], 'needs' => $newer];
+}
+
 function screenPublishView(PDO $db, string $place, ?array $draft, string $target): void
 {
-    $live = campaignLive($db, $target)['payload'];
-    $now = $place === 'navigation' ? ($live['navigation'] ?? null) : ($live['layouts'][$place] ?? null);
+    $kit = screenKit($place);
+    $now = screenLive(campaignLive($db, $target), $place);
     $same = $draft !== null && $now !== null && m3CanonicalJson($draft) === m3CanonicalJson($now);
-    $look = $_SESSION['scr_look'] ?? null;
+    $look = $_SESSION[$kit['do'] . '_look'] ?? null;
     $url = is_array($look) && $look['place'] === $place && $look['target'] === $target ? static fn (array $more): string => m3PreviewWebUrl($look['token'], $more) : null;
     $today = campaignToday();
     $season = static fn (string $id): string => campaignNext(array_column(campaignBuiltInSeasons(), 'window', 'id')[$id], $today)['from'];
     $hidden = static function () use ($place, $target): void { ?><input type="hidden" name="place" value="<?= e($place) ?>"><input type="hidden" name="target" value="<?= e($target) ?>"><?php };
-    $here = screenLink(['place' => $place, 'target' => $target]);
+    $here = $kit['link'](['place' => $place, 'target' => $target]);
     ?>
     <section class="panel" id="scr-publish" aria-label="<?= e(m2L('المعاينة والاعتماد', 'Preview and approval')) ?>">
       <h2><?= e(m2L('المعاينة والاعتماد', 'Preview and approval')) ?></h2>
-      <form method="get" class="row"><input type="hidden" name="section" value="screens"><input type="hidden" name="place" value="<?= e($place) ?>">
+      <form method="get" class="row"><input type="hidden" name="section" value="<?= $kit['section'] ?>"><input type="hidden" name="place" value="<?= e($place) ?>">
         <label><?= e(m2L('الوجهة', 'Destination')) ?> <select name="target"><?php foreach (CAMPAIGN_TARGETS as $t): ?><option value="<?= e($t) ?>" <?= $t === $target ? 'selected' : '' ?>><?= e(campaignTargetName($t)) ?></option><?php endforeach; ?></select></label> <button class="quiet"><?= e(m2L('اختر', 'Choose')) ?></button></form>
-      <p><?= e(m2L('عند المستخدمين الآن: ', 'Readers have now: ')) ?><strong><?= e($now === null ? m2L('الترتيب الأصلي', 'the original arrangement') : ($same ? m2L('هذه النسخة', 'this version') : m2L('نسخة أخرى معتمدة', 'another approved version'))) ?></strong></p>
+      <p><?= e(m2L('عند المستخدمين الآن: ', 'Readers have now: ')) ?><strong><?= e($now === null ? $kit['original'] : ($same ? m2L('هذه النسخة', 'this version') : m2L('نسخة أخرى معتمدة', 'another approved version'))) ?></strong></p>
       <?php if ($draft !== null && !$same): ?><ol class="cmp-steps">
-        <li><form method="post" action="<?= e($here) ?>#scr-publish"><?php controls('scr_look'); $hidden(); ?><button class="quiet"><?= e(m2L('جهّز المعاينة الخاصة', 'Prepare the private preview')) ?></button></form>
+        <li><form method="post" action="<?= e($here) ?>#scr-publish"><?php controls($kit['do'] . '_look'); $hidden(); ?><button class="quiet"><?= e(m2L('جهّز المعاينة الخاصة', 'Prepare the private preview')) ?></button></form>
           <?php if ($url !== null): ?>
-          <p class="pub-buttons"><?php foreach ([[m2L('اليوم', 'Today'), []], [m2L('أول رمضان', 'First day of Ramadan'), ['m3_day' => $season('ramadan')]], [m2L('يوم العيد', 'Eid'), ['m3_day' => $season('eid')]], [m2L('التاسعة مساءً', 'Nine in the evening'), ['m3_time' => '21:00']]] as [$name, $more]): ?><a class="button quiet" href="<?= e($url($more)) ?>" target="_blank" rel="noopener noreferrer"><?= e($name) ?></a><?php endforeach; ?></p>
+          <p class="pub-buttons"><?php foreach ([[m2L('اليوم', 'Today'), []], [m2L('أول رمضان', 'First day of Ramadan'), ['m3_day' => $season('ramadan')]], [m2L('يوم العيد', 'Eid'), ['m3_day' => $season('eid')]], [m2L('التاسعة مساءً', 'Nine in the evening'), ['m3_time' => '21:00']], ...$kit['looks']] as [$name, $more]): ?><a class="button quiet" href="<?= e($url($more)) ?>" target="_blank" rel="noopener noreferrer"><?= e($name) ?></a><?php endforeach; ?></p>
           <fieldset class="scr-sizes"><legend><?= e(m2L('المقاس', 'Size')) ?></legend><?php foreach (['390' => m2L('هاتف', 'Phone'), '320' => m2L('هاتف صغير', 'Small phone'), '820' => m2L('جهاز لوحي', 'Tablet')] as $size => $label): ?><label class="check"><input type="radio" name="scr_size" value="<?= $size ?>" <?= (string) $size === '390' ? 'checked' : '' ?>> <?= e($label) ?></label><?php endforeach; ?></fieldset>
           <div class="scr-screen" tabindex="0" role="region" aria-label="<?= e(m2L('معاينة قابلة للتمرير', 'Scrollable preview')) ?>"><iframe src="<?= e($url([])) ?>" title="<?= e(m2L('معاينة التطبيق الخاصة', 'Private preview of the app')) ?>" referrerpolicy="no-referrer"></iframe></div>
           <?php endif; ?></li>
-        <li><form method="post" action="<?= e($here) ?>#confirm-action"><?php controls('scr_approve_preview'); $hidden(); ?><button class="primary"><?= e(m2L('راجع واعتمد', 'Review and approve')) ?></button></form></li></ol><?php endif; ?>
-      <?php if ($now !== null): ?><form method="post" action="<?= e($here) ?>#confirm-action"><?php controls('scr_stop_preview'); $hidden(); ?><button class="quiet"><?= e(m2L('ارجع بالمستخدمين للترتيب الأصلي', 'Give readers the original arrangement')) ?></button></form><?php endif; ?>
+        <li><form method="post" action="<?= e($here) ?>#confirm-action"><?php controls($kit['do'] . '_approve_preview'); $hidden(); ?><button class="primary"><?= e(m2L('راجع واعتمد', 'Review and approve')) ?></button></form></li></ol><?php endif; ?>
+      <?php if ($now !== null): ?><form method="post" action="<?= e($here) ?>#confirm-action"><?php controls($kit['do'] . '_stop_preview'); $hidden(); ?><button class="quiet"><?= e($kit['back']) ?></button></form><?php endif; ?>
     </section>
     <?php
 }
@@ -327,16 +336,17 @@ function screenConfirmView(array $p): void
 {
     $stop = $p['mode'] === 'withdraw';
     $place = substr($p['id'], 7);
-    $back = screenLink(['place' => $place, 'target' => $p['target']]);
+    $kit = screenKit($place);
+    $back = $kit['link'](['place' => $place, 'target' => $p['target']]);
     ?>
     <section class="panel cmp-confirm" id="confirm-action" aria-label="<?= e(m2L('مراجعة قبل التنفيذ', 'Review before it happens')) ?>">
       <h2><?= e($stop ? m2L('العودة للأصل', 'Back to the original') : m2L('اعتماد', 'Approve')) ?>: <?= e(m2L(...array_values($p['name']))) ?></h2>
       <p><?= e(campaignTargetName($p['target'])) ?></p>
-      <div class="media-compare"><div><h3><?= e(m2L('عند المستخدمين الآن', 'Readers have now')) ?></h3><?php screenFactsView($place, $p['before']); ?></div><div><h3><?= e(m2L('بعد التنفيذ', 'After')) ?></h3><?php screenFactsView($place, $p['after']); ?></div></div>
-      <p class="muted"><?= e(m2L('يخرج إصدار موقّع فيه ما عند المستخدمين الآن مع هذا التغيير وحده. يحتاج التطبيق نسخة 7 أو أحدث؛ النسخ الأقدم تبقى كما هي.', 'A signed release goes out with what readers have now and this one change. The app needs version 7 or newer; older ones stay as they are.')) ?></p>
+      <div class="media-compare"><div><h3><?= e(m2L('عند المستخدمين الآن', 'Readers have now')) ?></h3><?php $kit['facts']($place, $p['before'], $p['after']); ?></div><div><h3><?= e(m2L('بعد التنفيذ', 'After')) ?></h3><?php $kit['facts']($place, $p['after'], $p['before']); ?></div></div>
+      <p class="muted"><?= e(m2L('يخرج إصدار موقّع فيه ما عند المستخدمين الآن مع هذا التغيير وحده.', 'A signed release goes out with what readers have now and this one change.') . ' ' . $kit['needs']) ?></p>
       <?php if ($p['problems'] !== []): ?><div class="alert warn" role="alert"><strong><?= e(m2L('لا يمكن التنفيذ:', 'It cannot be done:')) ?></strong><ul><?php foreach ($p['problems'] as $why): ?><li><?= e($why) ?></li><?php endforeach; ?></ul></div>
       <?php elseif ($p['confirmation'] === null): ?><p class="alert warn" role="alert"><?= e(m2L('افتح المعاينة الخاصة لهذه النسخة أولًا، ثم ارجع واعتمدها. أي تعديل بعد المعاينة يحتاج معاينة جديدة.', 'Open the private preview of this version first, then come back and approve it. A change after the preview needs a new one.')) ?></p>
-      <?php else: ?><form method="post" class="row" action="<?= e($back) ?>"><?php controls($stop ? 'scr_stop' : 'scr_approve'); ?><input type="hidden" name="place" value="<?= e($place) ?>"><input type="hidden" name="target" value="<?= e($p['target']) ?>"><input type="hidden" name="m4_token" value="<?= e($p['confirmation']['token']) ?>">
+      <?php else: ?><form method="post" class="row" action="<?= e($back) ?>"><?php controls($kit['do'] . ($stop ? '_stop' : '_approve')); ?><input type="hidden" name="place" value="<?= e($place) ?>"><input type="hidden" name="target" value="<?= e($p['target']) ?>"><input type="hidden" name="m4_token" value="<?= e($p['confirmation']['token']) ?>">
         <button class="primary"><?= e($stop ? m2L('ارجع للأصل الآن', 'Go back now') : m2L('اعتمد', 'Approve')) ?></button> <a class="button quiet" href="<?= e($back) ?>"><?= e(m2L('إلغاء', 'Cancel')) ?></a></form><?php endif; ?>
     </section>
     <?php

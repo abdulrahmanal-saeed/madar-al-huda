@@ -100,7 +100,8 @@ $feed = static function (int $schema, ?int $base = null) use ($db): string {
     if ($base !== null && ($answer['delta'] ?? false) !== true) throw new RuntimeException("No schema-$schema difference from generation $base");
     return $answer['body'];
 };
-$approve = static function (string $mode) use ($db, $owner, $campaign): void {
+$approve = static function (string $mode, ?string $what = null) use ($db, $owner, $campaign): void {
+    $campaign = $what ?? $campaign;
     if ($mode === 'publish') m3PreviewResponse($db, campaignPreviewToken($db, $owner, $campaign, 'play/android'), $owner);
     $preview = campaignPreview($db, $owner, $campaign, 'play/android', $mode);
     if ($preview['confirmation'] === null) throw new RuntimeException("No confirmation to $mode: " . json_encode([$preview['problems'], $preview['publication']], JSON_UNESCAPED_UNICODE));
@@ -116,6 +117,20 @@ $approve('publish');
 $changed = $feed(2, $gen4);
 $approve('withdraw');
 $stopped = $feed(2);
+// Batch 07: the theme, the drawing of the parts and the changed words, each approved alone.
+require_once __DIR__ . '/../admin/design-admin.php';
+$green = themeCopy($db, $owner, '', 'أخضر', 'Green');
+themeColoursSave($db, $owner, $green, 'light', themeOf($db, $green)['light']['revision'], ['primary' => '#0F6A43', 'secondary' => '#8A5A00', 'surface' => '#FFFFFF']);
+themeUse($db, $owner, m3Draft($db)['revision'], $green);
+screenEdit($db, $owner, m3Draft($db)['revision'], 'style', static fn (): array => array_replace(styleStart(), ['depth' => 'raised', 'field' => 'line', 'backgrounds' => ['library' => ['light' => ['kind' => 'bundled', 'asset' => 'assets/brand/ramadan-screen-background-light.png'], 'dark' => ['kind' => 'bundled', 'asset' => 'assets/brand/ramadan-screen-background-dark.png'], 'veil' => 'soft']] + array_fill_keys(SCREENS, null)]));
+screenEdit($db, $owner, m3Draft($db)['revision'], 'words', static fn (): array => ['retry' => ['ar' => 'أعد', 'en' => 'Again']]);
+foreach (['screen:theme', 'screen:style', 'screen:words'] as $part) {
+    $before = json_decode($feed(2), true)['manifest']['generation'];
+    $approve('publish', $part);
+    if ($part === 'screen:style') $lookBase = $feed(2);
+}
+$look = $feed(2, $before);
+$lookTwin = $feed(1);
 
 $keyRow = m3KeyRow($db, $keyId);
 $publicKeys = [[
@@ -145,6 +160,9 @@ $write('campaign2.json', $withCampaign);
 $write('campaign1.json', $twin);
 $write('campaign_changed_delta.json', $changed);
 $write('campaign_stopped.json', $stopped);
+$write('look_base.json', $lookBase);
+$write('look_delta.json', $look);
+$write('look1.json', $lookTwin);
 $write('rollback.json', $json($rollback['envelope']));
 $write('payload1_canonical.txt', m3CanonicalJson($first['envelope']['payload']));
 $vectorRaw = '{"empty":{},"flags":{"search":false,"quran":true},"arabic":"مرحبا — مدار الهدى","list":[3,1,2],"nested":{"b":1.0,"a":"x/y"}}';

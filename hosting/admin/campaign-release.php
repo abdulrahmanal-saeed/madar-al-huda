@@ -60,9 +60,11 @@ function campaignTargetsWith(PDO $db, string $id): array
 function campaignPayload(PDO $db, array $live, array $campaigns, bool $preview = false, array $change = []): array
 {
     $payload = $live['payload'] ?? m3BuildPayload($db, m3DefaultDraft(), 1);
-    $newer = ['campaigns' => $campaigns] + $change + ['layouts' => $payload['layouts'] ?? screensNone(), 'navigation' => $payload['navigation'] ?? null];
-    unset($payload['campaigns'], $payload['layouts'], $payload['navigation']);
-    $schema = m3PayloadSchema($campaigns, $newer['layouts'], $newer['navigation']);
+    $newer = [];
+    foreach (['campaigns' => $campaigns] + $change + $payload + ['layouts' => screensNone(), 'navigation' => null, 'style' => null, 'words' => null] as $key => $value) if (in_array($key, M3_NEWER_KEYS, true)) $newer[$key] = $value;
+    // The theme lives in the part that every build reads.
+    $payload = array_replace(array_diff_key($payload, $newer), array_intersect_key($change, ['design' => 1, 'appearance' => 1]));
+    $schema = m3PayloadSchema($newer);
     $payload['features']['flags'] = m3FeatureFlagsForJson($payload['features']['flags'] ?? []);
     // A preview says so inside what is signed; a release never does.
     $payload = ['schemaVersion' => $schema, 'generation' => $preview ? 0 : 1, 'preview' => $preview] + $payload;
