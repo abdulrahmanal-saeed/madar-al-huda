@@ -143,6 +143,11 @@ function serveFiqhWeb(PDO $db,mixed $page,mixed $slug):never
         http_response_code(404); header('X-Robots-Tag: noindex'); exit;
     }
     $catalog=fiqhPublicCatalog($db);
+    // M6-05: once the website is on, these pages are for search engines only when the owner confirmed their web rights there.
+    if (getenv('MADAR_M6')==='1'&&is_file(ROOT.'/.madar-site-on')) {
+        require_once __DIR__.'/site-model.php';
+        if ((siteServed()['fiqh']??false)!==true) header('X-Robots-Tag: noindex, follow');
+    }
     if ($page==='sitemap') {
         header('Content-Type: application/xml; charset=utf-8'); $body=fiqhWebSitemap($catalog);
     } else {

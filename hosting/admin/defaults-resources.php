@@ -15,6 +15,8 @@ require_once __DIR__ . '/hijri-calendar.php';
  *     prayer    {COUNTRY: {method, iqama, hanafiAsr}}   regional defaults, only methods the app knows and fixtures the owner can compare
  *     qibla     {guidanceAr, guidanceEn}          a short guidance line; the direction is never touched
  *     calendar  {hijriAdjust, hidden, overrides}  a day shift, hidden occasions, sighting-based dates inside a reviewed bound
+ *     reminders {times, texts}                M6-06: the times a reminder starts with, and a short line of the app's own wording (REQ-056).
+ *                                             There is no field that turns a reminder on: only the user does, on the phone
  * A default is only ever a DEFAULT: a reader applies it where the user has not chosen, and a value the user saved — even one equal to the old
  * default — stays theirs (defaultsEffective). The installed app reads none of this yet (`readerLevel` 2); the Ramadan journey dates stay in
  * `app.ramadan`, which the installed app already reads. Nothing here touches the theme (M3 seasonal decoration) or notification consent.
@@ -22,6 +24,17 @@ require_once __DIR__ . '/hijri-calendar.php';
 
 /** Nothing in the installed app reads library.defaults: it needs a reader that does (see m4ReleaseNeeds()). */
 const DEFAULTS_READER_LEVEL = 2;
+/** The times the app starts its reminders with, in minutes (reminder_settings.dart). A time of day counts from midnight. */
+const DEFAULTS_REMINDER_TIMES = ['beforePrayerMinutes' => ['min' => 5, 'max' => 60, 'default' => 15], 'bedtimeMinutes' => ['min' => 0, 'max' => 1439, 'default' => 1350], 'wirdMinutes' => ['min' => 0, 'max' => 1439, 'default' => 1260],
+    'journeyMinutes' => ['min' => 0, 'max' => 1439, 'default' => 1200], 'quietStartMinutes' => ['min' => 0, 'max' => 1439, 'default' => 1380], 'quietEndMinutes' => ['min' => 0, 'max' => 1439, 'default' => 360]];
+/** The second line of these reminders may be reworded. Supplications, verses and hadith come from their reviewed sources and are not here. */
+const DEFAULTS_REMINDER_TEXTS = ['adhan' => ['اضغط لعرض مواقيت اليوم.', "Tap to see today's prayer times."], 'beforeIqama' => ['استعد للصلاة', 'Get ready for the prayer'], 'afterPrayer' => ['خذ دقيقة لأذكار ما بعد الصلاة.', 'Take a minute for the remembrance after prayer.'],
+    'adhkar' => ['اضغط لفتح الأذكار.', 'Tap to open the remembrance.'], 'kahf' => ['تذكير بقراءة سورة الكهف اليوم.', 'A reminder to read Surat Al-Kahf today.']];
+/** The dashboard's names for both lists. */
+const DEFAULTS_REMINDER_NAMES = ['beforePrayerMinutes' => ['قبل الصلاة بكام دقيقة', 'Minutes before a prayer'], 'bedtimeMinutes' => ['أذكار النوم', 'Bedtime adhkar'], 'wirdMinutes' => ['الورد اليومي', 'Daily reading'], 'journeyMinutes' => ['الرحلات الإيمانية', 'Faith journeys'],
+    'quietStartMinutes' => ['بداية ساعات الهدوء', 'Quiet hours begin'], 'quietEndMinutes' => ['نهاية ساعات الهدوء', 'Quiet hours end'],
+    'adhan' => ['وقت الصلاة', 'Prayer time'], 'beforeIqama' => ['قبل الإقامة', 'Before the iqama'], 'afterPrayer' => ['أذكار بعد الصلاة', 'Adhkar after prayer'], 'adhkar' => ['أذكار الصباح والمساء والنوم', 'Morning, evening and bedtime adhkar'], 'kahf' => ['سورة الكهف', 'Surah Al-Kahf']];
+const DEFAULTS_REMINDER_TEXT_MAX = 90;
 const DEFAULTS_IQAMA_SLOTS = ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'];
 const DEFAULTS_IQAMA_MAX = 60;
 const DEFAULTS_GUIDANCE_MAX = 240;
@@ -164,6 +177,7 @@ function defaultsStoreOf(array $payload): array
         'playback' => is_array($d['playback'] ?? null) ? $d['playback'] : [],
         'prayer' => is_array($d['prayer'] ?? null) ? $d['prayer'] : [],
         'qibla' => is_array($d['qibla'] ?? null) ? $d['qibla'] : [],
+        'reminders' => is_array($d['reminders'] ?? null) ? $d['reminders'] : [],
         'calendar' => ['hijriAdjust' => is_int($cal['hijriAdjust'] ?? null) ? $cal['hijriAdjust'] : 0, 'hidden' => array_values(array_filter((array) ($cal['hidden'] ?? []), 'is_string')),
             'overrides' => array_values(array_filter((array) ($cal['overrides'] ?? []), 'is_array'))],
     ];
@@ -173,7 +187,7 @@ function defaultsStoreOf(array $payload): array
 function defaultsStoreWrite(array $payload, array $store): array
 {
     $out = [];
-    foreach (['reading', 'memorize', 'playback', 'qibla'] as $k) {
+    foreach (['reading', 'memorize', 'playback', 'qibla', 'reminders'] as $k) {
         ksort($store[$k]);
         if ($store[$k] !== []) $out[$k] = $store[$k];
     }
@@ -342,6 +356,43 @@ function defaultsQiblaValidate(array $in): array
     return $out;
 }
 
+// ---- Reminders on the phone (REQ-056) ----------------------------------------------------------------------------------------------------
+
+/** 90 → 01:30 */
+function defaultsClock(int $minutes): string { return sprintf('%02d:%02d', intdiv($minutes, 60), $minutes % 60); }
+
+/** @param array{times?: array<string, mixed>, texts?: array<string, mixed>} $in a time of day as minutes or HH:MM */
+function defaultsRemindersValidate(array $in): array
+{
+    defaultsNoExtra($in, ['times', 'texts'], 'التذكيرات');
+    $times = is_array($in['times'] ?? null) ? $in['times'] : [];
+    $texts = is_array($in['texts'] ?? null) ? $in['texts'] : [];
+    // Nothing here can name a switch: a reminder is turned on by the user only.
+    defaultsNoExtra($times, array_keys(DEFAULTS_REMINDER_TIMES), 'أوقات التذكيرات');
+    defaultsNoExtra($texts, array_keys(DEFAULTS_REMINDER_TEXTS), 'نصوص التذكيرات');
+    $out = [];
+    foreach (DEFAULTS_REMINDER_TIMES as $k => $rule) {
+        $v = trim((string) ($times[$k] ?? ''));
+        if ($v === '') continue;
+        $n = $rule['max'] === 1439 && preg_match('/^([01]\d|2[0-3]):([0-5]\d)$/D', $v, $m) === 1 ? (int) $m[1] * 60 + (int) $m[2] : filter_var($v, FILTER_VALIDATE_INT);
+        if (!is_int($n) || $n < $rule['min'] || $n > $rule['max']) defaultsFail($rule['max'] === 1439 ? 'اكتب الوقت كساعة ودقيقة، مثل 21:30.' : 'التنبيه قبل الصلاة من ' . $rule['min'] . ' إلى ' . $rule['max'] . ' دقيقة.');
+        if ($n !== $rule['default']) $out['times'][$k] = $n;
+    }
+    foreach (DEFAULTS_REMINDER_TEXTS as $k => $shipped) {
+        $pair = [];
+        foreach (['ar', 'en'] as $i => $l) {
+            $text = trim((string) (is_array($texts[$k] ?? null) ? $texts[$k][$l] ?? '' : ''));
+            if (!mb_check_encoding($text, 'UTF-8') || mb_strlen($text) > DEFAULTS_REMINDER_TEXT_MAX || preg_match('/[\x00-\x1f\x7f]/', $text) === 1) defaultsFail('سطر التذكير قصير: حتى ' . DEFAULTS_REMINDER_TEXT_MAX . ' حرفًا في سطر واحد.');
+            if (preg_match('/[<>]|https?:|www\./iu', $text)) defaultsFail('سطر التذكير نص عادي بلا وسوم ولا روابط.');
+            $pair[$l] = $text;
+        }
+        if ($pair['ar'] === '' && $pair['en'] === '') continue;
+        if ($pair['ar'] === '' || $pair['en'] === '') defaultsFail('اكتب سطر التذكير بالعربية والإنجليزية معًا، أو اترك الاثنين.');
+        if ($pair !== ['ar' => $shipped[0], 'en' => $shipped[1]]) $out['texts'][$k] = $pair;
+    }
+    return $out;
+}
+
 // ---- The Hijri calendar (REQ-024) --------------------------------------------------------------------------------------------------------
 
 function defaultsCalendarValidate(array $in): array
@@ -500,6 +551,7 @@ function defaultsProblems(array $payload): array
     $try(static fn () => defaultsMemorizeValidate($s['memorize']));
     $try(static fn () => defaultsPlaybackValidate($s['playback']));
     $try(static fn () => defaultsQiblaValidate($s['qibla']));
+    $try(static fn () => defaultsRemindersValidate($s['reminders']));
     $try(static fn () => defaultsCalendarValidate($s['calendar']));
     foreach ($s['prayer'] as $country => $row) $try(static fn () => defaultsPrayerValidate(['country' => (string) $country] + (array) $row));
     foreach (defaultsRamadanProblems($payload) as $line) $out[] = $line;
@@ -520,7 +572,7 @@ function defaultsPublic(array $payload): ?array
     $guard = static function (callable $make): ?array {
         try { return $make(); } catch (InvalidArgumentException) { return null; }
     };
-    foreach (['reading' => 'defaultsReadingValidate', 'memorize' => 'defaultsMemorizeValidate', 'playback' => 'defaultsPlaybackValidate', 'qibla' => 'defaultsQiblaValidate'] as $k => $fn) {
+    foreach (['reading' => 'defaultsReadingValidate', 'memorize' => 'defaultsMemorizeValidate', 'playback' => 'defaultsPlaybackValidate', 'qibla' => 'defaultsQiblaValidate', 'reminders' => 'defaultsRemindersValidate'] as $k => $fn) {
         $v = $guard(static fn (): array => $fn($s[$k]));
         if ($v !== null && $v !== []) $out[$k] = $v;
     }

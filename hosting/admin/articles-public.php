@@ -38,7 +38,14 @@ function serveArticlePage(PDO $db,mixed $id,mixed $lang,?int $now=null):never {
     if (($_SERVER['REQUEST_METHOD']??'GET')==='HEAD') exit;
     $esc=fn($value)=>htmlspecialchars((string)$value,ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8');
     $title=$esc($row['title'][$served]??'');
-    echo '<!doctype html><html lang="'.$served.'" dir="'.($served==='ar'?'rtl':'ltr').'"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">'.($standIn?'<meta name="robots" content="noindex">':'').'<title>'.$title.'</title><main><h1>'.$title.'</h1>';
+    // M6-05: once the website is on, an article is listed at one address: its page there. Without one, this page is not listed at all.
+    $one=null;
+    if (getenv('MADAR_M6')==='1'&&is_file(ROOT.'/.madar-site-on')) {
+        require_once __DIR__.'/site-model.php';
+        $address=siteSearchArticlePage($db,$id,$served);
+        $one=$address===null?'':'<link rel="canonical" href="'.$esc($address).'">';
+    }
+    echo '<!doctype html><html lang="'.$served.'" dir="'.($served==='ar'?'rtl':'ltr').'"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">'.($standIn||$one===''?'<meta name="robots" content="noindex">':'').($one??'').'<title>'.$title.'</title><main><h1>'.$title.'</h1>';
     foreach (['description','body','references'] as $field) {
         $text=$esc($row[$field][$served]??'');
         if ($text!=='') echo '<p>'.nl2br($text,false).'</p>';

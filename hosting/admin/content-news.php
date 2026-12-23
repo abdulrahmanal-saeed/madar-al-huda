@@ -160,13 +160,22 @@ function deliverContentNews(PDO $db, int $id): bool
 function serveContentNews(PDO $db): never
 {
     $channel = $_GET['channel'] ?? 'dev';
+    // M6-06: phones from version 9 ask for the fuller form. The older form below stays as it was.
+    $full = ($_GET['v'] ?? '') === '2';
     if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'GET' || !in_array($channel, ['dev', 'live'], true)) {
         http_response_code(400);
         exit;
     }
+    if ($full) {
+        require_once __DIR__ . '/news-campaigns.php';
+        header('Content-Type: application/json; charset=utf-8');
+        header('Cache-Control: no-cache');
+        echo encode(['items' => notifyFeed($db, $channel)]);
+        exit;
+    }
     contentNewsTable($db);
     $rows = $db->prepare('SELECT id, title, body, route, created_at, channel
-        FROM content_news WHERE channel = ? AND created_at >= ? ORDER BY id DESC LIMIT 24');
+        FROM content_news WHERE channel = ? AND created_at >= ? AND state <> \'stopped\' ORDER BY id DESC LIMIT 24');
     $rows->execute([$channel, time() - 7 * 86400]);
     header('Content-Type: application/json; charset=utf-8');
     header('Cache-Control: no-cache');

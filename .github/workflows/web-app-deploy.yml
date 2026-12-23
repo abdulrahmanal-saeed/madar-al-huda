@@ -167,7 +167,15 @@ jobs:
           page() {
             curl -fsS --max-time 20 --retry 2 "$site$1" -o "$stage/live" -w '%{http_code} %{content_type}'
           }
-          for path in / /home /quran /library/fiqh; do
+          # M6: once the owner turns the website on, «/» leads to its front page. With a query it is still the app's.
+          front=/
+          if [[ -f "$public/.madar-site-on" ]]; then
+            front='/?check=app'
+            status=$(page /ar/)
+            [[ "$status" == '200 text/html'* ]] || { echo "Website front page broken: $status"; exit 1; }
+            if grep -Fq 'flutter_bootstrap.js' "$stage/live"; then echo 'The app answers in place of the website'; exit 1; fi
+          fi
+          for path in "$front" /home /quran /library/fiqh; do
             status=$(page "$path")
             [[ "$status" == '200 text/html'* ]] || { echo "Health check failed for $path: $status"; exit 1; }
             grep -Fq 'flutter_bootstrap.js' "$stage/live" || { echo "Not the web app at $path"; exit 1; }
@@ -183,7 +191,7 @@ jobs:
             page /app/library >/dev/null
             if grep -Fq 'flutter_bootstrap.js' "$stage/live"; then echo '/app/ page replaced'; exit 1; fi
           fi
-          if [[ -f "$public/download/index.html" ]]; then
+          if [[ -f "$public/download/index.html" && ! -f "$public/.madar-site-on" ]]; then
             page /download/ >/dev/null
             grep -Fq 'id="hero-title"' "$stage/live" || { echo 'Download page broken'; exit 1; }
           fi

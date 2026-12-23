@@ -201,10 +201,24 @@ function publicationLiveRelease(PDO $db, string $subject): ?array
 
 // ---- Holding what is scheduled ------------------------------------------------------------------------------------------------
 
+/** Pages of the website (M6) are scheduled from their own page and applied by site-model.php; they are no part of the library. */
+function publicationSite(): bool
+{
+    if (getenv('MADAR_M6') !== '1') return false;
+    require_once __DIR__ . '/site-model.php';
+    return true;
+}
+
+/** What readers have now of a scheduled thing that may be stopped. */
+function publicationNow(PDO $db, string $kind, string $subject): mixed
+{
+    return $kind === 'site' ? (publicationSite() ? siteLive($db)[$subject]['body'] ?? null : null) : publicationItem(publicationState($db)['live'], $kind, $subject);
+}
+
 /** The payload another publication may send: every item with an open schedule stays exactly as readers have it. */
 function publicationHold(PDO $db, array $payload, ?array $live): array
 {
-    foreach (publicationOpenJobs($db) as $j) if ($j['kind'] !== 'release') $payload = publicationWith($payload, $j['kind'], $j['subject'], publicationItem($live, $j['kind'], $j['subject']));
+    foreach (publicationOpenJobs($db) as $j) if (!in_array($j['kind'], ['release', 'site'], true)) $payload = publicationWith($payload, $j['kind'], $j['subject'], publicationItem($live, $j['kind'], $j['subject']));
     return $payload;
 }
 
@@ -403,7 +417,7 @@ function publicationCancel(PDO $db, array $user, string $id, ?int $now = null): 
 
 function publicationStopParts(PDO $db, array $job): array
 {
-    $live = publicationItem(publicationState($db)['live'], $job['kind'], $job['subject']);
+    $live = publicationNow($db, $job['kind'], $job['subject']);
     return ['revision' => ['job' => $job['id'], 'item' => $job['item_sha']], 'assets' => null,
         'dependencies' => array_map(static fn (array $j): array => [$j['id'], $j['status'], (int) $j['priority'], (int) $j['end_at']], publicationOpenJobs($db, $job['kind'], $job['subject'])),
         'liveBase' => publicationSha($live), 'renderer' => ['id' => PUBLICATION_RENDERER, 'visualChange' => false],
@@ -418,7 +432,7 @@ function publicationStopPreview(PDO $db, array $user, string $id, ?int $now = nu
     if ($job['status'] !== 'live') throw new InvalidArgumentException(m2L('هذا العنصر غير منشور بموعد الآن.', 'This item is not running now.'));
     $others = array_filter(publicationOpenJobs($db, $job['kind'], $job['subject']), static fn (array $j): bool => $j['id'] !== $id && $j['status'] === 'live');
     $next = publicationWinner($others, $now);
-    return ['job' => $job, 'now' => publicationItem(publicationState($db)['live'], $job['kind'], $job['subject']), 'after' => $next === null ? publicationSlot($db, $job['kind'], $job['subject'])['base'] ?? null : json_decode($next['item_json'], true, 64, JSON_THROW_ON_ERROR),
+    return ['job' => $job, 'now' => publicationNow($db, $job['kind'], $job['subject']), 'after' => $next === null ? publicationSlot($db, $job['kind'], $job['subject'])['base'] ?? null : json_decode($next['item_json'], true, 64, JSON_THROW_ON_ERROR),
         'confirmation' => m4PreviewIssue($db, libraryM4Actor($user), PUBLICATION_DOMAIN, $id, 'withdraw', publicationStopParts($db, $job), $now)];
 }
 
@@ -442,7 +456,7 @@ function publicationReuse(PDO $db, string $id, ?int $now = null): void
     $now ??= time();
     locked($db, static function () use ($db, $id, $now): void {
         $job = publicationJob($db, $id);
-        if ($job['kind'] === 'release' || in_array($job['status'], PUBLICATION_OPEN, true)) throw new InvalidArgumentException(m2L('هذا الموعد لم ينته بعد، أو لا يُعاد.', 'This schedule has not ended, or cannot be used again.'));
+        if (in_array($job['kind'], ['release', 'site'], true) || in_array($job['status'], PUBLICATION_OPEN, true)) throw new InvalidArgumentException(m2L('هذا الموعد لم ينته بعد، أو لا يُعاد.', 'This schedule has not ended, or cannot be used again.'));
         $state = publicationState($db);
         $item = json_decode($job['item_json'], true, 64, JSON_THROW_ON_ERROR);
         if (in_array($job['kind'], ['announcement', 'card'], true) && ($item['until'] ?? '') < substr(publicationLocal($now), 0, 10)) unset($item['until']);
@@ -489,6 +503,7 @@ function publicationParked(string $kind, string $subject, array $draft, array $f
 function publicationReconcile(PDO $db, string $kind, string $subject, int $now): void
 {
     if ($kind === 'release') { publicationReconcileRelease($db, $subject, $now); return; }
+    if ($kind === 'site') { if (publicationSite()) siteReconcile($db, $subject, $now); return; }
     $state = publicationState($db);
     $live = publicationItem($state['live'], $kind, $subject);
     $slot = publicationSlot($db, $kind, $subject);
@@ -575,6 +590,10 @@ function publicationTick(PDO $db, ?int $now = null, string $worker = '', ?callab
     if (!(function_exists('m3Enabled') && m3Enabled() && m3Protected())) {
         $due = "(kind <> 'release' AND $due)";
         $db->prepare("UPDATE publication_jobs SET result = ?, updated_at = ? WHERE kind = 'release' AND status = 'scheduled' AND start_at <= CAST(? AS INTEGER) AND result <> ?")->execute([$why = m2L('حان الموعد، وتصميم التطبيق عن بُعد مغلق في العامل. أضف مفاتيح M1 وM2 وM3 إلى سطر cron، ويُنشر وحده.', 'Its time has come, but remote design is off in the worker. Add the M1, M2 and M3 switches to the cron line and it goes out by itself.'), $now, $now, $why]);
+    }
+    if (!publicationSite()) {
+        $due = "(kind <> 'site' AND $due)";
+        $db->prepare("UPDATE publication_jobs SET result = ?, updated_at = ? WHERE kind = 'site' AND status = 'scheduled' AND start_at <= CAST(? AS INTEGER) AND result <> ?")->execute([$why = m2L('حان الموعد، وتحرير الموقع مغلق في العامل. أضف MADAR_M6 إلى سطر cron، ويُنشر وحده.', 'Its time has come, but website editing is off in the worker. Add MADAR_M6 to the cron line and it goes out by itself.'), $now, $now, $why]);
     }
     for ($i = 0; $i < PUBLICATION_MAX_OPEN; $i++) {
         $job = locked($db, static function () use ($db, $now, $worker, $due): array|false {

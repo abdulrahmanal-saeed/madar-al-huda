@@ -7,6 +7,7 @@ on:
       - 'hosting/admin/**'
       - 'hosting/prepare_admin.py'
       - 'hosting/build_m2_assets.py'
+      - 'hosting/public-web/**'
       - 'design/brand/**'
       - 'hosting/fiqh-stage.php'
       - 'hosting/fiqh-production.php'
@@ -129,12 +130,21 @@ jobs:
           php hosting/tests/hadith_scale_test.php
           php hosting/tests/tafsir_test.php
           tar -czf "$RUNNER_TEMP/fiqh-migration.tar.gz" hosting/fiqh-production.php hosting/fiqh-stage.php hosting/admin/fiqh-model.php hosting/admin/fiqh-storage.php hosting/admin/nested-tx.php hosting/admin/fiqh-metadata.php hosting/admin/fiqh-review.php docs/content/fiqh/seed.json
+          # M6: the website's records, notifications and support, on made-up data only.
+          for name in site site_pages site_legal site_search site_identity news_campaigns support m6_acceptance; do
+            php "hosting/tests/${name}_test.php"
+          done
           php -l hosting/web/privacy/index.php
           python3 hosting/prepare_site.py "$RUNNER_TEMP/madar-web"
           tar -czf "$RUNNER_TEMP/madar-web.tar.gz" -C "$RUNNER_TEMP/madar-web" .
           cp hosting/web/privacy/index.php "$RUNNER_TEMP/privacy-index.php"
           python3 -m json.tool hosting/web/.well-known/assetlinks.json > "$RUNNER_TEMP/assetlinks.json"
           tar -czf "$RUNNER_TEMP/madar-admin.tar.gz" -C "$RUNNER_TEMP/madar-admin" .
+          # M6: the website's own code. It answers nobody until the owner turns the website on.
+          python3 hosting/public-web/stage.py "$RUNNER_TEMP/madar-site"
+          test ! -e "$RUNNER_TEMP/madar-site/.madar-site-on"
+          find "$RUNNER_TEMP/madar-site/madar-public" -name '*.php' -print0 | xargs -0 -n1 php -l > /dev/null
+          tar -czf "$RUNNER_TEMP/madar-public.tar.gz" -C "$RUNNER_TEMP/madar-site" madar-public
 
       - name: Deploy over verified SSH
         shell: bash
@@ -171,6 +181,7 @@ jobs:
           scp "${opts[@]}" -P 65002 "$RUNNER_TEMP/madar-admin.tar.gz" "$target:$stage/update.tar.gz"
           scp "${opts[@]}" -P 65002 "$RUNNER_TEMP/fiqh-migration.tar.gz" "$target:$stage/fiqh-migration.tar.gz"
           scp "${opts[@]}" -P 65002 "$RUNNER_TEMP/madar-web.tar.gz" "$target:$stage/web.tar.gz"
+          scp "${opts[@]}" -P 65002 "$RUNNER_TEMP/madar-public.tar.gz" "$target:$stage/madar-public.tar.gz"
           scp "${opts[@]}" -P 65002 "$RUNNER_TEMP/privacy-index.php" "$target:$stage/privacy-index.php"
           scp "${opts[@]}" -P 65002 "$RUNNER_TEMP/assetlinks.json" "$target:$stage/assetlinks.json"
           ssh "${opts[@]}" -p 65002 "$target" bash -s -- "$stage" <<'REMOTE'
@@ -205,6 +216,13 @@ jobs:
           tar -xzf "$stage/web.tar.gz" -C "$stage/web"
           test -f "$stage/code/index.php" && test -f "$stage/code/.htaccess"
           [[ -f "$stage/web/index.html" && -f "$stage/web/download/index.html" && -f "$stage/web/madar-web/landing.css" ]]
+          site_code="$public/madar-public"
+          test ! -L "$site_code"
+          if [[ -e "$site_code" ]]; then test -d "$site_code"; fi
+          tar -xzf "$stage/madar-public.tar.gz" -C "$stage"
+          for name in index.php shell.php site.css .htaccess src/bootstrap.php src/Site.php src/Catalog/ReviewedCatalog.php; do test -f "$stage/madar-public/$name"; done
+          if find "$stage/madar-public" -type l | grep -q .; then echo 'Refusing symbolic links.'; exit 1; fi
+          chmod -R u=rwX,go=rX "$stage/madar-public"
           test ! -L "$public/download" && test ! -L "$public/download/index.html"
           if [[ -e "$public/download" ]]; then test -d "$public/download"; fi
           shopt -s dotglob nullglob
@@ -264,6 +282,8 @@ jobs:
           changed=()
           web_changed=()
           web_assets_created=0
+          site_code_moved=0
+          site_code_installed=0
           privacy_changed=0
           privacy_created=0
           links_changed=0
@@ -291,6 +311,8 @@ jobs:
                 fi
               done
               if (( web_assets_created )); then rmdir "$web_assets" || failed=1; fi
+              if (( site_code_installed )); then rm -rf -- "$site_code" || failed=1; fi
+              if (( site_code_moved )); then mv "$backup/madar-public" "$site_code" || failed=1; fi
               if (( privacy_changed )); then
                 if [[ -f "$backup/privacy-index.php" ]]; then
                   cp -p "$backup/privacy-index.php" "$stage/restore" && mv -f "$stage/restore" "$privacy/index.php" || failed=1
@@ -324,6 +346,10 @@ jobs:
             install -m 644 "$stage/web/$name" "$stage/next"
             mv -f "$stage/next" "$public/$name"
           done
+          # The website's code in one rename, before the dashboard that checks its version. The old one stays in the backup.
+          if [[ -d "$site_code" ]]; then mv "$site_code" "$backup/madar-public"; site_code_moved=1; fi
+          site_code_installed=1
+          mv "$stage/madar-public" "$site_code"
           for name in "${files[@]}"; do
             changed+=("$name")
             install -m 644 "$stage/code/$name" "$stage/next"
@@ -367,9 +393,17 @@ jobs:
           check 'release-view.php' 403
           check 'privacy.css' 200
           check 'privacy.js' 200
+          check 'support.js' 200
+          check '../madar-public/src/Site.php' 403
           site=https://quran.abdulrahmanalsaeed.com
-          curl -fsS --max-time 20 --retry 2 "$site/download/?check=landing" -o "$stage/landing-live.html"
-          grep -Fq 'id="hero-title"' "$stage/landing-live.html"
+          if [[ -f "$public/.madar-site-on" ]]; then
+            # The owner's website answers: both languages, its map, and the download address leading somewhere real.
+            for path in /ar/ /en/ /robots.txt /sitemap.xml; do curl -fsS --max-time 20 --retry 2 "$site$path" -o /dev/null; done
+            curl -fsSL --max-time 20 --retry 2 "$site/download/" -o /dev/null
+          else
+            curl -fsS --max-time 20 --retry 2 "$site/download/?check=landing" -o "$stage/landing-live.html"
+            grep -Fq 'id="hero-title"' "$stage/landing-live.html"
+          fi
           for name in brand.css landing.css; do
             checksum=$(sha256sum "$stage/web/madar-web/$name" | cut -d' ' -f1)
             curl -fsS --max-time 20 --retry 2 "$site/madar-web/$name?check=$checksum" -o "$stage/web-live"

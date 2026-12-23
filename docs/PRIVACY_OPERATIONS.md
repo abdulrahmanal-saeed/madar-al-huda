@@ -20,3 +20,11 @@ Since 2026-12-23 a signed-in user can agree to keep their progress in their acco
 - In the app, Settings > Delete account and data calls `public.delete_my_account()`, which deletes the Supabase Auth user; the foreign key removes every progress row with it. Feedback reports are separate and still handled by request.
 - A web request without the app is handled as above: deleting the Auth user in the Supabase dashboard is enough to remove the progress.
 - Progress can reveal religious practice. Do not query, export or analyze it. Operator access is for deletion requests and incidents only.
+
+## With the support centre (M6, not deployed yet)
+
+When `MADAR_M6=1`, each privacy request has its own case in the dashboard: ownership by a code sent to the account's own address, the deletion steps, and a proof without personal data. See `docs/admin-platform/M6_07_SUPPORT.md`.
+
+- The dashboard does not reach Supabase. The owner deletes the Auth user there and records the result.
+- Backup copies made earlier still hold what was deleted. They are recorded as remaining, never as deleted. After restoring an old copy, repeat the finished deletions.
+- Automatic deletion (pictures and contact 90 days after closing, text after 12 months) stays off until a policy that states both times is approved and in force, and the owner sets `MADAR_SUPPORT_RETENTION=1`.

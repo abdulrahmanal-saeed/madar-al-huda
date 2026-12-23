@@ -91,3 +91,61 @@ footer { border-block-start: 1px solid var(--line); padding-block: 1.25rem 2rem;
 .verse-jump { display: flex; flex-wrap: wrap; gap: .25rem .75rem; padding: .5rem 0; list-style: none; }
 .verses li { scroll-margin-block-start: 1rem; }
 .verses li:target { outline: 2px solid var(--link); outline-offset: .25rem; }
+
+/* M6: pages made in the dashboard. One section after another, each with its own ground. */
+.page { padding-block: 0; }
+.block { padding-block: clamp(2rem, 6vw, 4rem); }
+.block > .wrap > :first-child { margin-block-start: 0; }
+.block p { max-inline-size: 44rem; }
+.block img { display: block; max-inline-size: 100%; block-size: auto; border-radius: .9rem; }
+.block-hero > .wrap { display: grid; gap: 2rem; align-items: center; }
+.block-hero h1, .block-hero h2 { max-inline-size: 16ch; }
+.hero-copy > p:not(.eyebrow, .actions) { font-size: clamp(1.1rem, 2.5vw, 1.35rem); }
+.eyebrow { margin: 0 0 .5rem; color: var(--link); font-weight: 700; }
+.block-cards, .block-shared { background: var(--panel); border-block: 1px solid var(--line); }
+.block h2 { font-size: clamp(1.5rem, 4vw, 2.1rem); }
+.block h3 { margin: 0 0 .25rem; font-size: 1.15rem; line-height: 1.4; }
+.cards, .features { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); gap: 1.5rem 2rem; list-style: none; margin: 1.5rem 0 0; padding: 0; }
+.cards li, .features li { position: relative; min-inline-size: 0; overflow-wrap: anywhere; }
+.cards li p, .features li p { margin: 0; color: var(--muted); }
+.cards img, .features img { margin-block-end: .75rem; }
+.cards h3 a::after { content: ""; position: absolute; inset: 0; }
+.cards li:focus-within { outline: 2px solid currentColor; outline-offset: .5rem; border-radius: .3rem; }
+.cards h3 a:focus-visible { outline: 0; }
+.actions { display: flex; flex-wrap: wrap; gap: .75rem; margin-block: 1.5rem 0; }
+.button { display: inline-flex; align-items: center; min-block-size: 2.75rem; padding: .4rem 1.15rem; border: 1px solid var(--link); border-radius: .7rem; font-weight: 700; text-decoration: none; }
+.button-main { background: var(--link); color: var(--surface); }
+.faq details { border-block-end: 1px solid var(--line); }
+.faq summary { min-block-size: 2.75rem; padding-block: .8rem; font-weight: 700; cursor: pointer; }
+.faq summary:focus-visible { outline: 2px solid currentColor; outline-offset: .15rem; }
+figure { margin: 0; }
+figcaption { margin-block-start: .6rem; color: var(--muted); }
+.site-header nav a, footer nav a { display: inline-flex; align-items: center; min-block-size: 2.75rem; }
+[aria-current="page"] { font-weight: 700; text-decoration-thickness: .15em; }
+@media (min-width: 48rem) {
+  .block-hero > .wrap:has(img) { grid-template-columns: 1.1fr 1fr; }
+}
+.brand img.own { inline-size: auto; block-size: 2.75rem; max-inline-size: 10rem; object-fit: contain; background: none; border-radius: 0; padding: 0; }
+.subjects { display: flex; flex-wrap: wrap; gap: .25rem 1rem; margin: .6rem 0 0; padding: 0; list-style: none; color: var(--muted); }
+.subjects li { position: static; }
+.subjects li:not(:last-child)::after { content: "·"; margin-inline-start: 1rem; }
+.breadcrumbs a { display: inline-block; padding-block: .25rem; }
+.block-academy { background: var(--panel); border-block: 1px solid var(--line); }
+.downloads .actions { margin-block: .75rem 0; }
+/* M6-04: help, contact and terms. */
+.find { margin-block: 1.5rem; }
+.find label { display: block; margin-block-end: .4rem; font-weight: 700; }
+.find div { display: flex; gap: .6rem; max-inline-size: 34rem; }
+.find input { flex: 1 1 auto; min-inline-size: 0; min-block-size: 2.75rem; padding: .4rem .9rem; border: 1px solid var(--muted); border-radius: .7rem; background: var(--surface); color: inherit; font: inherit; }
+.find button { font-family: inherit; font-size: inherit; cursor: pointer; }
+.topics { display: flex; flex-wrap: wrap; gap: .25rem 1.25rem; }
+.topics a { display: inline-flex; align-items: center; min-block-size: 2.75rem; }
+.block-help h2 { margin-block: 2.5rem .5rem; scroll-margin-block-start: 1rem; }
+.ways h2 { margin: 0 0 .25rem; font-size: 1.15rem; line-height: 1.4; }
+.ways .actions { margin-block: .75rem 0; }
+.privacy-way { margin-block-start: 2rem; }
+.sr { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.legal { max-inline-size: 44rem; }
+.legal h2 { margin-block: 2rem .5rem; font-size: 1.35rem; }
+.next { margin-block: 1rem; padding: .25rem 1rem; border: 1px solid var(--line); border-radius: .7rem; }
+.next summary { min-block-size: 2.75rem; padding-block: .6rem; font-weight: 700; cursor: pointer; }

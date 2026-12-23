@@ -72,6 +72,14 @@ final class Page
         public readonly array $childPaths = [],
         public readonly bool $numberedVerses = false,
         public readonly ?string $openingBasmala = null,
+        /** @var ?array{path: string, width: int, height: int} The picture shown when the page is shared. */
+        public readonly ?array $image = null,
+        /** @var list<array> Sections of a page made in the dashboard (Blocks). */
+        public readonly array $blocks = [],
+        /** The title search engines show, when it is not the page's own. */
+        public readonly ?string $headTitle = null,
+        /** @var array<string, mixed> More of the page's own structured data; every value is visible on the page or published elsewhere on the site. */
+        public readonly array $facts = [],
     ) {
     }
 }

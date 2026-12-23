@@ -3,10 +3,12 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart' as foundation;
-import 'package:flutter/services.dart' show MethodChannel;
+import 'package:flutter/services.dart'
+    show Clipboard, ClipboardData, MethodChannel;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/content/managed_library.dart';
 import '../../core/localization/l10n_extension.dart';
@@ -21,6 +23,21 @@ const _feedbackImages = MethodChannel('madar/feedback-image');
 enum FeedbackKind { problem, suggestion }
 
 enum FeedbackResult { sent, tooMany, failed }
+
+/// The follow-up number and secret code of a message, when the server gives
+/// them. They are shown once and kept nowhere: not here and, for the code, not
+/// on the server.
+typedef FeedbackTicket = ({String ref, String code});
+
+/// Where a sender follows a message, without an account. The number goes after
+/// the #, which is not sent to the server; the code is typed there.
+Uri feedbackFollowPage(String ref, {required bool arabic}) => Uri(
+  scheme: 'https',
+  host: 'quran.abdulrahmanalsaeed.com',
+  path: '/admin/',
+  queryParameters: {'support': '1', if (!arabic) 'lang': 'en'},
+  fragment: ref,
+);
 
 /// Sends a report or suggestion to the dashboard, which keeps it and
 /// emails it to the owner. Only user-entered information, an explicitly
@@ -39,6 +56,7 @@ class FeedbackApi {
     required String message,
     String contact = '',
     Uint8List? image,
+    void Function(FeedbackTicket ticket)? onTicket,
   }) async {
     final tooLarge = image != null && image.length > _maxFeedbackImageBytes;
     if (tooLarge || image?.isEmpty == true) {
@@ -65,6 +83,10 @@ class FeedbackApi {
           return FeedbackResult.failed;
         }
       }
+      if (response.statusCode == 201) {
+        final ticket = _ticket(response.body);
+        if (ticket != null) onTicket?.call(ticket);
+      }
       return switch (response.statusCode) {
         201 || 200 => FeedbackResult.sent,
         429 => FeedbackResult.tooMany,
@@ -73,6 +95,21 @@ class FeedbackApi {
     } on Object {
       return FeedbackResult.failed;
     }
+  }
+
+  /// An older server answers without them; the message has still arrived.
+  static FeedbackTicket? _ticket(String body) {
+    try {
+      final receipt = jsonDecode(body);
+      if (receipt case {'ref': final String ref, 'code': final String code}
+          when RegExp(r'^[A-Z0-9-]{6,20}$').hasMatch(ref) &&
+              RegExp(r'^[A-Z0-9]{8,30}$').hasMatch(code)) {
+        return (ref: ref, code: code);
+      }
+    } on FormatException {
+      return null;
+    }
+    return null;
   }
 }
 
@@ -96,6 +133,7 @@ class _FeedbackScreenState extends ConsumerState<FeedbackScreen> {
   final _message = TextEditingController();
   final _contact = TextEditingController();
   FeedbackKind _kind = FeedbackKind.problem;
+  FeedbackTicket? _ticket;
   bool _sending = false;
   bool _sent = false;
   bool _picking = false;
@@ -154,6 +192,7 @@ class _FeedbackScreenState extends ConsumerState<FeedbackScreen> {
           message: _message.text,
           contact: _contact.text,
           image: _image,
+          onTicket: (ticket) => _ticket = ticket,
         );
     if (!mounted) return;
     setState(() {
@@ -241,6 +280,8 @@ class _FeedbackScreenState extends ConsumerState<FeedbackScreen> {
                           style: theme.textTheme.titleLarge,
                         ),
                         const SizedBox(height: AppSpacing.lg),
+                        if (_ticket case final ticket?)
+                          _TicketCard(ticket: ticket, arabic: _ar),
                         FilledButton(
                           onPressed: () => Navigator.of(context).maybePop(),
                           child: Text(l10n.feedbackDone),
@@ -327,6 +368,71 @@ class _FeedbackScreenState extends ConsumerState<FeedbackScreen> {
           ],
         ),
       ),
+    );
+  }
+}
+
+class _TicketCard extends StatelessWidget {
+  const _TicketCard({required this.ticket, required this.arabic});
+
+  final FeedbackTicket ticket;
+  final bool arabic;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final number = arabic ? 'رقم المتابعة' : 'Follow-up number';
+    final code = arabic ? 'الرمز السري' : 'Secret code';
+    Widget line(String label, String value) => Column(
+      children: [
+        Text(label, style: theme.textTheme.bodySmall),
+        SelectableText(
+          value,
+          textDirection: TextDirection.ltr,
+          textAlign: TextAlign.center,
+          style: theme.textTheme.titleMedium,
+        ),
+        const SizedBox(height: AppSpacing.md),
+      ],
+    );
+    return Column(
+      key: const Key('feedback-ticket'),
+      children: [
+        line(number, ticket.ref),
+        line(code, ticket.code),
+        Text(
+          arabic
+              ? 'احفظهما الآن لتتابع رسالتك وترى الرد، من غير حساب. لن يظهرا مرة أخرى.'
+              : 'Keep both now to follow your message and see the reply, without an account. They are not shown again.',
+          textAlign: TextAlign.center,
+        ),
+        const SizedBox(height: AppSpacing.md),
+        OutlinedButton.icon(
+          key: const Key('feedback-ticket-copy'),
+          onPressed: () async {
+            final messenger = ScaffoldMessenger.of(context);
+            await Clipboard.setData(
+              ClipboardData(
+                text: '$number: ${ticket.ref}\n$code: ${ticket.code}',
+              ),
+            );
+            messenger.showSnackBar(
+              SnackBar(content: Text(arabic ? 'نُسخا' : 'Copied')),
+            );
+          },
+          icon: const Icon(Icons.copy_outlined),
+          label: Text(arabic ? 'انسخ الاثنين' : 'Copy both'),
+        ),
+        TextButton.icon(
+          onPressed: () => launchUrl(
+            feedbackFollowPage(ticket.ref, arabic: arabic),
+            mode: LaunchMode.externalApplication,
+          ),
+          icon: const Icon(Icons.open_in_new),
+          label: Text(arabic ? 'صفحة المتابعة' : 'Follow-up page'),
+        ),
+        const SizedBox(height: AppSpacing.lg),
+      ],
     );
   }
 }

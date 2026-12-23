@@ -8,6 +8,8 @@ declare(strict_types=1);
  * and a salted hash of their address for rate limiting.
  */
 
+require_once __DIR__ . '/support.php';
+
 const REPORT_KINDS = ['problem' => 'مشكلة', 'suggestion' => 'اقتراح'];
 const REPORT_HOURLY_PER_SENDER = 5;
 const REPORT_DAILY_TOTAL = 300;
@@ -79,14 +81,14 @@ function validateReportImage(mixed $encoded): array
     return [$info['mime'], $encoded];
 }
 
-/** POST ?report=1 with JSON {kind, message, contact?, app?, image?}. */
+/** POST ?report=1 with JSON {kind, message, contact?, app?, image?}. With M6 the answer also has the follow-up number and code. */
 function receiveReport(PDO $db): never
 {
     header('Content-Type: application/json; charset=utf-8');
     header('Cache-Control: no-store');
-    $respond = static function (int $status, string $message, bool $image = false): never {
+    $respond = static function (int $status, string $message, bool $image = false, array $ticket = []): never {
         http_response_code($status);
-        echo encode(['ok' => $status < 300, 'message' => $message, 'image' => $image]);
+        echo encode(['ok' => $status < 300, 'message' => $message, 'image' => $image] + $ticket);
         exit;
     };
     if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
@@ -125,7 +127,9 @@ function receiveReport(PDO $db): never
     }
     $sender = reportSender();
     $now = time();
-    $saved = locked($db, static function () use ($db, $kind, $message, $contact, $app, $sender, $now, $image): bool {
+    $ticket = [];
+    if (supportEnabled()) supportTables($db);
+    $saved = locked($db, static function () use ($db, $kind, $message, $contact, $app, $sender, $now, $image, &$ticket): bool {
         $recent = $db->prepare('SELECT COUNT(*) FROM reports WHERE sender = ? AND at > ?');
         $recent->execute([$sender, $now - 3600]);
         $today = $db->prepare('SELECT COUNT(*) FROM reports WHERE at > ?');
@@ -142,8 +146,12 @@ function receiveReport(PDO $db): never
         }
         $db->prepare('INSERT INTO reports (at, kind, message, contact, app, sender) VALUES (?, ?, ?, ?, ?, ?)')
             ->execute([$now, $kind, $message, $contact, $app, $sender]);
+        $id = (int) $db->lastInsertId();
+        if (supportEnabled()) {
+            $ticket = supportOpen($db, $id, $message, true, 'new', $now);
+            $ticket['ref'] = supportRef($ticket['ref']);
+        }
         if ($image !== null) {
-            $id = (int) $db->lastInsertId();
             $db->prepare('INSERT INTO report_images (report, mime, data) VALUES (?, ?, ?)')
                 ->execute([$id, $image[0], $image[1]]);
         }
@@ -153,7 +161,7 @@ function receiveReport(PDO $db): never
         $respond(429, 'too many reports');
     }
     mailReport($db, $kind, $message, $contact, $app);
-    $respond(201, 'received', $image !== null);
+    $respond(201, 'received', $image !== null, $ticket);
 }
 
 function mailReport(PDO $db, string $kind, string $message, string $contact, string $app): void
@@ -232,6 +240,7 @@ function changeReports(PDO $db, string $action): string
         locked($db, static function () use ($db, $id): void {
             $db->prepare('DELETE FROM report_images WHERE report = ?')->execute([$id]);
             $db->prepare('DELETE FROM reports WHERE id = ?')->execute([$id]);
+            if ($db->query("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'support_tickets'")->fetchColumn() !== false) supportForget($db, $id);
         });
         return 'حُذف البلاغ.';
     }

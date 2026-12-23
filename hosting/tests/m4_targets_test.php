@@ -19,8 +19,12 @@ $issue = static fn (array $renderer) => m4PreviewIssue($db, 'user:1', ($renderer
 
 // Every registered target is honest: no server page claims layout, nobody claims "proven" without a proof list, and the proof files exist.
 $root = dirname(__DIR__, 2);
+// The website's own pages are the one exception: this server is what draws them for visitors too (site_http_test.php compares the two, letter by letter).
+$ownPages = ['site-page/1'];
 foreach (m4PreviewTargets() as $id => $target) {
-    mt(($target['claims']['layout'] ?? '') === 'not-claimed', "$id does not claim layout parity from a server page");
+    $own = in_array($id, $ownPages, true);
+    mt(($target['kind'] ?? '') === ($own ? 'public-page' : ''), "$id: only the website's pages are called pages of this server");
+    mt($own || ($target['claims']['layout'] ?? '') === 'not-claimed', "$id does not claim layout parity from a server page");
     foreach ($target['claims'] as $claim => $state) {
         mt(in_array($claim, M4_CLAIMS, true) && in_array($state, ['proven', 'partial', 'not-claimed'], true), "$id: $claim has a known state");
         if ($state === 'proven' || $state === 'partial') mt(!empty($target['proof'][$claim]), "$id: $claim is claimed with a proof");
@@ -30,7 +34,7 @@ foreach (m4PreviewTargets() as $id => $target) {
         mt(is_file($path), "$id: the proof of $claim exists: $file");
     }
     $descriptor = m4PreviewRendererDescriptor($id);
-    mt($descriptor['kind'] === 'server-simulation' && $descriptor['flutterParity'] === 'not-claimed', "$id says it is a server simulation");
+    mt($own ? $descriptor['kind'] === 'public-page' && $descriptor['flutterParity'] === 'not-applicable' : $descriptor['kind'] === 'server-simulation' && $descriptor['flutterParity'] === 'not-claimed', "$id says what it is");
 }
 
 // An unregistered renderer cannot get a confirmation, however it is spelled.
@@ -116,10 +120,10 @@ mt(m4PreviewIssue($db, 'user:1', 'journeys.control', 'apply:x', 'publish', ['ren
 // The table the owner reads is generated from the policy: one row per action, no gaps.
 $rows = m4PreviewActionTable();
 mt(count($rows) === count($policy) && count(array_filter($rows, fn ($r) => $r['type'] === '' || $r['proves'] === '' || $r['remaining'] === '')) === 0, 'the action table has one complete row per action');
-mt(count($registeredDomains) === 21, 'twenty-one domains are registered: screens (M5-06), campaigns (M5-05), scheduled publication (M5-04), the media centre (M5-02), the curriculum builder (M4-10), fiqh, hadith, tafsir, relationships, lesson attachments, notifications (M4-09), lifecycle, curriculum, assessment, certificate, journeys control, journeys lesson, library content, library article, library story, review queue');
+mt(count($registeredDomains) === 23, 'twenty-three domains are registered: the notification centre (M6-06), the website (M6-01), screens (M5-06), campaigns (M5-05), scheduled publication (M5-04), the media centre (M5-02), the curriculum builder (M4-10), fiqh, hadith, tafsir, relationships, lesson attachments, notifications (M4-09), lifecycle, curriculum, assessment, certificate, journeys control, journeys lesson, library content, library article, library story, review queue');
 // ---- M4-R05 item 5: one list of what waits for a compatible app release; every guard names a proof that exists.
 $needs = m4ReleaseNeeds();
-mt(array_column($needs, 'id') === ['optional-units', 'academy-catalog', 'certificate-template', 'progression-prerequisites', 'attempt-limits', 'episode-order', 'series-covers', 'series-aliases', 'single-language-articles', 'hadith-provider-choice', 'quran-edition-availability', 'quran-new-edition', 'quran-audio-sources', 'reciter-details', 'translation-catalog', 'quran-font-activation', 'signed-font-bundles', 'reader-defaults', 'regional-prayer-defaults', 'qibla-guidance', 'calendar-overrides', 'zakat-presets', 'tasbih-khatma-defaults', 'layout-preview'], 'the release-needs list names every capability (batches 04 to 11)');
+mt(array_column($needs, 'id') === ['optional-units', 'academy-catalog', 'certificate-template', 'progression-prerequisites', 'attempt-limits', 'episode-order', 'series-covers', 'series-aliases', 'single-language-articles', 'hadith-provider-choice', 'quran-edition-availability', 'quran-new-edition', 'quran-audio-sources', 'reciter-details', 'translation-catalog', 'quran-font-activation', 'signed-font-bundles', 'reader-defaults', 'regional-prayer-defaults', 'qibla-guidance', 'reminder-defaults', 'calendar-overrides', 'zakat-presets', 'tasbih-khatma-defaults', 'layout-preview'], 'the release-needs list names every capability (batches 04 to 11)');
 foreach ($needs as $need) {
     foreach (['capability', 'shippedToday', 'needs', 'guard', 'proof'] as $field) mt($need[$field] !== '', $need['id'] . " states $field");
     $path = str_starts_with($need['proof'], 'hosting/') ? $root . '/' . $need['proof'] : $root . '/apps/mobile/' . $need['proof'];

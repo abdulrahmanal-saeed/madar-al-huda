@@ -204,6 +204,9 @@ class _ReminderSyncState extends ConsumerState<ReminderSync> {
         : null;
     final l10n = context.l10n;
     final language = Localizations.localeOf(context).languageCode;
+    final lines = ref.watch(
+      libraryDefaultsProvider.select((d) => d.reminders.texts),
+    );
     final journeyVersion = settings.journeys
         ? ref.watch(journeyProgressVersionProvider)
         : null;
@@ -218,6 +221,7 @@ class _ReminderSyncState extends ConsumerState<ReminderSync> {
         : null;
     final signature = [
       settings.encode(),
+      '$lines',
       '$verseRefs',
       place?.point.latitude,
       place?.point.longitude,
@@ -274,7 +278,7 @@ class _ReminderSyncState extends ConsumerState<ReminderSync> {
               ? null
               : PrayerSchedule.zone(deviceZone),
           now: DateTime.now(),
-          texts: L10nReminderTexts(l10n, language),
+          texts: L10nReminderTexts(l10n, language, lines),
           duas: [
             for (final dua in dailyDuas)
               (
@@ -592,11 +596,19 @@ List<ReminderDua> remindersDuas(
 }
 
 class L10nReminderTexts implements ReminderTexts {
-  L10nReminderTexts(this.l10n, String language)
-    : _number = decimalFormat(language).format,
-      separator = labelSeparator(language);
+  L10nReminderTexts(this.l10n, this._language, [this._lines = const {}])
+    : _number = decimalFormat(_language).format,
+      separator = labelSeparator(_language);
 
   final AppLocalizations l10n;
+  final String _language;
+
+  /// The owner's wording of the second line (`library.defaults.reminders`).
+  final Map<String, ({String ar, String en})> _lines;
+  String _line(String key, String shipped) => switch (_lines[key]) {
+    final line? => _language == 'ar' ? line.ar : line.en,
+    null => shipped,
+  };
   final String Function(num) _number;
   @override
   final String separator;
@@ -606,18 +618,18 @@ class L10nReminderTexts implements ReminderTexts {
   @override
   String adhanTitle(String prayer) => l10n.reminderAdhanTitle(prayer);
   @override
-  String adhanBody(String prayer) => l10n.reminderPrayerBody;
+  String adhanBody(String prayer) => _line('adhan', l10n.reminderPrayerBody);
   @override
   String beforePrayerTitle(String prayer, int minutes) =>
       l10n.reminderBeforeTitle(prayer, _number(minutes));
   @override
   String beforeIqamaTitle(String prayer) => l10n.reminderIqamaTitle(prayer);
   @override
-  String get beforeIqamaBody => l10n.reminderIqamaBody;
+  String get beforeIqamaBody => _line('beforeIqama', l10n.reminderIqamaBody);
   @override
   String afterPrayerTitle(String prayer) => l10n.reminderAfterTitle(prayer);
   @override
-  String get afterPrayerBody => l10n.reminderAfterBody;
+  String get afterPrayerBody => _line('afterPrayer', l10n.reminderAfterBody);
   @override
   String get morningTitle => l10n.remindersMorning;
   @override
@@ -625,11 +637,11 @@ class L10nReminderTexts implements ReminderTexts {
   @override
   String get bedtimeTitle => l10n.remindersBedtime;
   @override
-  String get adhkarBody => l10n.reminderAdhkarBody;
+  String get adhkarBody => _line('adhkar', l10n.reminderAdhkarBody);
   @override
   String get kahfTitle => l10n.reminderKahfTitle;
   @override
-  String get kahfBody => l10n.reminderKahfBody;
+  String get kahfBody => _line('kahf', l10n.reminderKahfBody);
   @override
   String get duaTitle => l10n.reminderDuaTitle;
   @override

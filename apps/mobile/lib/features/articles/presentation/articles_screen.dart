@@ -20,11 +20,65 @@ import '../data/article_reading.dart';
 bool _ar(BuildContext context) =>
     Localizations.localeOf(context).languageCode == 'ar';
 
-class ArticlesScreen extends ConsumerWidget {
-  const ArticlesScreen({super.key});
+class ArticlesScreen extends ConsumerStatefulWidget {
+  const ArticlesScreen({this.articleId, this.opened, super.key});
+
+  /// The article a link or a notification asked for. When it is gone, the
+  /// list says so and stays.
+  final String? articleId;
+
+  /// Changes each time a link is opened, so the same one opens again.
+  final Object? opened;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<ArticlesScreen> createState() => _ArticlesScreenState();
+}
+
+class _ArticlesScreenState extends ConsumerState<ArticlesScreen> {
+  (String?, Object?)? _done;
+
+  void _openAsked(ArticleCatalog catalog) {
+    final asked = (widget.articleId, widget.opened);
+    if (widget.articleId == null || _done == asked) return;
+    _done = asked;
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted) return;
+      // An article read before this one was asked for would cover the answer.
+      final here = ModalRoute.of(context);
+      Navigator.of(context).popUntil((route) => route == here || route.isFirst);
+      ArticleRecord? find(ArticleCatalog from) => from.articles
+          .where((row) => row['id'] == widget.articleId)
+          .firstOrNull;
+      var from = catalog;
+      var article = find(from);
+      if (article == null) {
+        // It may be newer than the copy on this phone.
+        ref.invalidate(articleCatalogProvider);
+        try {
+          final fresh = await ref.read(articleCatalogProvider.future);
+          if (!mounted) return;
+          from = fresh?.inLanguage(_ar(context)) ?? from;
+          article = find(from);
+        } on Object {
+          // Offline: what is here is what there is.
+        }
+      }
+      if (!mounted || _done != asked) return;
+      if (article != null) return _openArticle(context, from, article);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            _ar(context)
+                ? 'هذا المقال غير متاح الآن. هذه بقية المقالات.'
+                : 'This article is not available now. Here are the others.',
+          ),
+        ),
+      );
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
     if (!managedReleaseEnabled) {
       return const SectionDetailScaffold(section: AppSection.articles);
     }
@@ -39,6 +93,7 @@ class ArticlesScreen extends ConsumerWidget {
     if (catalog == null) {
       return const SectionDetailScaffold(section: AppSection.articles);
     }
+    _openAsked(catalog);
     return _ArticleList(
       catalog: catalog,
       onRefresh: () async {

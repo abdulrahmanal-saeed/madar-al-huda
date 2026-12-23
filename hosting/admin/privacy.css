@@ -36,3 +36,10 @@ button { background:var(--coral); border-color:transparent; color:var(--madar-co
 button:enabled:hover { background:#ffa28d; }
 button:disabled { opacity:.65; cursor:default; }
 footer { text-align:center; color:var(--muted); padding:0 1rem 2rem; }
+.next { border:1px solid var(--line); border-radius:12px; padding:.5rem 1rem; margin-block:1rem; }
+.next summary { padding-block:.5rem; font-weight:700; cursor:pointer; }
+/* M6-07: the page where a sender follows a request. */
+[hidden] { display:none !important; }
+#ticket-lines small { color:var(--muted); }
+#ticket-lines .line { white-space:pre-wrap; }
+#ticket:focus { outline:none; }

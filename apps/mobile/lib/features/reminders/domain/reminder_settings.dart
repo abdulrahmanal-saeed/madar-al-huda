@@ -97,6 +97,22 @@ class ReminderSettings {
     );
   }
 
+  /// What a user who never saved a reminder setting starts with: the owner's
+  /// [times] where they fit. Only times are read, so nothing here can turn a
+  /// reminder on.
+  factory ReminderSettings.starting(Map<String, int> times) =>
+      ReminderSettings.fromJson({
+        for (final key in const [
+          'beforePrayerMinutes',
+          'bedtimeMinutes',
+          'wirdMinutes',
+          'journeyMinutes',
+          'quietStartMinutes',
+          'quietEndMinutes',
+        ])
+          key: ?times[key],
+      });
+
   static ReminderSettings decode(String? raw) {
     if (raw == null) return const ReminderSettings();
     try {

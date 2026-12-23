@@ -7,11 +7,13 @@ import '../../../core/localization/numbers.dart';
 import '../../../core/routing/app_routes.dart';
 import '../../../core/theme/app_look.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../../core/widgets/madar_loader.dart';
 import '../../../core/widgets/madar_surfaces.dart';
 import '../../../core/widgets/responsive_content.dart';
 import '../../tafsir_journey/domain/tafsir_journey_policy.dart';
 import '../../tafsir_journey/presentation/journey_design.dart';
 import '../application/journeys_catalog.dart';
+import '../data/remote_journeys.dart';
 import '../domain/journey_definition.dart';
 import '../domain/journey_enrollment.dart';
 import 'journey_calendar_labels.dart';
@@ -868,23 +870,58 @@ class JourneysScreen extends ConsumerWidget {
 
 /// The address of a journey that is not available. A journey that is
 /// available never shows this page: its address opens the journey itself.
-class JourneyScreen extends StatelessWidget {
+class JourneyScreen extends ConsumerWidget {
   const JourneyScreen({required this.journeyId, super.key});
 
   final String journeyId;
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text(journeysTitle(context))),
-    body: Center(
-      child: Text(
-        journeyCopy(
-          context,
-          'هذه الرحلة غير متاحة.',
-          'This journey is not available.',
-        ),
-        key: const ValueKey('journey-missing'),
+  Widget build(BuildContext context, WidgetRef ref) {
+    // A notification can start the app here, before the journeys are read.
+    final route = journeyEntryRoute(
+      ref.watch(journeyCatalogProvider),
+      journeyId,
+    );
+    // It also lies under the pages of its sessions, which it must not close.
+    final onTop = ModalRoute.isCurrentOf(context) ?? true;
+    if (route != null && onTop) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (context.mounted) GoRouter.maybeOf(context)?.go(route);
+      });
+    }
+    final waiting =
+        route != null ||
+        (journeysHomeEnabled && ref.watch(remoteJourneysProvider).isLoading);
+    return Scaffold(
+      appBar: AppBar(title: Text(journeysTitle(context))),
+      body: Center(
+        child: waiting
+            ? const MadarLoader()
+            : Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    journeyCopy(
+                      context,
+                      'هذه الرحلة غير متاحة.',
+                      'This journey is not available.',
+                    ),
+                    key: const ValueKey('journey-missing'),
+                  ),
+                  const SizedBox(height: AppSpacing.lg),
+                  FilledButton(
+                    onPressed: () => context.go(
+                      journeysHomeEnabled ? AppRoutes.journeys : AppRoutes.home,
+                    ),
+                    child: Text(
+                      journeysHomeEnabled
+                          ? journeyCopy(context, 'كل الرحلات', 'All journeys')
+                          : journeyCopy(context, 'الرئيسية', 'Home'),
+                    ),
+                  ),
+                ],
+              ),
       ),
-    ),
-  );
+    );
+  }
 }

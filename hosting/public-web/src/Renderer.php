@@ -5,7 +5,7 @@ namespace Madar\PublicWeb;
 
 final class Renderer
 {
-    public function __construct(private readonly Seo $seo)
+    public function __construct(private readonly Seo $seo, private readonly ?Site $site = null)
     {
     }
 
@@ -14,7 +14,7 @@ final class Renderer
         $page = $resolved->page;
         $meta = $this->seo->metadata($resolved);
         $ar = $meta['language'] === 'ar';
-        $brand = $ar ? 'مدار الهدى' : 'Madar Al-Huda';
+        $brand = $this->site?->brand($meta['language']) ?? Site::BRAND[$meta['language']];
         $home = '/' . $meta['language'] . '/';
         $escape = self::escape(...);
 
@@ -26,6 +26,11 @@ final class Renderer
                 $switcher = '<a lang="' . $escape($locale) . '" hreflang="' . $escape($locale) . '" href="'
                     . $escape(substr($url, strlen(Seo::ORIGIN))) . '">' . ($locale === 'ar' ? 'العربية' : 'English') . '</a>';
             }
+        }
+
+        if ($this->site !== null && $page->path === $home) {
+            // The bare address sends each visitor to a language.
+            $alternates[] = '<link rel="alternate" hreflang="x-default" href="' . Seo::ORIGIN . '/">';
         }
 
         $paragraphs = $this->paragraphs($page, $ar);
@@ -65,16 +70,29 @@ final class Renderer
                 'alternateName' => 'مدار الهدى',
                 'url' => Seo::ORIGIN . '/',
                 'inLanguage' => PublicPath::LOCALES,
-            ];
+            ] + ($this->site === null ? [] : ['publisher' => ['@id' => Seo::ORIGIN . '/#organization']]);
+            if ($this->site !== null) {
+                $schema[] = $this->site->organization();
+            }
         }
         unset($schema[0]['@context']);
         $json = json_encode(['@context' => 'https://schema.org', '@graph' => $schema],
             JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG);
-        $links = $page->path === $home ? $this->hubLinks($ar) : '';
-        $socialImage = $page->path === $home
-            ? '<meta property="og:image" content="' . Seo::ORIGIN . '/madar-web/mark.png">'
-                . '<meta name="twitter:image" content="' . Seo::ORIGIN . '/madar-web/mark.png">'
-            : '';
+        $links = $page->path === $home && $page->blocks === [] ? $this->hubLinks($ar) : '';
+        $identity = $this->site?->identity();
+        $share = $page->image ?? $identity['share'] ?? null;
+        $socialImage = '';
+        if ($share !== null || $page->path === $home) {
+            $url = Seo::ORIGIN . $escape($share['path'] ?? '/madar-web/mark.png');
+            $socialImage = '<meta property="og:image" content="' . $url . '">'
+                . ($share === null ? '' : '<meta property="og:image:width" content="' . (int) $share['width'] . '"><meta property="og:image:height" content="' . (int) $share['height'] . '">')
+                . '<meta name="twitter:image" content="' . $url . '">';
+        }
+        // A wide picture gets the wide card; a small mark stays beside the text.
+        $card = $share !== null && $share['width'] >= 600 ? 'summary_large_image' : 'summary';
+        $icon = $escape($identity['favicon']['path'] ?? '/madar-web/mark.png');
+        $theme = $identity === null ? '' : "\n  " . '<meta name="theme-color" content="' . $escape($identity['theme']) . '">';
+        $logo = self::logo($identity);
         $alternateHead = implode("\n  ", $alternates);
         $language = $escape($meta['language']);
         $direction = $escape($meta['direction']);
@@ -84,9 +102,26 @@ final class Renderer
         $headline = $escape($page->title);
         $robots = $meta['indexable'] ? 'index,follow' : 'noindex,follow';
         $navLabel = $ar ? 'روابط الموقع' : 'Site navigation';
+        $footerLabel = $ar ? 'روابط أسفل الصفحة' : 'Footer links';
         $browserLabel = $ar ? 'افتح التطبيق في المتصفح' : 'Open the web app';
         $privacyLabel = $ar ? 'سياسة الخصوصية' : 'Privacy policy';
         $skip = $ar ? 'انتقل إلى المحتوى' : 'Skip to content';
+        $version = $this->site === null || $this->site->assetVersion === '' ? '' : '?v=' . $escape($this->site->assetVersion);
+        $menu = $this->menu('header', $meta['language'], $page->path) ?? '<a href="/home">' . $browserLabel . '</a>';
+        $footer = $this->menu('footer', $meta['language'], $page->path) ?? '';
+        // The privacy policy is reachable from every page, whatever the footer holds.
+        if (!str_contains($footer, 'href="/privacy/"')) {
+            $footer .= '<a href="/privacy/">' . $privacyLabel . '</a>';
+        }
+        $terms = $this->site?->href('site:/terms/', $meta['language']);
+        if ($terms !== null && !str_contains($footer, 'href="' . $terms . '"')) {
+            $footer .= '<a href="' . $terms . '">' . ($ar ? 'شروط الاستخدام' : 'Terms of use') . '</a>';
+        }
+        $content = $page->blocks !== [] && $this->site !== null
+            ? '<main id="main" class="page" tabindex="-1">' . ($breadcrumbs === '' ? '' : '<div class="wrap crumbs">' . $breadcrumbs . '</div>')
+                . Blocks::html($page->blocks, $this->site, $meta['language'], $page->title) . '</main>'
+            : '<main id="main" class="wrap" tabindex="-1">' . $breadcrumbs . '<article><h1>' . $headline . '</h1><p class="intro">' . $description . '</p>'
+                . $dates . $paragraphs . $children . $references . '</article>' . $links . '</main>';
 
         return <<<HTML
 <!doctype html>
@@ -104,30 +139,53 @@ final class Renderer
   <meta property="og:description" content="$description">
   <meta property="og:url" content="$canonical">
   <meta property="og:site_name" content="$brand">
-  <meta name="twitter:card" content="summary">
+  <meta name="twitter:card" content="$card">
   <meta name="twitter:title" content="$title">
   <meta name="twitter:description" content="$description">
   $socialImage
-  <link rel="icon" href="/madar-web/mark.png">
+  <link rel="icon" href="$icon">$theme
   <link rel="stylesheet" href="/madar-web/brand.css">
-  <link rel="stylesheet" href="/madar-public/site.css">
+  <link rel="stylesheet" href="/madar-public/site.css$version">
   <script type="application/ld+json">$json</script>
 </head>
 <body>
   <a class="skip" href="#main">$skip</a>
   <header class="site-header wrap">
-    <a class="brand" href="$home"><img src="/madar-web/mark.png" width="44" height="44" alt=""><span>$brand</span></a>
-    <nav aria-label="$navLabel"><a href="/home">$browserLabel</a>$switcher</nav>
+    <a class="brand" href="$home">$logo<span>$brand</span></a>
+    <nav aria-label="$navLabel">$menu$switcher</nav>
   </header>
-  <main id="main" class="wrap" tabindex="-1">
-    $breadcrumbs
-    <article><h1>$headline</h1><p class="intro">$description</p>$dates$paragraphs$children$references</article>
-    $links
-  </main>
-  <footer class="wrap"><a href="/privacy/">$privacyLabel</a></footer>
+  $content
+  <footer class="wrap"><nav aria-label="$footerLabel">$footer</nav></footer>
 </body>
 </html>
 HTML;
+    }
+
+    private static function logo(?array $identity): string
+    {
+        [$light, $dark] = [$identity['logoLight'] ?? null, $identity['logoDark'] ?? null];
+        if ($light === null && $dark === null) {
+            return '<img src="/madar-web/mark.png" width="44" height="44" alt="">';
+        }
+        $light ??= $dark;
+        $height = 44;
+        return '<picture>' . ($dark === null || $dark['path'] === $light['path'] ? '' : '<source media="(prefers-color-scheme: dark)" srcset="' . self::escape($dark['path']) . '">')
+            . '<img class="own" src="' . self::escape($light['path']) . '" width="' . max(1, (int) round($light['width'] * $height / $light['height'])) . '" height="' . $height . '" alt=""></picture>';
+    }
+
+    /** The links of one menu, or null when the owner's menus are not there. */
+    private function menu(string $name, string $locale, string $current): ?string
+    {
+        $links = $this->site?->menu($name, $locale) ?? [];
+        if ($links === []) {
+            return null;
+        }
+        $html = '';
+        foreach ($links as $link) {
+            $html .= '<a' . ($link['button'] ? ' class="button button-main"' : '') . ' href="' . self::escape($link['href']) . '"'
+                . ($link['href'] === $current ? ' aria-current="page"' : '') . '>' . self::escape($link['label']) . '</a>';
+        }
+        return $html;
     }
 
     private function paragraphs(Page $page, bool $arabic): string

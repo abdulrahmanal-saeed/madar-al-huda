@@ -354,10 +354,16 @@ GoRouter buildAppRouter({
                     const HadithScreen(),
                   ),
                   _child(AppRoutes.fiqh, AppRoutes.library, const FiqhScreen()),
-                  _child(
-                    AppRoutes.articles,
-                    AppRoutes.library,
-                    const ArticlesScreen(),
+                  // `?id=` opens one article over the list; the list is what
+                  // stays when that article is gone.
+                  GoRoute(
+                    path: AppRoutes.articles.substring(
+                      AppRoutes.library.length + 1,
+                    ),
+                    builder: (_, state) => ArticlesScreen(
+                      articleId: state.uri.queryParameters['id'],
+                      opened: state.extra,
+                    ),
                   ),
                   _child(
                     AppRoutes.names,

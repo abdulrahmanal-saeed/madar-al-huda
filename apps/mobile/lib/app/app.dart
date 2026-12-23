@@ -157,6 +157,11 @@ class _MadarAppState extends ConsumerState<MadarApp> {
               )
             : child!;
         final synced = ContentNewsSync(
+          quiet: ref.watch(
+            reminderSettingsProvider.select(
+              (s) => (start: s.quietStartMinutes, end: s.quietEndMinutes),
+            ),
+          ),
           child: DeepLinks(
             child: AccountSyncRunner(
               child: ReminderSync(

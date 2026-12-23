@@ -189,6 +189,7 @@ final Set<String> storageAllowList = {
   exactAlarmAskedKey,
   lastRecitationKey,
   ContentNewsPreference.key,
+  ContentNewsMuted.key,
   TafsirPreference.key,
   TafsirWifiOnly.key,
   TafsirTextScale.key,

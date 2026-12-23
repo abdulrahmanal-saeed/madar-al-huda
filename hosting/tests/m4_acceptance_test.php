@@ -71,7 +71,7 @@ foreach ($matrix as $row) {
     ma($row['result'] === 'PASS' ? $row['limits'] !== '' : true, $row['req'] . ': even a plain PASS states its limit');
 }
 $unreferenced = array_values(array_diff($needsDeclared, array_keys($referenced)));
-ma($unreferenced === ['layout-preview'], 'every release need is waited for by some requirement, except the layout preview which belongs to no single one (' . implode(',', $unreferenced) . ')');
+ma($unreferenced === ['reminder-defaults', 'layout-preview'], 'every release need is waited for by some requirement, except the reminders of M6 (REQ-056) and the layout preview which belongs to no single one (' . implode(',', $unreferenced) . ')');
 $availability = array_column(m4AcceptanceAvailability(), null, 'id');
 ma(count($availability) === count($needsDeclared) && $availability['layout-preview']['status'] === 'not-verified' && $availability['optional-units']['status'] === 'app-release' && $availability['optional-units']['reqs'] === ['REQ-044'], 'the availability table follows the declared needs');
 // M4-14: the owner's list. Every line is a page the owner can open, tests that exist, and an honest "what is left".
@@ -94,7 +94,7 @@ foreach ($perArea as $area => $items) ma(count($items) === count(array_unique($i
 $adminIndex = (string) file_get_contents($root . '/hosting/admin/index.php');
 foreach (array_unique(array_column($ownerList, 'where')) as $where) ma(preg_match("/'" . $where . "' => '|sections\\['" . $where . "'\\]/", $adminIndex) === 1, "$where is a page of the dashboard");
 $namedNeeds = array_unique(array_merge(...array_column($ownerList, 'needs')));
-ma(array_values(array_diff(array_column(array_filter($needRows, static fn (array $n): bool => $n['reader'] !== '' && $n['id'] !== 'layout-preview'), 'id'), $namedNeeds)) === [], 'every capability the coming reader gained is on the list');
+ma(array_values(array_diff(array_column(array_filter($needRows, static fn (array $n): bool => $n['reader'] !== '' && $n['id'] !== 'layout-preview'), 'id'), $namedNeeds)) === ['reminder-defaults'], 'every capability the coming reader gained is on the list; the reminders are on the list of M6 (m6-acceptance.php, REQ-056)');
 $scenarios = m4AcceptanceScenarios();
 ma(array_column($scenarios, 'id') === ['M4-J1', 'M4-J2', 'M4-Q1', 'M4-Q2'], 'the four owner scenarios are recorded once, under their original requirements');
 foreach ($scenarios as $s) ma(file_exists($root . '/' . $s['proof']), $s['id'] . ': proof exists');

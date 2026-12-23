@@ -66,7 +66,8 @@ final class Seo
         $page = $resolved->page;
         $language = PublicPath::locale($page->path);
         $brand = $language === 'ar' ? 'مدار الهدى' : 'Madar Al-Huda';
-        $title = $page->title === $brand ? $brand : $page->title . ' · ' . $brand;
+        $name = $page->headTitle ?? $page->title;
+        $title = $name === $brand ? $brand : $name . ' · ' . $brand;
         $canonical = self::ORIGIN . $page->path;
         $schema = [
             '@context' => 'https://schema.org',
@@ -75,7 +76,7 @@ final class Seo
             'description' => $page->description,
             'url' => $canonical,
             'inLanguage' => $language,
-        ];
+        ] + ($resolved->type->schemaType === 'Article' ? ['headline' => $page->title] : []) + $page->facts;
         if ($page->publishedAt !== null) {
             $schema['datePublished'] = $page->publishedAt->format(DATE_ATOM);
         }
@@ -117,6 +118,18 @@ final class Seo
             }
         }
         return $links;
+    }
+
+    /** @param array<string, bool> $allowed crawlers that may train on the site; everyone else's search is open. A page kept out of search says so itself, so it is not named here. */
+    public static function robots(array $allowed): string
+    {
+        $body = "User-agent: *\nDisallow:\n";
+        foreach (['GPTBot', 'Google-Extended'] as $agent) {
+            if (($allowed[$agent] ?? false) !== true) {
+                $body .= "\nUser-agent: $agent\nDisallow: /\n";
+            }
+        }
+        return $body . "\nSitemap: " . self::ORIGIN . "/sitemap.xml\n";
     }
 
     public static function hasText(array $items): bool

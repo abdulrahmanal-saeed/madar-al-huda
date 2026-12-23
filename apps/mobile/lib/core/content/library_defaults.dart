@@ -51,6 +51,18 @@ int metalPriceAge(MetalPrice price, DateTime now) => DateTime.utc(
 bool metalPriceIsOld(MetalPrice price, DateTime now) =>
     metalPriceAge(price, now) > price.maxAgeDays;
 
+/// Where the reminders on the phone begin. There is no field that turns one
+/// on: only the user does.
+typedef ReminderDefaults = ({
+  /// By the names `ReminderSettings` saves them under, in minutes.
+  Map<String, int> times,
+
+  /// The notification's second line in the app's own words, by its key.
+  Map<String, ({String ar, String en})> texts,
+});
+
+const ReminderDefaults plainReminders = (times: {}, texts: {});
+
 class LibraryDefaults {
   const LibraryDefaults({
     this.fontSize,
@@ -63,6 +75,7 @@ class LibraryDefaults {
     this.qiblaAr = '',
     this.qiblaEn = '',
     this.calendar = plainCalendar,
+    this.reminders = plainReminders,
     this.silverNisab = false,
     this.gold,
     this.silver,
@@ -81,6 +94,7 @@ class LibraryDefaults {
   final String qiblaAr;
   final String qiblaEn;
   final CalendarRules calendar;
+  final ReminderDefaults reminders;
   final bool silverNisab;
   final MetalPrice? gold;
   final MetalPrice? silver;
@@ -130,6 +144,7 @@ class LibraryDefaults {
       qiblaAr: _string(qibla['guidanceAr']) ?? '',
       qiblaEn: _string(qibla['guidanceEn']) ?? '',
       calendar: _calendar(_map(defaults['calendar'])),
+      reminders: _reminders(_map(defaults['reminders'])),
       silverNisab: zakat['basis'] == 'silver',
       gold: _price(zakat['gold']),
       silver: _price(zakat['silver']),
@@ -138,6 +153,20 @@ class LibraryDefaults {
       khatmaPages: _whole(_map(fresh['khatma'])['pagesPerSession'], 1, 604),
     );
   }
+
+  static ReminderDefaults _reminders(Map<Object?, Object?> raw) => (
+    times: {
+      for (final MapEntry(:key, :value) in _map(raw['times']).entries)
+        '$key': ?_whole(value, 0, 24 * 60 - 1),
+    },
+    texts: {
+      for (final MapEntry(:key, :value) in _map(raw['texts']).entries)
+        if ((_string(_map(value)['ar']), _string(_map(value)['en']))
+            case (final String ar, final String en)
+            when ar.length <= 200 && en.length <= 200)
+          '$key': (ar: ar, en: en),
+    },
+  );
 
   static CalendarRules _calendar(Map<Object?, Object?> raw) => (
     adjust: _whole(raw['hijriAdjust'], -2, 2) ?? 0,
