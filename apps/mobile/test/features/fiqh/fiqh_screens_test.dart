@@ -8,7 +8,7 @@ import '../../helpers/pump_app.dart';
 
 Map<String, Object?> _pair(String ar, String en) => {'ar': ar, 'en': en};
 
-FiqhCatalog _catalog() => FiqhCatalog.decode({
+FiqhCatalog _catalog({Map<String, Object?>? summary}) => FiqhCatalog.decode({
   'schemaVersion': 1,
   'kind': 'published_fiqh',
   'disclaimer': _pair('بيانات اختبار فقط', 'Synthetic data only'),
@@ -26,7 +26,7 @@ FiqhCatalog _catalog() => FiqhCatalog.decode({
         'revision': 1,
         'status': 'published',
         'title': _pair('مسألة $id', 'Issue $id'),
-        'summary': _pair('ملخص', 'Summary of $id'),
+        'summary': summary ?? _pair('ملخص', 'Summary of $id'),
         'positions': {
           for (final school in fiqhSchools)
             school: {
@@ -73,6 +73,25 @@ void main() {
       expect(find.text('Ruling hanbali'), findsNothing);
     },
   );
+
+  testWidgets('a ruling with its own semicolon still shows as the four '
+      'schools', (tester) async {
+    await pumpMadarApp(
+      tester,
+      initialLocation: AppSection.fiqh.path,
+      fiqhCatalog: _catalog(
+        summary: _pair(
+          'الحنفي: لا ينقض؛ وللمباشرة تفصيل.؛ المالكي: ينقض.؛ '
+              'الشافعي: ينقض.؛ الحنبلي: ينقض.',
+          // Some published English summaries name the schools by their ids.
+          'hanafi: No; with details.; maliki: Yes.; shafii: Yes.; '
+              'hanbali: Yes.',
+        ),
+      ),
+    );
+    expect(find.text('No; with details.'), findsNWidgets(2));
+    expect(find.text('Shafi‘i'), findsNWidgets(2));
+  });
 
   test('article cards show a reading time and an excerpt', () {
     final article = {

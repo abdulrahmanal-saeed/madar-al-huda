@@ -1003,6 +1003,8 @@
   },
   "listeningDuasTitle": "Listen to duas",
   "@listeningDuasTitle": {"description": "Title of the supplication recordings library."},
+  "listeningDuasSubtitle": "Quran supplications, recited",
+  "@listeningDuasSubtitle": {"description":"Under the listening supplications row."},
   "homeDuaOfDay": "Dua of the day",
   "@homeDuaOfDay": {
     "description": "Dua of the day"
@@ -1940,6 +1942,10 @@
   "@namesImpact": {"description":"Detail heading."},
   "namesDua": "Supplication",
   "@namesDua": {"description":"Detail heading."},
+  "namesPosition": "Name {number} of {total}",
+  "@namesPosition": {"description":"Which name of how many, on its page.","placeholders":{"number":{"type":"String"},"total":{"type":"String"}}},
+  "namesCopied": "Copied",
+  "@namesCopied": {"description":"After copying the supplication."},
   "recitationResumeVerse": "Continue {surah} from verse {ayah}",
   "@recitationResumeVerse": {"description": "Resume button.", "placeholders": {"surah": {"type": "String"}, "ayah": {"type": "String"}}},
   "recitationResumeTime": "Continue {surah} from {time}",

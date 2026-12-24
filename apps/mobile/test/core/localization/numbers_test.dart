@@ -42,4 +42,15 @@ void main() {
     ];
     expect(offending, isEmpty);
   });
+
+  test('a narration letter is Arabic beside Arabic figures', () {
+    expect(localizedDigits('49a', 'ar'), '٤٩أ');
+    expect(
+      localizedDigits('صحيح مسلم: 2697b، 5e', 'ar'),
+      'صحيح مسلم: ٢٦٩٧ب، ٥هـ',
+    );
+    expect(localizedDigits('49a', 'en'), '49a');
+    // Only a single letter right after a figure is one.
+    expect(localizedDigits('3rd', 'ar'), '٣rd');
+  });
 }

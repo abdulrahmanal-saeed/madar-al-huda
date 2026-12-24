@@ -13,6 +13,7 @@ import 'app/first_run.dart';
 import 'app/season_look_sync.dart';
 import 'core/audio/audio_handler.dart';
 import 'core/audio/audio_playback.dart';
+import 'core/audio/audio_progress.dart';
 import 'core/auth/account_auth.dart';
 import 'core/auth/firebase_account_auth.dart';
 import 'core/config/m3_config_controller.dart';
@@ -40,6 +41,7 @@ import 'features/hadith/data/hadith_app_data.dart';
 import 'features/hadith/data/hadith_favorites.dart';
 import 'features/hadith/presentation/hadith_auto_download.dart';
 import 'features/journeys/data/journey_calendar_store.dart';
+import 'features/journeys/data/journey_text_scale.dart';
 import 'features/journeys/data/journeys_store.dart';
 import 'features/library/application/library_texts_sync.dart';
 import 'features/prayer/application/prayer_preferences.dart';
@@ -205,6 +207,8 @@ final Set<String> storageAllowList = {
   journeyProgressKey,
   journeysStorageKey,
   journeyCalendarStorageKey,
+  JourneyTextScale.key,
+  AudioProgress.key,
   m3ConfigCacheKeys.active,
   m3ConfigCacheKeys.previous,
   m3ConfigCacheKeys.meta,

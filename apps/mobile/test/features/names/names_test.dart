@@ -1,8 +1,10 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:madar_al_huda/core/localization/app_locales.dart';
 import 'package:madar_al_huda/core/routing/app_routes.dart';
 import 'package:madar_al_huda/features/names/names_screen.dart';
+import 'package:madar_al_huda/features/quran/data/mushaf_edition.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../helpers/pump_app.dart';
@@ -88,6 +90,40 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('name-detail-title')), findsOneWidget);
     expect(find.text('شرح تجريبي 2'), findsOneWidget);
+    expect(find.text('الاسم ٣ من ٣'), findsOneWidget);
+
+    // The last name has no next one; the one before it is a tap away.
+    expect(find.byKey(const Key('name-next')), findsNothing);
+    await tester.ensureVisible(find.byKey(const Key('name-previous')));
+    await tester.tap(find.byKey(const Key('name-previous')));
+    await tester.pumpAndSettle();
+    expect(find.text('شرح تجريبي 1'), findsOneWidget);
+    expect(find.text('الاسم ٢ من ٣'), findsOneWidget);
+  });
+
+  testWidgets('finds the verse an evidence cites in the Mushaf', (
+    tester,
+  ) async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    final surahs = (await tester.runAsync(
+      () => MushafEdition.load(rootBundle),
+    ))!.surahs;
+    ({int surah, int ayah, bool only})? cited(String text) =>
+        citedVerse(text, surahs);
+
+    expect(cited('الرحمن الرحيم (الفاتحة: 3)'), (
+      surah: 1,
+      ayah: 3,
+      only: true,
+    ));
+    expect(cited('وكان بالمؤمنين رحيما (الأحزاب: ٤٣).')?.surah, 33);
+    expect(cited('العلي العظيم (آل عمران: 26)')?.surah, 3);
+    expect(
+      cited('دليل المعنى لا الاسم: وتعز من تشاء (آل عمران: 26). مختلف فيه.'),
+      (surah: 3, ayah: 26, only: false),
+    );
+    expect(cited('إن الله هو الحكم (أبو داود: 4955، صححه الألباني)'), isNull);
+    expect(cited('الرحمن (الفاتحة: 99)'), isNull);
   });
 
   testWidgets('says the names are coming when none are published', (

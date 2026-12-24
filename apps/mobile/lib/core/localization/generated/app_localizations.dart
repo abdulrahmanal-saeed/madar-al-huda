@@ -1820,6 +1820,12 @@ abstract class AppLocalizations {
   /// **'Listen to duas'**
   String get listeningDuasTitle;
 
+  /// Under the listening supplications row.
+  ///
+  /// In en, this message translates to:
+  /// **'Quran supplications, recited'**
+  String get listeningDuasSubtitle;
+
   /// Dua of the day
   ///
   /// In en, this message translates to:
@@ -4177,6 +4183,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Supplication'**
   String get namesDua;
+
+  /// Which name of how many, on its page.
+  ///
+  /// In en, this message translates to:
+  /// **'Name {number} of {total}'**
+  String namesPosition(String number, String total);
+
+  /// After copying the supplication.
+  ///
+  /// In en, this message translates to:
+  /// **'Copied'**
+  String get namesCopied;
 
   /// Resume button.
   ///

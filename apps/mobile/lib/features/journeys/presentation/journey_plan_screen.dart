@@ -126,6 +126,29 @@ class JourneyPlanScreen extends ConsumerWidget {
     // What is listed under «Earlier days» is not listed again in its phase.
     final earlier = {for (final slot in catchUp) slot.id};
     final calendar = schedule.hijriYear != null;
+    // A long journey through the Qur'an folds every surah, short ones too.
+    final bySurah =
+        schedule.slots.length > 30 &&
+        schedule.slots.every((slot) => _surahOf(slot.id) != null);
+    final current = schedule.slots
+        .where(
+          (slot) =>
+              !earlier.contains(slot.id) &&
+              (slot.state == JourneySlotState.due ||
+                  slot.state == JourneySlotState.open),
+        )
+        .firstOrNull;
+    final phases = [
+      for (final (index, phase) in definition.phases.indexed)
+        (
+          index: index,
+          phase: phase,
+          slots: [
+            for (final slot in schedule.slots)
+              if (slot.phaseId == phase.id && !earlier.contains(slot.id)) slot,
+          ],
+        ),
+    ];
     return Scaffold(
       appBar: AppBar(title: Text(definition.title.of(language))),
       body: ListView(
@@ -158,22 +181,26 @@ class JourneyPlanScreen extends ConsumerWidget {
                   for (final slot in catchUp)
                     _SlotTile(journeyId: definition.id, slot: slot),
                 ],
-                for (final (index, phase) in definition.phases.indexed)
-                  if (schedule.slots.any(
-                    (slot) =>
-                        slot.phaseId == phase.id && !earlier.contains(slot.id),
-                  )) ...[
-                    const SizedBox(height: AppSpacing.lg),
-                    _Heading(journeyPhaseTitle(context, phase, index)),
-                    _PhaseSlots(
-                      journeyId: definition.id,
-                      slots: [
-                        for (final slot in schedule.slots)
-                          if (slot.phaseId == phase.id &&
-                              !earlier.contains(slot.id))
-                            slot,
-                      ],
-                    ),
+                for (final (:index, :phase, :slots) in phases)
+                  if (slots.isNotEmpty) ...[
+                    // A phase that is one surah is named by its fold; a
+                    // heading above it would say the name twice.
+                    if (bySurah && _isOneSurah(slots)) ...[
+                      if (phase == phases.first.phase)
+                        const SizedBox(height: AppSpacing.lg),
+                    ] else ...[
+                      const SizedBox(height: AppSpacing.lg),
+                      _Heading(journeyPhaseTitle(context, phase, index)),
+                    ],
+                    if (bySurah)
+                      _SurahFolds(
+                        journeyId: definition.id,
+                        slots: slots,
+                        current: current,
+                      )
+                    else
+                      for (final slot in slots)
+                        _SlotTile(journeyId: definition.id, slot: slot),
                   ],
                 if (calendar) ...[
                   const SizedBox(height: AppSpacing.lg),
@@ -192,44 +219,37 @@ class JourneyPlanScreen extends ConsumerWidget {
 /// as in «S002-05».
 final _surahSession = RegExp(r'^S(\d{3})-');
 
-/// A phase's sessions. A long one that follows the surahs folds under
-/// them, with the surah being read left open.
-class _PhaseSlots extends ConsumerWidget {
-  const _PhaseSlots({required this.journeyId, required this.slots});
+int? _surahOf(String session) {
+  final match = _surahSession.firstMatch(session);
+  final number = match == null ? 0 : int.parse(match[1]!);
+  return number < 1 || number > 114 ? null : number;
+}
+
+bool _isOneSurah(List<JourneySlot> slots) =>
+    slots.map((slot) => _surahOf(slot.id)).toSet().length == 1;
+
+/// The sessions of a phase folded under their surahs, with the surah being
+/// read left open.
+class _SurahFolds extends ConsumerWidget {
+  const _SurahFolds({
+    required this.journeyId,
+    required this.slots,
+    required this.current,
+  });
 
   final String journeyId;
   final List<JourneySlot> slots;
+  final JourneySlot? current;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final surahs = <int, List<JourneySlot>>{};
     for (final slot in slots) {
-      final match = _surahSession.firstMatch(slot.id);
-      final number = match == null ? 0 : int.parse(match[1]!);
-      if (number < 1 || number > 114) break;
-      (surahs[number] ??= []).add(slot);
-    }
-    final grouped =
-        slots.length > 30 &&
-        surahs.values.fold(0, (sum, list) => sum + list.length) == slots.length;
-    if (!grouped) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          for (final slot in slots) _SlotTile(journeyId: journeyId, slot: slot),
-        ],
-      );
+      (surahs[_surahOf(slot.id)!] ??= []).add(slot);
     }
     final language = _language(context);
     final number = decimalFormat(language).format;
     final edition = ref.watch(mushafEditionProvider).value;
-    final current = slots
-        .where(
-          (slot) =>
-              slot.state == JourneySlotState.due ||
-              slot.state == JourneySlotState.open,
-        )
-        .firstOrNull;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [

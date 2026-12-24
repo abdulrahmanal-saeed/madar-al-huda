@@ -19,9 +19,6 @@ import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/app_style.dart';
 import '../../../core/widgets/madar_loader.dart';
 import '../../../core/widgets/section_detail_scaffold.dart';
-import '../../tafsir_journey/data/journey_repository.dart';
-import '../../tafsir_journey/domain/journey_progress.dart';
-import '../../tafsir_journey/presentation/tafsir_journey_screen.dart';
 import '../../worship/data/daily_reading_plan.dart';
 import '../application/reading_preferences.dart';
 import '../data/chapter_reciters.dart';
@@ -759,8 +756,6 @@ class _ReaderState extends ConsumerState<_Reader> {
                     icon: const Icon(Icons.more_vert),
                     onSelected: (action) {
                       switch (action) {
-                        case 'tafsirJourney':
-                          context.push(AppRoutes.tafsirJourney);
                         case 'index':
                           _chooseIndex();
                         case 'search':
@@ -795,15 +790,6 @@ class _ReaderState extends ConsumerState<_Reader> {
                         ),
                       );
                       return [
-                        if ((journeyPreviewEnabled || journeyReleaseEnabled) &&
-                            ref
-                                .read(appSettingsProvider)
-                                .shows(AppFeature.journeys))
-                          item(
-                            'tafsirJourney',
-                            Icons.menu_book_outlined,
-                            journeyTitle(context),
-                          ),
                         item('index', Icons.list_alt, l10n.readerIndex),
                         item('search', Icons.search, l10n.searchTitle),
                         item('verse', Icons.tag, l10n.readerGoToVerse),

@@ -21,6 +21,7 @@ import 'journey_device_section.dart';
 import 'journey_sections.dart';
 
 const _ramadanJourneyId = 'ramadan-v2';
+const _storiesJourneyId = 'quran-stories';
 
 /// The card picture of [entry]: the owner's choice, then the one built in.
 ImageProvider? _cover(JourneyEntry entry) => switch (entry.cover) {
@@ -34,6 +35,7 @@ AssetImage? _bundledCover(String id) => switch (id) {
   _ramadanJourneyId => const AssetImage(
     'assets/brand/ramadan-journey-hero.webp',
   ),
+  _storiesJourneyId => const AssetImage('assets/brand/quran-stories-hero.webp'),
   _ => null,
 };
 

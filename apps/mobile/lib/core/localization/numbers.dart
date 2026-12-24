@@ -32,11 +32,33 @@ String joinLabels(String language, Iterable<String> parts) =>
 String labelSeparator(String language) =>
     numberLocale(language) == 'ar_EG' ? '، ' : ' · ';
 
-/// Replaces Latin digits in [text] with Arabic-Indic ones for Arabic.
+/// Replaces Latin digits in [text] with Arabic-Indic ones for Arabic, and
+/// the Latin letter that tells apart two narrations of one number («49a») with
+/// the Arabic one.
 String localizedDigits(String text, String language) =>
     numberLocale(language) == 'ar_EG'
-    ? text.replaceAllMapped(
-        RegExp('[0-9]'),
-        (match) => '٠١٢٣٤٥٦٧٨٩'[int.parse(match[0]!)],
-      )
+    ? text
+          .replaceAllMapped(
+            RegExp(r'(?<=[0-9])[a-k](?![A-Za-z0-9])'),
+            (match) => _narrationLetters[match[0]!.codeUnitAt(0) - 0x61],
+          )
+          .replaceAllMapped(
+            RegExp('[0-9]'),
+            (match) => '٠١٢٣٤٥٦٧٨٩'[int.parse(match[0]!)],
+          )
     : text;
+
+/// The letters in the Arabic counting order, for a, b, c and so on.
+const _narrationLetters = [
+  'أ',
+  'ب',
+  'ج',
+  'د',
+  'هـ',
+  'و',
+  'ز',
+  'ح',
+  'ط',
+  'ي',
+  'ك',
+];
