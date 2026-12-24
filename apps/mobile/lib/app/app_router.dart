@@ -247,7 +247,18 @@ GoRouter buildAppRouter({
               if (journeyPreviewEnabled || journeyReleaseEnabled)
                 GoRoute(
                   path: AppRoutes.tafsirJourney,
-                  builder: (_, _) => const TafsirJourneyScreen(),
+                  // The released lessons take the place of the built-in
+                  // units, for links and the reader's menu as well.
+                  builder: (_, _) => Consumer(
+                    builder: (_, ref, _) =>
+                        ref.watch(
+                          journeyCatalogProvider.select(
+                            (all) => all.any((e) => e.id == quranJourneyId),
+                          ),
+                        )
+                        ? const JourneyPlanScreen(journeyId: quranJourneyId)
+                        : const TafsirJourneyScreen(),
+                  ),
                 ),
             ],
           ),
