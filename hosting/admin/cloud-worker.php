@@ -6,6 +6,7 @@ $_SERVER['HTTP_HOST'] = 'quran.abdulrahmanalsaeed.com';
 $_SERVER['DOCUMENT_ROOT'] = dirname(__DIR__);
 require __DIR__ . '/storage.php';
 require __DIR__ . '/cloud-admin.php';
+require __DIR__ . '/backup-retention.php';
 $max = isset($argv[1]) ? max(1,min(50,(int)$argv[1])) : 1;
 $maxSeconds = isset($argv[2]) ? max(10,min(300,(int)$argv[2])) : 50;
 $schedule = in_array('--schedule',$argv,true);
@@ -22,7 +23,8 @@ try {
         if (!$batch) break;
         array_push($done,...$batch);
     }
-    echo json_encode(['ok'=>true,'done'=>$done,'count'=>count($done)],JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)."\n";
+    $kept = backupRetention($db);
+    echo json_encode(['ok'=>true,'done'=>$done,'count'=>count($done),'backups'=>$kept],JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)."\n";
 } catch (InvalidArgumentException $e) {
     echo json_encode(['ok'=>false,'message'=>cloudSafeErrorLabel($e->getMessage())],JSON_UNESCAPED_UNICODE)."\n";
     exit(2);

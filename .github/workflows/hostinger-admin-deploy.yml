@@ -119,6 +119,7 @@ jobs:
           php hosting/tests/admin_boot_test.php
           php hosting/tests/cloud_oauth_test.php
           php hosting/tests/cloud_migration_test.php
+          php hosting/tests/backup_retention_test.php
           php hosting/tests/hadith_review_scale_test.php
           php hosting/tests/hadith_admin_test.php
           php hosting/tests/hadith_direct_publication_test.php
@@ -258,9 +259,7 @@ jobs:
           ls -ln "$private"/library.sqlite3* 2>/dev/null | awk '{print $1, $5, $9}' | sed "s|$private/||" || true
           du -sk "$private"/* 2>/dev/null | sort -n | tail -12 | sed "s|$private/||" || true
           echo "deploy snapshots: $(find "$private/backups" -mindepth 1 -maxdepth 1 -type d -name 'admin-ci.*' | wc -l)"
-          # Historical snapshots may contain deleted content. Never prune unverified backups.
-          # Until an explicit verified-cloud retention policy exists, retain every deploy snapshot.
-          echo 'Automatic deploy snapshot pruning disabled (historical preservation).'
+          # Snapshots may contain deleted content: they go after 90 days, once this deployment has succeeded (backup-retention.php).
           du -sk "$private/backups" 2>/dev/null | sed "s|$private/||" || true
           df -P -k "$private" || true
           (quota -s 2>&1 || true) | head -5
@@ -448,5 +447,6 @@ jobs:
           check_json '?feed=library'
           echo 'Production fiqh schema and public-feed boundary verified.'
           trap - EXIT
+          php "$admin/backup-retention.php" "$private" || echo 'WARNING: some old backup copies were not removed.'
           echo "DEPLOYMENT SUCCESSFUL. Backup: ${backup##*/}"
           REMOTE
