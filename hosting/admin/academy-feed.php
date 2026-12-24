@@ -31,12 +31,14 @@ function academyPublishedBody(PDO $db, string $kind, string $id): ?array
     return academyRevisionBody($db, $kind, $id, (int) $item['published_revision']);
 }
 
-function academyPublicQuestion(array $body, int $revision): array
+function academyPublicQuestion(array $body, int $revision, bool $clean = true): array
 {
     $options = array_map(static fn (array $o): array => ['id' => $o['id'], 'text' => $o['text']], (array) ($body['options'] ?? []));
-    return academyCleanTree(array_filter(['id' => $body['id'], 'revision' => $revision, 'type' => $body['type'] ?? null,
+    $public = array_filter(['id' => $body['id'], 'revision' => $revision, 'type' => $body['type'] ?? null,
         'skill' => $body['skill'] ?? null, 'objective' => $body['objective'] ?? null,
-        'prompt' => $body['prompt'] ?? null, 'options' => $options], static fn (mixed $v): bool => $v !== null), []);
+        'prompt' => $body['prompt'] ?? null, 'options' => $options], static fn (mixed $v): bool => $v !== null);
+    // A lesson cleans its questions with the rest of its text, which needs every letter it cites still in place.
+    return $clean ? academyCleanTree($public, []) : $public;
 }
 
 function academyQuestionKey(array $body): array
@@ -112,13 +114,13 @@ function academyFeedLessonEntry(PDO $db, array $item): array
             $qItem = academyItem($db, 'question', $qid);
             $qBody = $qid === '' ? null : academyPublishedBody($db, 'question', $qid);
             if ($qBody === null || $qItem === null) continue;
-            $questions[] = academyPublicQuestion($qBody, (int) $qItem['published_revision']);
+            $questions[] = academyPublicQuestion($qBody, (int) $qItem['published_revision'], false);
             $keys[(string) $qid] = ['revision' => (int) $qItem['published_revision']] + academyQuestionKey($qBody);
         }
         $entry['quiz'] = ['id' => $quiz['id'], 'passMark' => $quiz['passMark'] ?? null, 'questions' => $questions];
     }
     // Authoring codes leave the text here, on the way out; the stored revisions keep them.
-    $ambiguous = academyAmbiguousNumbers($entry);
+    $ambiguous = academyAmbiguousNumbers([$entry, $keys]);
     return [academyCleanTree($entry, $ambiguous), academyCleanTree($keys, $ambiguous)];
 }
 

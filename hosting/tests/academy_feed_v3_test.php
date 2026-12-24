@@ -61,6 +61,17 @@ foreach ([academyV3Outline($db)['outline'], academyV3Track($db, 'FND', 'AQD', 0,
     afv(array_column($rows, 'title', 'id')['FND-AQD-02'] === ['ar' => 'عنوان', 'en' => 'Title'], 'listed titles are clean');
 }
 
+// A number the lesson and its quiz cite with different letters keeps both, so they stay two narrations.
+$save('question', ['prompt' => ['ar' => 'سؤال [مسلم، 8b].', 'en' => 'Q']] + $question('FND-PUR-01-Q01', 'O01', ['lesson_quiz']));
+$save('quiz', ['id' => 'FND-PUR-01-QUIZ', 'lessonId' => 'FND-PUR-01', 'questionIds' => ['FND-PUR-01-Q01'], 'questionCount' => 1, 'passMark' => 1]);
+$told = $lesson('FND-PUR-01', 'FND', 'PUR');
+$told['blocks'] = [['type' => 'paragraph', 'text' => ['ar' => 'نص [مسلم، 8a].', 'en' => 'Text.']]];
+academySave($db, 'lesson', $told, (int) academyItem($db, 'lesson', 'FND-PUR-01')['revision'], 'user:9');
+foreach (['question' => 'FND-PUR-01-Q01', 'quiz' => 'FND-PUR-01-QUIZ', 'lesson' => 'FND-PUR-01'] as $kind => $id) $publish($db, $owner, $kind, $id);
+$sent = academyV3Lesson($db, 'FND-PUR-01');
+afv($sent['lesson']['blocks'][0]['text']['ar'] === 'نص [مسلم، 8a].', 'lesson keeps its letter');
+afv($sent['quiz']['questions'][0]['prompt']['ar'] === 'سؤال [مسلم، 8b].', 'quiz keeps its letter');
+
 // ---- 1. The manifest is an index, not the content.
 $manifest = academyV3Manifest($db);
 afv($manifest['schema'] === 3 && $manifest['protocol'] === 3, 'protocol 3');
