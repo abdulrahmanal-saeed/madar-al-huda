@@ -137,9 +137,11 @@ $copy('m1', 'verified', $t0);
 mcheck($b($t0 + 3600)['code'] === 'disconnected' && $b($t0 + 90000)['code'] === 'backup_old' && $b($t0 + 90000)['state'] === 'degraded' && $b($t0 + 260000)['state'] === 'down', 'a copy grows old');
 $copy('m2', 'discovered', $t0);
 mcheck($b($t0 + 30000)['code'] === 'backup_blocked' && $b($t0 + 30000)['facts']['unfinished'] === 1, 'one unfinished copy holds up the next ones');
-mcheck(opsRead($db, 'storage', $t0)['code'] === 'limit_unknown' && opsRead($db, 'storage', $t0)['facts']['limit'] === null, 'the server’s free room is not the account’s');
+$room = 50 * 1073741824;
+mcheck(opsCheckStorage($db, $t0, 1073741824)['code'] === 'filling' && opsCheckStorage($db, $t0, 1048576)['code'] === 'full', 'a server that runs out of disk');
+mcheck(opsCheckStorage($db, $t0, $room)['code'] === 'limit_unknown' && opsCheckStorage($db, $t0, $room)['facts']['limit'] === null, 'the server’s free room is not the account’s');
 $used = opsRead($db, 'storage', $t0)['facts']['used'];
-foreach ([[$used * 10, 'healthy'], [(int) ($used * 1.1), 'degraded'], [$used, 'down']] as [$limit, $want]) { putenv("MADAR_HOSTING_QUOTA_BYTES=$limit"); $r = opsRead($db, 'storage', $t0); mcheck($r['state'] === $want || ($r['facts']['diskFree'] ?? PHP_INT_MAX) < 2147483648, "a limit of $limit: " . json_encode($r)); }
+foreach ([[$used * 10, 'healthy'], [(int) ($used * 1.1), 'degraded'], [$used, 'down']] as [$limit, $want]) { putenv("MADAR_HOSTING_QUOTA_BYTES=$limit"); $r = opsCheckStorage($db, $t0, $room); mcheck($r['state'] === $want, "a limit of $limit: " . json_encode($r)); }
 $real = time();
 $r = opsRead($db, 'files', $real);
 mcheck($r['code'] === 'scan_partial' && $r['state'] === 'unknown', 'a scan that could not reach one store does not say «healthy»');

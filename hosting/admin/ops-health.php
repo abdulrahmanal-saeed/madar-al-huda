@@ -146,10 +146,9 @@ function opsCheckSync(PDO $db, int $now, callable $fetch): array
     return opsReading($state, $code, $r[0] === 0 ? null : $r[2], $facts);
 }
 
-function opsCheckStorage(PDO $db, int $now): array
+function opsCheckStorage(PDO $db, int $now, ?int $free = null): array
 {
-    $free = @disk_free_space(storage());
-    $free = $free === false ? null : (int) $free;
+    if ($free === null) { $disk = @disk_free_space(storage()); $free = $disk === false ? null : (int) $disk; }
     $limit = filter_var(getenv('MADAR_HOSTING_QUOTA_BYTES'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) ?: null;
     $used = cloudDirStats(dirname(storage()))['bytes'];
     $facts = ['used' => $used, 'limit' => $limit, 'diskFree' => $free];
