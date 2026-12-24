@@ -7,7 +7,6 @@ import '../../../core/config/m3_runtime_scope.dart';
 import '../../../core/content/app_settings.dart'
     show AppFeature, appSettingsProvider;
 import '../../../core/content/content_news.dart';
-import '../../../core/diagnostics/error_log.dart';
 import '../../../core/localization/l10n_extension.dart';
 import '../../../core/platform/web_app.dart';
 import '../../../core/routing/app_routes.dart';
@@ -21,6 +20,7 @@ import '../application/settings_controller.dart';
 import '../domain/app_settings.dart';
 import 'settings_account.dart';
 import 'settings_updates.dart';
+import 'sources_screen.dart';
 
 /// Language, appearance, accessibility, guest-mode and about.
 class SettingsScreen extends ConsumerWidget {
@@ -206,13 +206,26 @@ class SettingsScreen extends ConsumerWidget {
                             trailing: const Icon(Icons.chevron_right),
                             onTap: () => context.push(AppRoutes.feedback),
                           ),
-                          const _Divider(),
-                          const ErrorReportTile(),
-                          const SettingsUpdates(),
+                          const SettingsUpdates(leading: _Divider()),
                           const _Divider(),
                           const ContentNewsTile(),
                           const _Divider(),
                           const PrivacyPolicyTile(),
+                          const _Divider(),
+                          ListTile(
+                            key: const ValueKey('settings-sources'),
+                            leading: const MadarRowIcon(
+                              Icons.library_books_outlined,
+                            ),
+                            title: Text(l10n.sourcesTitle),
+                            subtitle: Text(l10n.sourcesSubtitle),
+                            trailing: const Icon(Icons.chevron_right),
+                            onTap: () => Navigator.of(context).push(
+                              MaterialPageRoute<void>(
+                                builder: (_) => const SourcesScreen(),
+                              ),
+                            ),
+                          ),
                           const _Divider(),
                           ListTile(
                             leading: const MadarRowIcon(Icons.info_outline),
@@ -376,7 +389,7 @@ class _Segment extends StatelessWidget {
       button: true,
       selected: selected,
       child: Material(
-        color: selected ? scheme.primary : Colors.transparent,
+        color: selected ? scheme.primaryContainer : Colors.transparent,
         borderRadius: BorderRadius.circular(9),
         child: InkWell(
           borderRadius: BorderRadius.circular(9),
@@ -395,7 +408,9 @@ class _Segment extends StatelessWidget {
                 style: TextStyle(
                   fontSize: 13,
                   fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-                  color: selected ? scheme.onPrimary : scheme.onSurface,
+                  color: selected
+                      ? scheme.onPrimaryContainer
+                      : scheme.onSurface,
                 ),
               ),
             ),

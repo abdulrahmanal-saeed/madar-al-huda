@@ -14,10 +14,14 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/madar_surfaces.dart';
 import '../../../core/widgets/responsive_content.dart';
+import '../../journeys/application/journeys_catalog.dart';
+import '../../journeys/presentation/journeys_screens.dart';
 import '../../prayer/application/prayer_preferences.dart';
 import '../../prayer/domain/prayer_schedule.dart';
 import '../../quran/data/mushaf_edition.dart';
 import '../../worship/application/worship_location.dart';
+import '../../worship_log/application/worship_log_controller.dart';
+import '../../worship_log/domain/worship_log.dart';
 import '../domain/ramadan.dart';
 
 /// Ramadan days for the current location, or null outside Ramadan or
@@ -183,7 +187,18 @@ class _RamadanScreenState extends ConsumerState<RamadanScreen> {
             hijriAdjust: ref.watch(hijriAdjustProvider),
           )
         : null;
-    final highlight = MadarCategory.now.colors(theme.brightness).background;
+    final place = ref.watch(prayerPlaceProvider);
+    final hanafi = ref.watch(hanafiAsrProvider);
+    final next = upcoming == null || place == null
+        ? null
+        : imsakiya(
+            upcoming,
+            (noon) => PrayerSchedule.calculate(
+              place: place,
+              now: noon,
+              hanafi: hanafi,
+            ),
+          );
 
     return Scaffold(
       appBar: AppBar(title: Text(l10n.ramadanTitle)),
@@ -213,11 +228,45 @@ class _RamadanScreenState extends ConsumerState<RamadanScreen> {
                   ),
                   const SizedBox(height: AppSpacing.md),
                   if (upcoming != null)
-                    Text(
-                      l10n.ramadanNotNow(
-                        DateFormat.yMMMMd(language).format(upcoming.first),
+                    MadarHero(
+                      color: _night,
+                      child: Column(
+                        key: const ValueKey('ramadan-days-left'),
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            l10n.digits(
+                              l10n.ramadanDaysLeft(
+                                upcoming.first
+                                    .difference(
+                                      DateTime.utc(
+                                        now.year,
+                                        now.month,
+                                        now.day,
+                                      ),
+                                    )
+                                    .inDays,
+                              ),
+                            ),
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 26,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          const SizedBox(height: AppSpacing.xs),
+                          Text(
+                            l10n.ramadanNotNow(
+                              DateFormat.yMMMMd(language)
+                                  .format(upcoming.first),
+                            ),
+                            style: const TextStyle(
+                              color: Color(0xDBFFFFFF),
+                              fontSize: 13,
+                            ),
+                          ),
+                        ],
                       ),
-                      style: theme.textTheme.bodyLarge,
                     ),
                 ] else ...[
                   if (state != null)
@@ -267,60 +316,83 @@ class _RamadanScreenState extends ConsumerState<RamadanScreen> {
                     const SizedBox(height: AppSpacing.md),
                     _LastTen(day: state.day, edition: edition),
                   ],
-                  MadarSectionTitle(l10n.ramadanImsakiya),
-                  Text(l10n.ramadanImsakNote, style: theme.textTheme.bodySmall),
-                  const SizedBox(height: AppSpacing.sm),
-                  MadarCard(
-                    padding: const EdgeInsets.symmetric(vertical: 6),
-                    child: Table(
-                      key: const ValueKey('ramadan-imsakiya'),
-                      columnWidths: const {0: FlexColumnWidth(1.4)},
-                      children: [
-                        TableRow(
-                          children: [
-                            for (final header in [
-                              l10n.ramadanColumnDay,
-                              l10n.ramadanColumnImsak,
-                              l10n.prayerFajr,
-                              l10n.prayerMaghrib,
-                            ])
-                              _cell(header, theme.textTheme.labelMedium),
-                          ],
-                        ),
-                        for (final day in days)
-                          TableRow(
-                            decoration: BoxDecoration(
-                              color: state?.day == day.day ? highlight : null,
-                            ),
-                            children: [
-                              _cell(
-                                '${number(day.day)}${context.labelSeparator}${DateFormat.MMMd(language).format(day.date)}',
-                                theme.textTheme.bodySmall,
-                              ),
-                              _cell(
-                                time.format(day.imsak),
-                                theme.textTheme.bodySmall,
-                              ),
-                              _cell(
-                                time.format(day.fajr),
-                                theme.textTheme.bodySmall,
-                              ),
-                              _cell(
-                                time.format(day.maghrib),
-                                theme.textTheme.bodySmall,
-                              ),
-                            ],
-                          ),
-                      ],
-                    ),
+                  ..._imsakiyaTable(
+                    l10n.ramadanImsakiya,
+                    days,
+                    highlighted: state?.day,
                   ),
                 ],
+                for (final summary in readJourneySummaries(
+                  ref,
+                ).where((s) => ramadanJourney(s.definition))) ...[
+                  const SizedBox(height: AppSpacing.md),
+                  JourneyHomeCard(summary: summary),
+                ],
+                const SizedBox(height: AppSpacing.md),
+                const _QadaCard(),
+                if (days == null && next != null)
+                  ..._imsakiyaTable(l10n.ramadanNextImsakiya, next),
               ],
             ),
           ),
         ],
       ),
     );
+  }
+
+  /// The month's days with the end of the night meal and the two prayers
+  /// that open and close the fast.
+  List<Widget> _imsakiyaTable(
+    String title,
+    List<RamadanDay> days, {
+    int? highlighted,
+  }) {
+    final l10n = context.l10n;
+    final theme = Theme.of(context);
+    final language = Localizations.localeOf(context).languageCode;
+    final number = decimalFormat(language).format;
+    final time = DateFormat.jm(language);
+    final highlight = MadarCategory.now.colors(theme.brightness).background;
+    return [
+      MadarSectionTitle(title),
+      Text(l10n.ramadanImsakNote, style: theme.textTheme.bodySmall),
+      const SizedBox(height: AppSpacing.sm),
+      MadarCard(
+        padding: const EdgeInsets.symmetric(vertical: 6),
+        child: Table(
+          key: const ValueKey('ramadan-imsakiya'),
+          columnWidths: const {0: FlexColumnWidth(1.4)},
+          children: [
+            TableRow(
+              children: [
+                for (final header in [
+                  l10n.ramadanColumnDay,
+                  l10n.ramadanColumnImsak,
+                  l10n.prayerFajr,
+                  l10n.prayerMaghrib,
+                ])
+                  _cell(header, theme.textTheme.labelMedium),
+              ],
+            ),
+            for (final day in days)
+              TableRow(
+                decoration: BoxDecoration(
+                  color: highlighted == day.day ? highlight : null,
+                ),
+                children: [
+                  _cell(
+                    '${number(day.day)}${context.labelSeparator}${DateFormat.MMMd(language).format(day.date)}',
+                    theme.textTheme.bodySmall,
+                  ),
+                  _cell(time.format(day.imsak), theme.textTheme.bodySmall),
+                  _cell(time.format(day.fajr), theme.textTheme.bodySmall),
+                  _cell(time.format(day.maghrib), theme.textTheme.bodySmall),
+                ],
+              ),
+          ],
+        ),
+      ),
+    ];
   }
 
   static Widget _cell(String text, TextStyle? style) => Padding(
@@ -330,6 +402,38 @@ class _RamadanScreenState extends ConsumerState<RamadanScreen> {
     ),
     child: Text(text, style: style, textAlign: TextAlign.center),
   );
+}
+
+/// The fasts still to be made up, with the way to the page that keeps them.
+class _QadaCard extends ConsumerWidget {
+  const _QadaCard();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
+    final theme = Theme.of(context);
+    final owed =
+        ref.watch(worshipLogProvider).asData?.value?.owed(Qada.fast) ?? 0;
+    return MadarCard(
+      key: const ValueKey('ramadan-qada'),
+      padding: EdgeInsets.zero,
+      child: ListTile(
+        leading: const MadarRowIcon(
+          Icons.event_repeat_outlined,
+          category: MadarCategory.now,
+        ),
+        title: Text(l10n.ramadanQadaTitle),
+        subtitle: Text(
+          owed > 0
+              ? l10n.digits(l10n.ramadanQadaOwed(owed))
+              : l10n.ramadanQadaNone,
+          style: theme.textTheme.bodySmall,
+        ),
+        trailing: const Icon(Icons.chevron_right),
+        onTap: () => context.push(AppRoutes.progress),
+      ),
+    );
+  }
 }
 
 /// A juz a day finishes the Quran in the month.

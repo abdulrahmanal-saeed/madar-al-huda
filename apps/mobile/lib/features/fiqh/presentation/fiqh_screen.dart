@@ -163,23 +163,24 @@ class _FiqhCatalogScreenState extends ConsumerState<FiqhCatalogScreen> {
                               child: ExpansionTile(
                                 key: const Key('fiqh-disclaimer'),
                                 tilePadding: EdgeInsets.zero,
-                                iconColor: theme.colorScheme.onPrimary,
-                                collapsedIconColor: theme.colorScheme.onPrimary,
+                                iconColor: madarHeroColors(context).ink,
+                                collapsedIconColor: madarHeroColors(context)
+                                    .ink,
                                 leading: Icon(
                                   Icons.info_outline,
-                                  color: theme.colorScheme.onPrimary,
+                                  color: madarHeroColors(context).ink,
                                 ),
                                 title: Text(
                                   ar ? 'تنبيه مهم' : 'Please note',
                                   style: theme.textTheme.labelLarge?.copyWith(
-                                    color: theme.colorScheme.onPrimary,
+                                    color: madarHeroColors(context).ink,
                                   ),
                                 ),
                                 children: [
                                   Text(
                                     fiqhText(catalog.disclaimer, ar),
                                     style: theme.textTheme.bodySmall?.copyWith(
-                                      color: theme.colorScheme.onPrimary,
+                                      color: madarHeroColors(context).ink,
                                       height: 1.6,
                                     ),
                                   ),
@@ -229,7 +230,7 @@ class _FiqhCatalogScreenState extends ConsumerState<FiqhCatalogScreen> {
                         for (final row in categories)
                           (
                             row['id'] as String,
-                            '${fiqhText(row['title'], ar)}${context.labelSeparator}${number(catalog.search('', category: row['id'] as String).length)}',
+                            '${fiqhText(row['title'], ar)} (${number(catalog.search('', category: row['id'] as String).length)})',
                           ),
                       ],
                       selected: category,
@@ -338,6 +339,7 @@ class _IssueCard extends StatelessWidget {
     final tints = {
       for (final school in schools) school: _schoolColor(school, scheme),
     };
+    final rulings = _rulingsIn(summary, ar);
     return Padding(
       key: ValueKey('fiqh-issue-${issue['id']}'),
       padding: const EdgeInsets.only(bottom: 10),
@@ -374,7 +376,10 @@ class _IssueCard extends StatelessWidget {
                 height: 1.4,
               ),
             ),
-            if (summary.isNotEmpty) ...[
+            if (rulings != null) ...[
+              const SizedBox(height: 8),
+              _RulingGrid(rulings),
+            ] else if (summary.isNotEmpty) ...[
               const SizedBox(height: 2),
               Text(
                 summary,
@@ -387,7 +392,11 @@ class _IssueCard extends StatelessWidget {
                 ),
               ),
             ],
-            if (schools.isNotEmpty) ...[
+            // Which schools an issue covers is worth saying only when it
+            // is not all four.
+            if (rulings == null &&
+                schools.isNotEmpty &&
+                schools.length < fiqhSchools.length) ...[
               const SizedBox(height: 10),
               Wrap(
                 spacing: 6,
@@ -405,6 +414,83 @@ class _IssueCard extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// The rulings of a summary written as «school: ruling; …», by school, or
+/// null when it is written any other way and so is shown as it is.
+List<(String school, String ruling)>? _rulingsIn(String summary, bool ar) {
+  final found = <(String, String)>[];
+  for (final part in summary.split(RegExp('[؛;]'))) {
+    final colon = part.indexOf(':');
+    if (colon < 0) return null;
+    final name = part.substring(0, colon).trim();
+    final ruling = part.substring(colon + 1).trim();
+    final school = fiqhSchools
+        .where((id) => _schoolName(id, ar) == name)
+        .firstOrNull;
+    if (school == null || ruling.isEmpty) return null;
+    found.add((school, ruling));
+  }
+  return found.length < 2 ? null : found;
+}
+
+/// The schools' rulings two to a row, each under its school's name.
+class _RulingGrid extends StatelessWidget {
+  const _RulingGrid(this.rulings);
+
+  final List<(String school, String ruling)> rulings;
+
+  @override
+  Widget build(BuildContext context) {
+    final ar = _arabic(context);
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    Widget cell((String, String) item) {
+      final color = _schoolColor(item.$1, scheme);
+      return Container(
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        decoration: BoxDecoration(
+          color: color.withValues(alpha: .10),
+          borderRadius: context.corners(10),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              _schoolName(item.$1, ar),
+              style: theme.textTheme.labelMedium?.copyWith(
+                color: color,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            Text(item.$2, style: theme.textTheme.bodySmall),
+          ],
+        ),
+      );
+    }
+
+    return Column(
+      spacing: 6,
+      children: [
+        for (var i = 0; i < rulings.length; i += 2)
+          IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: 6,
+              children: [
+                Expanded(child: cell(rulings[i])),
+                Expanded(
+                  child: i + 1 < rulings.length
+                      ? cell(rulings[i + 1])
+                      : const SizedBox.shrink(),
+                ),
+              ],
+            ),
+          ),
+      ],
     );
   }
 }
@@ -789,7 +875,7 @@ class _SchoolCard extends StatelessWidget {
                             const SizedBox(width: AppSpacing.xs),
                             Expanded(
                               child: SelectableText(
-                                reference,
+                                localizedDigits(reference, ar ? 'ar' : 'en'),
                                 style: theme.textTheme.bodySmall,
                               ),
                             ),
@@ -861,7 +947,12 @@ class _EvidenceCard extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  SelectableText(fiqhText(evidence['reference'], ar)),
+                  SelectableText(
+                    localizedDigits(
+                      fiqhText(evidence['reference'], ar),
+                      ar ? 'ar' : 'en',
+                    ),
+                  ),
                   ..._evidenceLocators(evidence, sources, ar),
                   if (grading.isNotEmpty)
                     Text(
@@ -1049,7 +1140,7 @@ List<Widget> _evidenceLocators(
     if (quran.isNotEmpty)
       SelectableText(
         '${ar ? 'السورة والآيات' : 'Surah and verses'}: '
-        '${quran['surah']}:${quran['firstAyah']}–${quran['lastAyah']}',
+        '${localizedDigits('${quran['surah']}:${quran['firstAyah']}–${quran['lastAyah']}', ar ? 'ar' : 'en')}',
       ),
     if (hadith['hadithStableId'] case final String stableId
         when stableId.isNotEmpty)

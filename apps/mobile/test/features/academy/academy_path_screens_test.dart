@@ -160,7 +160,7 @@ void main() {
     await passExam(tester, 'FND-AQD-EXAM');
     await open(tester, '/academy');
     expect(find.text('Passed by exam'), findsOneWidget);
-    expect(find.text('You are here · 0 of 1 lessons'), findsOneWidget);
+    expect(find.text('You are here · 0 of 1 lesson'), findsOneWidget);
     await open(tester, '/academy/lesson/FND-AQD-02');
     expect(find.text('Body of FND-AQD-02'), findsOneWidget);
     await open(tester, '/academy/exam/FND-PUR-EXAM');

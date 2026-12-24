@@ -5,10 +5,11 @@ import '../../../core/localization/generated/app_localizations.dart';
 import '../../../core/localization/l10n_extension.dart';
 import '../../../core/localization/numbers.dart';
 import '../../../core/theme/app_look.dart';
-import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../../core/widgets/reading_design.dart';
 import '../../quran/data/mushaf_edition.dart';
 import '../domain/lesson_markup.dart';
+import 'story_parts.dart';
 
 /// One finished lesson drawn as a chapter: its title, then its sections in
 /// order with verses and hadith set inside the text, a practical step and a
@@ -20,6 +21,7 @@ class JourneyLessonView extends StatefulWidget {
     required this.lesson,
     required this.language,
     this.placement,
+    this.picture,
     super.key,
   });
 
@@ -29,6 +31,9 @@ class JourneyLessonView extends StatefulWidget {
   /// the journey and the session number. The page around the lesson does
   /// not repeat the title.
   final String? placement;
+
+  /// Where a story's picture is loaded from, by its file name.
+  final Uri? Function(String file)? picture;
 
   /// The language the lesson is written in, which sets its direction even
   /// when the app is in the other one (an Arabic lesson shown as the
@@ -131,16 +136,26 @@ class _JourneyLessonViewState extends State<JourneyLessonView> {
           const SizedBox(height: AppSpacing.md),
           ..._blocks(context, theme),
           const SizedBox(height: AppSpacing.lg),
-          const Divider(),
-          Text(
-            words.lessonNotesAndSources,
-            key: const ValueKey('journey-lesson-notes'),
-            style: theme.textTheme.titleMedium?.copyWith(
-              fontWeight: FontWeight.w700,
+          if (lesson.story)
+            StorySources(
+              title: words.storySources,
+              notes: [
+                for (final note in lesson.footnotes)
+                  TextSpan(children: _spans(theme, note.parts)),
+              ],
+            )
+          else ...[
+            const Divider(),
+            Text(
+              words.lessonNotesAndSources,
+              key: const ValueKey('journey-lesson-notes'),
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
             ),
-          ),
-          const SizedBox(height: AppSpacing.sm),
-          for (final note in lesson.footnotes) _note(context, theme, note),
+            const SizedBox(height: AppSpacing.sm),
+            for (final note in lesson.footnotes) _note(context, theme, note),
+          ],
         ],
       ),
     );
@@ -225,7 +240,11 @@ class _JourneyLessonViewState extends State<JourneyLessonView> {
   }
 
   Widget _block(BuildContext context, ThemeData theme, LessonBlock block) {
-    final body = theme.textTheme.bodyLarge?.copyWith(height: 1.8);
+    // A story is read aloud with a child beside the reader: larger words.
+    final body = theme.textTheme.bodyLarge?.copyWith(
+      height: 1.8,
+      fontSize: widget.lesson.story ? 19 : null,
+    );
     return switch (block) {
       LessonHeading(:final text) => Padding(
         padding: const EdgeInsets.only(
@@ -270,36 +289,47 @@ class _JourneyLessonViewState extends State<JourneyLessonView> {
           ],
         ),
       ),
+      LessonPicture(:final file, :final description) => StoryPicture(
+        url: widget.picture?.call(file),
+        description: description,
+      ),
+      LessonQuestion() => StoryQuestion(
+        key: ValueKey('story-question-${block.text}'),
+        question: block,
+        tryAgain: _words(widget.language).storyTryAgain,
+      ),
       LessonQuran() => _QuranQuote(block: block, language: widget.language),
-      LessonHadith(:final label, :final text) => _Quote(
+      LessonHadith(:final label, :final text) => QuoteCard(
         key: _once('journey-lesson-hadith-${block.reference}'),
         icon: Icons.format_quote_rounded,
         text: _quoted(text, widget.language),
         // An Arabic lesson shows its numbers in Arabic-Indic digits, also
         // in a source label written with Latin ones.
         source: localizedDigits(label, widget.language),
-        arabicScript: widget.language == 'ar',
       ),
     };
   }
 
   List<InlineSpan> _spans(ThemeData theme, List<LessonInline> parts) => [
     for (final part in parts)
-      switch (part) {
-        LessonText(:final text, :final bold) => TextSpan(
-          text: text,
-          style: bold ? const TextStyle(fontWeight: FontWeight.w700) : null,
-        ),
-        LessonNoteRef(:final number) => WidgetSpan(
-          alignment: PlaceholderAlignment.top,
-          child: _NoteMarker(
-            key: _refKey(number),
-            number: number,
-            language: widget.language,
-            onTap: () => _jump(_noteKeys[number] ?? _noteKey(number)),
+      // A story's sources are folded at its end, for the parents; no small
+      // numbers stand between the child and the words.
+      if (!(widget.lesson.story && part is LessonNoteRef))
+        switch (part) {
+          LessonText(:final text, :final bold) => TextSpan(
+            text: text,
+            style: bold ? const TextStyle(fontWeight: FontWeight.w700) : null,
           ),
-        ),
-      },
+          LessonNoteRef(:final number) => WidgetSpan(
+            alignment: PlaceholderAlignment.top,
+            child: _NoteMarker(
+              key: _refKey(number),
+              number: number,
+              language: widget.language,
+              onTap: () => _jump(_noteKeys[number] ?? _noteKey(number)),
+            ),
+          ),
+        },
   ];
 
   Widget _note(BuildContext context, ThemeData theme, LessonFootnote note) {
@@ -395,81 +425,12 @@ class _QuranQuote extends ConsumerWidget {
         ? '[${name ?? localizedDigits('${block.surah}', 'ar')}: ${localizedDigits('${block.ayah}', 'ar')}]'
         : '${name ?? _words(language).lessonQuranFallback} '
               '${block.surah}:${block.ayah}';
-    return _Quote(
+    return QuoteCard(
       key: ValueKey('journey-lesson-quran-${block.surah}:${block.ayah}'),
       icon: Icons.menu_book_outlined,
       text: ar ? '﴿${block.text}﴾' : '“${block.text}”',
       source: where,
-      arabicScript: ar,
-      quran: true,
-    );
-  }
-}
-
-class _Quote extends StatelessWidget {
-  const _Quote({
-    required this.icon,
-    required this.text,
-    required this.source,
-    required this.arabicScript,
-    this.quran = false,
-    super.key,
-  });
-
-  final IconData icon;
-  final String text;
-  final String source;
-  final bool arabicScript;
-  final bool quran;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: scheme.surfaceContainerLow,
-          borderRadius: context.corners(AppRadii.md),
-          border: BorderDirectional(
-            start: BorderSide(color: scheme.primary, width: 3),
-          ),
-        ),
-        child: Padding(
-          padding: const EdgeInsets.all(AppSpacing.md),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                text,
-                style: theme.textTheme.bodyLarge?.copyWith(
-                  height: quran && arabicScript ? 2.0 : 1.8,
-                  fontSize: quran && arabicScript ? 20 : null,
-                  fontFamily: quran && arabicScript
-                      ? AppTheme.quranFontFamily
-                      : null,
-                ),
-              ),
-              const SizedBox(height: AppSpacing.xs),
-              Row(
-                children: [
-                  Icon(icon, size: 16, color: scheme.onSurfaceVariant),
-                  const SizedBox(width: AppSpacing.xs),
-                  Expanded(
-                    child: Text(
-                      source,
-                      style: theme.textTheme.labelMedium?.copyWith(
-                        color: scheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-      ),
+      quranScript: ar,
     );
   }
 }

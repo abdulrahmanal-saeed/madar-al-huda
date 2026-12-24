@@ -11,6 +11,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/content/managed_library.dart';
+import '../../core/diagnostics/error_log.dart';
 import '../../core/localization/l10n_extension.dart';
 import '../../core/theme/app_tokens.dart';
 import '../../core/widgets/fit_longest_word.dart';
@@ -362,6 +363,10 @@ class _FeedbackScreenState extends ConsumerState<FeedbackScreen> {
                               : const Icon(Icons.send_outlined),
                           label: Text(l10n.feedbackSend),
                         ),
+                        const SizedBox(height: AppSpacing.lg),
+                        const Divider(),
+                        // What the phone itself kept about failures.
+                        const ErrorReportTile(),
                       ],
                     ),
             ),

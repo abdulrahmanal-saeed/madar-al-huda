@@ -341,7 +341,7 @@ abstract class AppLocalizations {
   /// adhkar Hadith Source.
   ///
   /// In en, this message translates to:
-  /// **'Read the source hadith'**
+  /// **'Source and virtue'**
   String get adhkarHadithSource;
 
   /// adhkar Retry Source.
@@ -5219,7 +5219,7 @@ abstract class AppLocalizations {
   /// Progress line: lessons completed of lessons available.
   ///
   /// In en, this message translates to:
-  /// **'{done} of {total} lessons'**
+  /// **'{done} of {total, plural, =1{1 lesson} other{{total} lessons}}'**
   String academyLessonsProgress(int done, int total);
 
   /// Number of published lessons.
@@ -7064,6 +7064,30 @@ abstract class AppLocalizations {
   /// **'Notes and sources'**
   String get lessonNotesAndSources;
 
+  /// Folded heading over a children's story's sources.
+  ///
+  /// In en, this message translates to:
+  /// **'For parents: where the story comes from'**
+  String get storySources;
+
+  /// Said after a wrong answer in a story.
+  ///
+  /// In en, this message translates to:
+  /// **'Close! Try again.'**
+  String get storyTryAgain;
+
+  /// Button that marks a story as read.
+  ///
+  /// In en, this message translates to:
+  /// **'We read the story'**
+  String get storyMarkRead;
+
+  /// Shown once a story is marked as read.
+  ///
+  /// In en, this message translates to:
+  /// **'Story read'**
+  String get storyRead;
+
   /// Button on a footnote that returns to where it is cited.
   ///
   /// In en, this message translates to:
@@ -8659,6 +8683,216 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Other ways'**
   String get firstRunOtherWays;
+
+  /// Wird page before any set is chosen
+  ///
+  /// In en, this message translates to:
+  /// **'No sets chosen yet. Turn one on below to start your wird.'**
+  String get adhkarWirdEmpty;
+
+  /// Wird tile before any set is chosen
+  ///
+  /// In en, this message translates to:
+  /// **'Choose your sets'**
+  String get adhkarWirdChoose;
+
+  /// Daily reading: shows the rest of the wird's page buttons
+  ///
+  /// In en, this message translates to:
+  /// **'More pages (+{count})'**
+  String dailyReadingMorePages(String count);
+
+  /// A lesson's link to a Quran verse
+  ///
+  /// In en, this message translates to:
+  /// **'Surah {surah}, verse {ayah}'**
+  String academyLinkVerse(String surah, String ayah);
+
+  /// A wait of this many minutes
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 minute} other{{count} minutes}}'**
+  String durationMinutes(int count);
+
+  /// A wait of this many hours
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 hour} other{{count} hours}}'**
+  String durationHours(int count);
+
+  /// Hours then minutes
+  ///
+  /// In en, this message translates to:
+  /// **'{hours} {minutes}'**
+  String durationBoth(String hours, String minutes);
+
+  /// The next prayer falls on the following day
+  ///
+  /// In en, this message translates to:
+  /// **'{prayer} tomorrow'**
+  String prayerTomorrow(String prayer);
+
+  /// Under the Fajr sunnah
+  ///
+  /// In en, this message translates to:
+  /// **'Two rak\'ahs before Fajr'**
+  String get sunnahHintFajr;
+
+  /// Under Duha
+  ///
+  /// In en, this message translates to:
+  /// **'Two rak\'ahs or more, after sunrise'**
+  String get sunnahHintDuha;
+
+  /// Under the Dhuhr sunnah
+  ///
+  /// In en, this message translates to:
+  /// **'Four before Dhuhr, two after'**
+  String get sunnahHintDhuhr;
+
+  /// Under the Maghrib sunnah
+  ///
+  /// In en, this message translates to:
+  /// **'Two rak\'ahs after Maghrib'**
+  String get sunnahHintMaghrib;
+
+  /// Under the Isha sunnah
+  ///
+  /// In en, this message translates to:
+  /// **'Two rak\'ahs after Isha'**
+  String get sunnahHintIsha;
+
+  /// Under Witr
+  ///
+  /// In en, this message translates to:
+  /// **'Your last prayer of the night'**
+  String get sunnahHintWitr;
+
+  /// Under the night prayer
+  ///
+  /// In en, this message translates to:
+  /// **'The last third of the night'**
+  String get sunnahHintNight;
+
+  /// Under Surah Al-Kahf
+  ///
+  /// In en, this message translates to:
+  /// **'On Friday'**
+  String get sunnahHintKahf;
+
+  /// Title of the source popup
+  ///
+  /// In en, this message translates to:
+  /// **'Source'**
+  String get sunnahSourceTitle;
+
+  /// Settings entry and page title
+  ///
+  /// In en, this message translates to:
+  /// **'Sources and licences'**
+  String get sourcesTitle;
+
+  /// Under the sources entry
+  ///
+  /// In en, this message translates to:
+  /// **'Where the text, recitations and recordings come from'**
+  String get sourcesSubtitle;
+
+  /// Heading on the sources page
+  ///
+  /// In en, this message translates to:
+  /// **'Adhan recordings'**
+  String get sourcesAdhan;
+
+  /// Button on a lesson not yet begun
+  ///
+  /// In en, this message translates to:
+  /// **'Start the lesson'**
+  String get academyStartLesson;
+
+  /// Button to a track not yet begun
+  ///
+  /// In en, this message translates to:
+  /// **'Start {track}'**
+  String academyStartTrack(String track);
+
+  /// Turns the certificate preview
+  ///
+  /// In en, this message translates to:
+  /// **'Rotate'**
+  String get academyRotateCertificate;
+
+  /// Under the Qur’anic supplications card
+  ///
+  /// In en, this message translates to:
+  /// **'Supplications from the Qur’an'**
+  String get duaSubtitle;
+
+  /// Countdown outside Ramadan
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 day to Ramadan} other{{count} days to Ramadan}}'**
+  String ramadanDaysLeft(int count);
+
+  /// Card on the Ramadan page
+  ///
+  /// In en, this message translates to:
+  /// **'Make-up fasts'**
+  String get ramadanQadaTitle;
+
+  /// Fasts still owed
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 day to make up} other{{count} days to make up}}'**
+  String ramadanQadaOwed(int count);
+
+  /// When nothing is recorded
+  ///
+  /// In en, this message translates to:
+  /// **'Record the days you owe and follow them'**
+  String get ramadanQadaNone;
+
+  /// Title of the coming timetable
+  ///
+  /// In en, this message translates to:
+  /// **'Next Ramadan’s imsakiya'**
+  String get ramadanNextImsakiya;
+
+  /// Under the percentage in the ring over the wait for the next prayer
+  ///
+  /// In en, this message translates to:
+  /// **'passed'**
+  String get prayerWaitPassed;
+
+  /// First tab of the progress page
+  ///
+  /// In en, this message translates to:
+  /// **'My record'**
+  String get progressLogTab;
+
+  /// Key under the month
+  ///
+  /// In en, this message translates to:
+  /// **'Ring: prayers noted'**
+  String get logLegendPrayers;
+
+  /// Key under the month
+  ///
+  /// In en, this message translates to:
+  /// **'Dot: fasting'**
+  String get logLegendFast;
+
+  /// Key under the month
+  ///
+  /// In en, this message translates to:
+  /// **'Fill: chosen day'**
+  String get logLegendSelected;
+
+  /// Key under the last thirty days
+  ///
+  /// In en, this message translates to:
+  /// **'Each square is a day. The darker it is, the more pages you read.'**
+  String get statsLast30Key;
 }
 
 class _AppLocalizationsDelegate

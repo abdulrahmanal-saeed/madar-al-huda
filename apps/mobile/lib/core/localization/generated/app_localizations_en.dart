@@ -146,7 +146,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get adhkarDraftMeaning => 'Draft English meaning';
 
   @override
-  String get adhkarHadithSource => 'Read the source hadith';
+  String get adhkarHadithSource => 'Source and virtue';
 
   @override
   String get adhkarRetrySource => 'Try loading the source again';
@@ -2976,7 +2976,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String academyLessonsProgress(int done, int total) {
-    return '$done of $total lessons';
+    String _temp0 = intl.Intl.pluralLogic(
+      total,
+      locale: localeName,
+      other: '$total lessons',
+      one: '1 lesson',
+    );
+    return '$done of $_temp0';
   }
 
   @override
@@ -4098,6 +4104,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String get lessonNotesAndSources => 'Notes and sources';
 
   @override
+  String get storySources => 'For parents: where the story comes from';
+
+  @override
+  String get storyTryAgain => 'Close! Try again.';
+
+  @override
+  String get storyMarkRead => 'We read the story';
+
+  @override
+  String get storyRead => 'Story read';
+
+  @override
   String get lessonBackToText => 'Back to the text';
 
   @override
@@ -5055,4 +5073,154 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get firstRunOtherWays => 'Other ways';
+
+  @override
+  String get adhkarWirdEmpty =>
+      'No sets chosen yet. Turn one on below to start your wird.';
+
+  @override
+  String get adhkarWirdChoose => 'Choose your sets';
+
+  @override
+  String dailyReadingMorePages(String count) {
+    return 'More pages (+$count)';
+  }
+
+  @override
+  String academyLinkVerse(String surah, String ayah) {
+    return 'Surah $surah, verse $ayah';
+  }
+
+  @override
+  String durationMinutes(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count minutes',
+      one: '1 minute',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String durationHours(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count hours',
+      one: '1 hour',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String durationBoth(String hours, String minutes) {
+    return '$hours $minutes';
+  }
+
+  @override
+  String prayerTomorrow(String prayer) {
+    return '$prayer tomorrow';
+  }
+
+  @override
+  String get sunnahHintFajr => 'Two rak\'ahs before Fajr';
+
+  @override
+  String get sunnahHintDuha => 'Two rak\'ahs or more, after sunrise';
+
+  @override
+  String get sunnahHintDhuhr => 'Four before Dhuhr, two after';
+
+  @override
+  String get sunnahHintMaghrib => 'Two rak\'ahs after Maghrib';
+
+  @override
+  String get sunnahHintIsha => 'Two rak\'ahs after Isha';
+
+  @override
+  String get sunnahHintWitr => 'Your last prayer of the night';
+
+  @override
+  String get sunnahHintNight => 'The last third of the night';
+
+  @override
+  String get sunnahHintKahf => 'On Friday';
+
+  @override
+  String get sunnahSourceTitle => 'Source';
+
+  @override
+  String get sourcesTitle => 'Sources and licences';
+
+  @override
+  String get sourcesSubtitle =>
+      'Where the text, recitations and recordings come from';
+
+  @override
+  String get sourcesAdhan => 'Adhan recordings';
+
+  @override
+  String get academyStartLesson => 'Start the lesson';
+
+  @override
+  String academyStartTrack(String track) {
+    return 'Start $track';
+  }
+
+  @override
+  String get academyRotateCertificate => 'Rotate';
+
+  @override
+  String get duaSubtitle => 'Supplications from the Qur’an';
+
+  @override
+  String ramadanDaysLeft(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count days to Ramadan',
+      one: '1 day to Ramadan',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get ramadanQadaTitle => 'Make-up fasts';
+
+  @override
+  String ramadanQadaOwed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count days to make up',
+      one: '1 day to make up',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get ramadanQadaNone => 'Record the days you owe and follow them';
+
+  @override
+  String get ramadanNextImsakiya => 'Next Ramadan’s imsakiya';
+
+  @override
+  String get prayerWaitPassed => 'passed';
+
+  @override
+  String get progressLogTab => 'My record';
+
+  @override
+  String get logLegendPrayers => 'Ring: prayers noted';
+
+  @override
+  String get logLegendFast => 'Dot: fasting';
+
+  @override
+  String get logLegendSelected => 'Fill: chosen day';
+
+  @override
+  String get statsLast30Key =>
+      'Each square is a day. The darker it is, the more pages you read.';
 }

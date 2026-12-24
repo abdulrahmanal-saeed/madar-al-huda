@@ -113,4 +113,47 @@ jl(str_contains($plain, '﴿Placeholder verse words﴾ [1:1]') && str_contains($
     'verses and hadith keep their references');
 jl(str_ends_with($plain, "1. Placeholder source one.\n2. Placeholder source two."), 'notes come at the end');
 
+// A story: the lesson with pictures and a question. Older apps keep the lesson, so both say the same words.
+$story = static fn (string $picture = 'one-ab12.webp'): string => str_replace("::quran 1:1", "::image $picture | Placeholder picture\n::quran 1:1",
+    str_replace('## Summary', "::quiz Placeholder question?\n- One\n* Two\n= Placeholder praise\n\n## Summary", jlLesson()));
+jl(jrnLessonProblems($story(), true) === [], 'a well-formed story has no problems: ' . implode('; ', jrnLessonProblems($story(), true)));
+jl(str_contains(implode('; ', jrnLessonProblems($story())), 'unknown directive'), 'a lesson may not carry pictures: older apps would refuse it');
+foreach (['../one.webp', '/journey-media/x/one.webp', 'One.webp', 'one.svg', 'one.webp?x=1'] as $file) {
+    jl(jrnLessonProblems($story($file), true) !== [], "the picture name $file is refused");
+}
+foreach (['no right answer' => ['* Two', '- Two'], 'two right answers' => ['- One', '* One'], 'one answer' => ["- One\n", ''], 'no praise' => ["= Placeholder praise\n", '']] as $what => [$from, $to]) {
+    jl(str_contains(implode('; ', jrnLessonProblems(str_replace($from, $to, $story()), true)), 'a question needs'), "a question with $what is refused");
+}
+jl(jrnStoryPictures($story()) === ['one-ab12.webp'], 'the picture names are read');
+$withStory = [...$overview, ...$lessons, ['kind' => 'story', 'language' => 'en', 'plainText' => $story()]];
+$read = jrnReadPackage(jlPackage($withStory));
+jl($read['invalid'] === [], 'a story beside its lesson imports: ' . implode('; ', $read['invalid']));
+$other = $withStory;
+$other[4]['plainText'] = str_replace('Second paragraph', 'Another paragraph', $other[4]['plainText']);
+jl(str_contains(implode('; ', jrnReadPackage(jlPackage($other))['invalid']), 'same words'), 'a story that says something else than its lesson is refused');
+jl(str_contains(implode('; ', jrnReadPackage(jlPackage([...$overview, $lessons[0], $withStory[4]]))['invalid']), 'needs a lesson in en'), 'a story needs its lesson');
+
+// It is not released before its pictures are on the server, and then it is served unchanged beside the lesson.
+$db = new PDO('sqlite::memory:', null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+jrnCommitImport($db, $read, 5, 'test', jrnPreviewImport($db, $read, 5)['confirmation'], true);
+foreach (jrnSessionHeads($db, 'synthetic-lesson') as $id => $head) {
+    jrnRecordDecision($db, 'synthetic-lesson', 'session', $id, $head['revision'], $head['hash'], 'approved', '', 'owner');
+}
+$ready = jrnReadiness($db, 'synthetic-lesson');
+jl($ready['missingPictures'] === ['one-ab12.webp'] && !$ready['readyForRelease'], 'a missing picture holds the release');
+$site = sys_get_temp_dir() . '/madar-story-' . bin2hex(random_bytes(6));
+define('ROOT', $site);
+mkdir("$site/journey-media/synthetic-lesson", 0700, true);
+file_put_contents("$site/journey-media/synthetic-lesson/one-ab12.webp", 'x');
+$ready = jrnReadiness($db, 'synthetic-lesson');
+unlink("$site/journey-media/synthetic-lesson/one-ab12.webp");
+foreach (["$site/journey-media/synthetic-lesson", "$site/journey-media", $site] as $folder) rmdir($folder);
+jl($ready['missingPictures'] === [] && $ready['readyForRelease'], 'with its picture the story can be released');
+
+// A plan may open every session from the first day; a definition without it keeps its bytes.
+$plan = static fn (array $extra): array => ['plans' => [['id' => 'steady', 'strategy' => 'flexible'] + $extra]] + jlDefinition();
+$open = jrnDefinitionPayload(catalogJson($plan(['open' => true])));
+jl($open['issues'] === [] && $open['definition']['plans'][0]['open'] === true, 'an open plan is kept');
+jl(jrnDefinitionPayload(catalogJson($plan(['open' => false])))['body'] === jrnDefinitionPayload(catalogJson($plan([])))['body'], 'a plan that is not open is stored as before');
+
 echo "journeys lesson tests passed\n";

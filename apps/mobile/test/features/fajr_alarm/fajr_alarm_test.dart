@@ -187,7 +187,7 @@ void main() {
       await tester.tap(find.byKey(const Key('fajr-alarm-switch')));
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('fajr-alarm-next')), findsOneWidget);
-      // A chosen day must stay readable on its dark chip.
+      // A chosen day must stay readable on its marked chip.
       final day = find.byKey(const ValueKey('fajr-day-5'));
       final label = tester.widget<DefaultTextStyle>(
         find
@@ -199,7 +199,7 @@ void main() {
       );
       expect(
         label.style.color,
-        Theme.of(tester.element(day)).colorScheme.surface,
+        Theme.of(tester.element(day)).colorScheme.onPrimaryContainer,
       );
       final plan = phone.plans.last!;
       expect(plan['times'], hasLength(greaterThan(40)));

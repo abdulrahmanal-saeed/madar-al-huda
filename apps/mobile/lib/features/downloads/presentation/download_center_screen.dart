@@ -211,26 +211,12 @@ class _DownloadCenterScreenState extends ConsumerState<DownloadCenterScreen> {
                         trailing: TextButton(
                           onPressed: busy
                               ? null
-                              : () => unawaited(
-                                  ref
-                                      .read(
-                                        collectionDownloadsProvider.notifier,
-                                      )
-                                      .start(l10n.downloadsLibrary, [
-                                        () async {
-                                          if (await ref.refresh(
-                                                managedLibraryProvider.future,
-                                              ) ==
-                                              null) {
-                                            throw StateError(
-                                              'Library unavailable',
-                                            );
-                                          }
-                                        },
-                                        () async => ref.refresh(
-                                          adhkarCatalogProvider.future,
-                                        ),
-                                      ]),
+                              : () => _updateLibrary(
+                                  ProviderScope.containerOf(
+                                    context,
+                                    listen: false,
+                                  ),
+                                  l10n.downloadsLibrary,
                                 ),
                           child: Text(l10n.downloadsUpdate),
                         ),
@@ -373,9 +359,13 @@ class _ReciterRow extends ConsumerWidget {
         .where((chapter) => !done.contains(chapter))
         .toList();
     final store = ref.read(offlineAudioStoreProvider);
+    // Held now: a download or a removal can end after this row has left the
+    // screen, when its `ref` may no longer be used.
+    final container = ProviderScope.containerOf(context, listen: false);
+    final downloads = ref.read(collectionDownloadsProvider.notifier);
 
     void refresh() {
-      ref.invalidate(offlineAudioLibraryProvider);
+      container.invalidate(offlineAudioLibraryProvider);
     }
 
     return ListTile(
@@ -417,17 +407,14 @@ class _ReciterRow extends ConsumerWidget {
               onPressed: busy
                   ? null
                   : () => unawaited(
-                      ref
-                          .read(collectionDownloadsProvider.notifier)
+                      downloads
                           .start(reader.name(language), [
                             for (final chapter in remaining)
                               () => store.download(
                                 reader,
                                 chapter,
                                 (_) {},
-                                stopped: () => ref
-                                    .read(collectionDownloadsProvider.notifier)
-                                    .stopping,
+                                stopped: () => downloads.stopping,
                               ),
                           ])
                           .whenComplete(refresh),
@@ -492,8 +479,9 @@ class _SeriesRowState extends ConsumerState<_SeriesRow> {
     final media = _media;
     final saved = _saved;
     final files = ref.read(learningFilesProvider);
+    final downloads = ref.read(collectionDownloadsProvider.notifier);
     Future<void> after() async {
-      await _count();
+      if (mounted) await _count();
     }
 
     return ListTile(
@@ -538,15 +526,12 @@ class _SeriesRowState extends ConsumerState<_SeriesRow> {
               onPressed: widget.busy
                   ? null
                   : () => unawaited(
-                      ref
-                          .read(collectionDownloadsProvider.notifier)
+                      downloads
                           .start(widget.series.title(language), [
                             for (final item in media)
                               () => files.download(
                                 item,
-                                stopped: () => ref
-                                    .read(collectionDownloadsProvider.notifier)
-                                    .stopping,
+                                stopped: () => downloads.stopping,
                               ),
                           ])
                           .whenComplete(after),
@@ -557,6 +542,19 @@ class _SeriesRowState extends ConsumerState<_SeriesRow> {
     );
   }
 }
+
+/// Fetches the saved library again. It runs on after the screen is left, so
+/// it works through the app's providers, not the screen's `ref`.
+void _updateLibrary(ProviderContainer container, String title) => unawaited(
+  container.read(collectionDownloadsProvider.notifier).start(title, [
+    () async {
+      if (await container.refresh(managedLibraryProvider.future) == null) {
+        throw StateError('Library unavailable');
+      }
+    },
+    () async => container.refresh(adhkarCatalogProvider.future),
+  ]),
+);
 
 Future<bool> _confirmRemoval(BuildContext context, String name) async {
   final l10n = context.l10n;

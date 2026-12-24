@@ -396,7 +396,9 @@ class _RecordBody extends ConsumerWidget {
             Text(sourceName(sourceId), style: theme.textTheme.bodySmall),
           for (final r in references)
             Text(
-              '${sourceName(r.sourceId)}${context.labelSeparator}${r.citation}',
+              context.l10n.digits(
+                '${sourceName(r.sourceId)}${context.labelSeparator}${r.citation}',
+              ),
               style: theme.textTheme.bodySmall,
             ),
         ],

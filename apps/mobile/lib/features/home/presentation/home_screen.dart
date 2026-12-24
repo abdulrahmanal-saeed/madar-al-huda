@@ -30,9 +30,9 @@ import '../../../core/theme/app_tokens.dart';
 import '../../../core/theme/brand_season.dart';
 import '../../../core/theme/design_contract.dart';
 import '../../../core/widgets/app_style.dart';
-import '../../../core/widgets/fit_longest_word.dart';
 import '../../../core/widgets/madar_media.dart';
 import '../../../core/widgets/madar_surfaces.dart';
+import '../../../core/widgets/reading_design.dart';
 import '../../../core/widgets/responsive_content.dart';
 import '../../../core/widgets/settings_button.dart';
 import '../../account/application/account_name.dart';
@@ -226,18 +226,19 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         )
       else if (showPrayer)
         rise(const _PrayerSetupHero()),
+      ?today,
+      gap,
+      rise(_QuickAccess(settings: settings)),
+      const WebAppBanner(),
       gap,
       rise(const LibraryPromoCarousel()),
-      ?today,
       if (schedule != null && shows(AppFeature.ramadan)) ...[
         gap,
         rise(RamadanHomeCard(now: now)),
       ],
+      gap,
       // Hides itself when no journey is open in this build.
       const JourneysHomeSection(),
-      gap,
-      rise(_QuickAccess(settings: settings)),
-      const WebAppBanner(),
       if (edition != null && adhkarOpen) ...[gap, rise(_DuaOfDay(day: date))],
       if (featured != null) ...[
         gap,
@@ -469,15 +470,17 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         child: ScreenBackground(
           screen: M3Screen.home,
           covered: backdrop != null,
-          child: CustomScrollView(
-            slivers: [
-              SliverSafeArea(
-                bottom: false,
-                sliver: SliverResponsiveContent(
+          // Around the scroll view, not inside it: the page stops at the
+          // status bar instead of passing under the clock.
+          child: SafeArea(
+            bottom: false,
+            child: CustomScrollView(
+              slivers: [
+                SliverResponsiveContent(
                   sliver: SliverList.list(children: children),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -516,18 +519,33 @@ class _HomeHeader extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final ar = Localizations.localeOf(context).languageCode == 'ar';
-    return Row(
+    final title = greeting.isNotEmpty
+        ? greeting
+        : titleOverride.isNotEmpty
+        ? titleOverride
+        : switch (season) {
+            BrandSeason.regular => switch (name) {
+              final name? => l10n.homeGreetingName(
+                // Both halves of a name stay on one line.
+                givenName(name).replaceAll(' ', '\u00A0'),
+              ),
+              null => l10n.homeGreeting,
+            },
+            BrandSeason.ramadan => ar ? 'رمضان كريم' : 'Ramadan Kareem',
+            BrandSeason.eid => ar ? 'عيد مبارك' : 'Eid Mubarak',
+          };
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Tooltip(
+        Row(
+          children: [
+            Expanded(
+              child: Tooltip(
                 message: l10n.homeApproximateHijriDate,
                 child: Text(
                   [date, ?city].join(' · '),
                   key: const ValueKey('home-today-date'),
-                  maxLines: 1,
+                  maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.bodySmall?.copyWith(
                     fontSize: 13,
@@ -535,48 +553,39 @@ class _HomeHeader extends StatelessWidget {
                   ),
                 ),
               ),
-              FitLongestWord(
-                child: Text(
-                  greeting.isNotEmpty
-                      ? greeting
-                      : titleOverride.isNotEmpty
-                      ? titleOverride
-                      : switch (season) {
-                          BrandSeason.regular => switch (name) {
-                            final name? => l10n.homeGreetingName(
-                              // Both halves of a name stay on one line.
-                              givenName(name).replaceAll(' ', '\u00A0'),
-                            ),
-                            null => l10n.homeGreeting,
-                          },
-                          BrandSeason.ramadan =>
-                            ar ? 'رمضان كريم' : 'Ramadan Kareem',
-                          BrandSeason.eid => ar ? 'عيد مبارك' : 'Eid Mubarak',
-                        },
-                  style: TextStyle(
-                    fontFamily: AppTheme.displayFontFamily,
-                    fontFamilyFallback: const [AppTheme.fontFamily],
-                    fontSize: 26,
-                    height: 1.4,
-                    fontWeight: FontWeight.w600,
-                    color: scheme.onSurface,
-                  ),
+            ),
+            IconButtonTheme(
+              data: IconButtonThemeData(
+                style: IconButton.styleFrom(
+                  fixedSize: const Size.square(44),
+                  minimumSize: const Size.square(44),
+                  backgroundColor: scheme.surfaceContainerLow,
+                  foregroundColor: scheme.onSurface,
+                  side: BorderSide(color: scheme.outlineVariant),
                 ),
               ),
-            ],
-          ),
+              child: Row(spacing: AppSpacing.sm, children: actions),
+            ),
+          ],
         ),
-        IconButtonTheme(
-          data: IconButtonThemeData(
-            style: IconButton.styleFrom(
-              fixedSize: const Size.square(44),
-              minimumSize: const Size.square(44),
-              backgroundColor: scheme.surfaceContainerLow,
-              foregroundColor: scheme.onSurface,
-              side: BorderSide(color: scheme.outlineVariant),
+        const SizedBox(height: AppSpacing.sm),
+        // The greeting has the whole width, so a long or foreign name does
+        // not break it in two.
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: AlignmentDirectional.centerStart,
+          child: Text(
+            title,
+            maxLines: 1,
+            style: TextStyle(
+              fontFamily: AppTheme.displayFontFamily,
+              fontFamilyFallback: const [AppTheme.fontFamily],
+              fontSize: 25,
+              height: 1.5,
+              fontWeight: FontWeight.w600,
+              color: scheme.onSurface,
             ),
           ),
-          child: Row(spacing: AppSpacing.sm, children: actions),
         ),
       ],
     );
@@ -864,7 +873,7 @@ class _HomeShortcut extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     // The design's section tints: Quran and memorising indigo, remembrance
-    // amber, the academy violet, reading blue and reminders coral.
+    // amber, the academy and reading violet and reminders coral.
     final category = switch (route) {
       AppRoutes.dailyReading || AppRoutes.memorize => MadarCategory.quran,
       AppRoutes.morningAdhkar || AppRoutes.tasbih => MadarCategory.adhkar,
@@ -1003,49 +1012,13 @@ class _DuaOfDay extends ConsumerWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    l10n.homeDuaOfDay,
-                    style: theme.textTheme.labelMedium?.copyWith(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      color: scheme.onSurfaceVariant,
-                    ),
-                  ),
-                ),
-                IconButton(
-                  tooltip: l10n.hadithCopy,
-                  visualDensity: VisualDensity.compact,
-                  onPressed: () async {
-                    await Clipboard.setData(ClipboardData(text: shareText));
-                    if (context.mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(content: Text(l10n.hadithCopied)),
-                      );
-                    }
-                  },
-                  icon: const Icon(Icons.copy_outlined, size: 20),
-                ),
-                IconButton(
-                  tooltip: l10n.hadithShare,
-                  visualDensity: VisualDensity.compact,
-                  onPressed: () async {
-                    try {
-                      await const MethodChannel('madar/share')
-                          .invokeMethod<void>('shareText', shareText);
-                    } on Exception {
-                      if (context.mounted) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(content: Text(l10n.readerShareFailed)),
-                        );
-                      }
-                    }
-                  },
-                  icon: const Icon(Icons.share_outlined, size: 20),
-                ),
-              ],
+            Text(
+              l10n.homeDuaOfDay,
+              style: theme.textTheme.labelMedium?.copyWith(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: scheme.onSurfaceVariant,
+              ),
             ),
             const SizedBox(height: AppSpacing.xs),
             Text(
@@ -1071,6 +1044,38 @@ class _DuaOfDay extends ConsumerWidget {
                 recording: recording,
                 title: ar ? dua.ar : dua.en,
               ),
+            CardActions(
+              children: [
+                CardAction(
+                  icon: Icons.copy_outlined,
+                  label: l10n.hadithCopy,
+                  onPressed: () async {
+                    await Clipboard.setData(ClipboardData(text: shareText));
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text(l10n.hadithCopied)),
+                      );
+                    }
+                  },
+                ),
+                CardAction(
+                  icon: Icons.share_outlined,
+                  label: l10n.hadithShare,
+                  onPressed: () async {
+                    try {
+                      await const MethodChannel('madar/share')
+                          .invokeMethod<void>('shareText', shareText);
+                    } on Exception {
+                      if (context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(content: Text(l10n.readerShareFailed)),
+                        );
+                      }
+                    }
+                  },
+                ),
+              ],
+            ),
           ],
         ),
       ),

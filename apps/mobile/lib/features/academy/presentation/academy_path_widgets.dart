@@ -117,7 +117,7 @@ class AcademyStatusNode extends StatelessWidget {
                 ),
         );
       case AcademyStepStatus.locked:
-        final muted = scheme.onSurfaceVariant.withValues(alpha: .7);
+        final muted = scheme.onSurfaceVariant;
         body = _circle(
           color: scheme.surfaceContainerHighest.withValues(alpha: .6),
           border: Border.all(color: scheme.surfaceContainerHighest, width: 2),
@@ -322,7 +322,11 @@ class AcademyPathMap extends StatelessWidget {
                           ?.copyWith(
                             fontWeight: FontWeight.w700,
                             color: stop.status == AcademyStepStatus.locked
-                                ? scheme.onSurfaceVariant
+                                ? Color.lerp(
+                                    scheme.onSurfaceVariant,
+                                    scheme.onSurface,
+                                    .6,
+                                  )
                                 : scheme.onSurface,
                           ),
                 ),

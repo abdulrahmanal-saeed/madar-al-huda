@@ -124,7 +124,8 @@ void main() {
     testWidgets('a hadith link opens the hadith screen', (tester) async {
       await open(tester, [_link('quran_verse', '1:1'), _link('hadith', 'h-1')]);
       expect(find.text('Related'), findsOneWidget);
-      expect(find.text('Qur\'an 1:1'), findsOneWidget);
+      // The surah's name and the verse, not a bare «1:1».
+      expect(find.text('Surah Al-Faatiha, verse 1'), findsOneWidget);
       await tester.tap(
         find.byKey(
           AcademyLinksPanel.linkKey(const AcademyLink('hadith', 'h-1')),

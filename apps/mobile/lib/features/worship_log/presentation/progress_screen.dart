@@ -14,7 +14,9 @@ import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/madar_surfaces.dart';
 import '../../../core/widgets/responsive_content.dart';
 import '../../academy/data/academy_data.dart';
+import '../../academy/data/academy_made_data.dart';
 import '../../academy/data/academy_user_store.dart';
+import '../../academy/domain/academy_made.dart';
 import '../../account/application/account_sync.dart';
 import '../../account/presentation/account_invite.dart';
 import '../../prayer/application/prayer_preferences.dart';
@@ -22,6 +24,7 @@ import '../../prayer/domain/prayer_schedule.dart';
 import '../../prayer/presentation/next_prayer_card.dart';
 import '../../reminders/domain/reminder_plan.dart';
 import '../../reminders/domain/reminder_settings.dart';
+import '../../stats/presentation/stats_screen.dart';
 import '../../worship/application/worship_location.dart';
 import '../application/worship_log_controller.dart';
 import '../domain/sunnah_now.dart';
@@ -30,22 +33,43 @@ import 'log_labels.dart';
 import 'mark_prayer.dart';
 import 'qada_section.dart';
 
-/// Completed Academy lessons on this device, or null without the store.
+/// Completed Academy lessons on this device, or null without the store or
+/// the lessons. Only lessons published now are counted, as the Academy counts
+/// them; progress on a withdrawn one is kept but not shown.
 final _completedLessonsProvider = FutureProvider.autoDispose<int?>((ref) async {
   final store = await ref.watch(academyUserStoreProvider.future);
   if (store == null) return null;
   final progress = await store.allLessonProgress();
-  return progress.values
-      .where((p) => p.status == AcademyLessonStatus.completed)
-      .length;
+  final completed = {
+    for (final p in progress.values)
+      if (p.status == AcademyLessonStatus.completed) p.lessonId,
+  };
+  if (completed.isEmpty) return 0;
+  final catalog = await ref.watch(academyCatalogProvider.future);
+  if (catalog.isEmpty) return null;
+  final made = await ref.watch(academyMadeProvider.future);
+  final published = {
+    for (final tracks in catalog.levels.values)
+      for (final ids in tracks.values) ...ids,
+    for (final node in made.nodes.values)
+      if (node.kind == AcademyMadeKind.lesson) node.id,
+  };
+  return completed.where(published.contains).length;
 }, retry: (_, _) => null);
 
 /// «My progress»: the day's prayers, voluntary prayers and fast, the month at
 /// a glance, what is left to make up, and the Academy beside them.
 class ProgressScreen extends ConsumerStatefulWidget {
-  const ProgressScreen({super.key, this.clock = DateTime.now});
+  const ProgressScreen({
+    this.statistics = false,
+    super.key,
+    this.clock = DateTime.now,
+  });
 
   final DateTime Function() clock;
+
+  /// Opens on the statistics half of the page.
+  final bool statistics;
 
   @override
   ConsumerState<ProgressScreen> createState() => _ProgressScreenState();
@@ -77,77 +101,93 @@ class _ProgressScreenState extends ConsumerState<ProgressScreen> {
     final log = ref.watch(worshipLogProvider);
     final inAccount = ref.watch(progressInAccountProvider);
 
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(l10n.logProgressTitle),
-        actions: [
-          IconButton(
-            tooltip: l10n.statsTitle,
-            onPressed: () => context.push(AppRoutes.stats),
-            icon: const Icon(Icons.insights_outlined),
+    final record = ListView(
+      padding: const EdgeInsets.only(bottom: AppSpacing.xxl),
+      children: [
+        ResponsiveContent(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const SizedBox(height: AppSpacing.md),
+              ...switch (log) {
+                AsyncData(value: final log?) => [
+                  Text(
+                    inAccount ? l10n.logPrivateAccount : l10n.logPrivate,
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  const AccountInvite(),
+                  _DayBar(
+                    day: day,
+                    today: today,
+                    onChange: (day) =>
+                        setState(() => _day = day == today ? null : day),
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  _DayCard(
+                    log: log,
+                    day: day,
+                    comeIn: schedule == null || day != today
+                        ? null
+                        : _comeIn(schedule, today, now),
+                  ),
+                  MadarSectionTitle(l10n.logMonthTitle),
+                  _MonthCard(
+                    log: log,
+                    month: DateTime(today.year, today.month - _monthsBack),
+                    today: today,
+                    selected: day,
+                    onMonth: (step) => setState(() => _monthsBack += step),
+                    onDay: (day) =>
+                        setState(() => _day = day == today ? null : day),
+                  ),
+                  MadarSectionTitle(l10n.qadaTitle),
+                  QadaSection(log: log),
+                ],
+                AsyncLoading() => const [
+                  Center(child: CircularProgressIndicator()),
+                ],
+                _ => [
+                  MadarCard(
+                    key: const Key('log-unavailable'),
+                    child: Text(l10n.logUnavailable),
+                  ),
+                ],
+              },
+              const _AcademyRow(),
+            ],
           ),
-        ],
-      ),
-      body: ListView(
-        padding: const EdgeInsets.only(bottom: AppSpacing.xxl),
-        children: [
-          ResponsiveContent(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                const SizedBox(height: AppSpacing.md),
-                ...switch (log) {
-                  AsyncData(value: final log?) => [
-                    Text(
-                      inAccount ? l10n.logPrivateAccount : l10n.logPrivate,
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: Theme.of(context).colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                    const SizedBox(height: AppSpacing.md),
-                    const AccountInvite(),
-                    _DayBar(
-                      day: day,
-                      today: today,
-                      onChange: (day) =>
-                          setState(() => _day = day == today ? null : day),
-                    ),
-                    const SizedBox(height: AppSpacing.md),
-                    _DayCard(
-                      log: log,
-                      day: day,
-                      comeIn: schedule == null || day != today
-                          ? null
-                          : _comeIn(schedule, today, now),
-                    ),
-                    MadarSectionTitle(l10n.logMonthTitle),
-                    _MonthCard(
-                      log: log,
-                      month: DateTime(today.year, today.month - _monthsBack),
-                      today: today,
-                      selected: day,
-                      onMonth: (step) => setState(() => _monthsBack += step),
-                      onDay: (day) =>
-                          setState(() => _day = day == today ? null : day),
-                    ),
-                    MadarSectionTitle(l10n.qadaTitle),
-                    QadaSection(log: log),
-                  ],
-                  AsyncLoading() => const [
-                    Center(child: CircularProgressIndicator()),
-                  ],
-                  _ => [
-                    MadarCard(
-                      key: const Key('log-unavailable'),
-                      child: Text(l10n.logUnavailable),
-                    ),
-                  ],
-                },
-                const _AcademyRow(),
-              ],
-            ),
+        ),
+      ],
+    );
+    // Without a tracker on this device there are only the statistics to show.
+    if (widget.statistics && log is AsyncData && log.value == null) {
+      return Scaffold(
+        appBar: AppBar(title: Text(l10n.statsTitle)),
+        body: StatsView(clock: widget.clock),
+      );
+    }
+    return DefaultTabController(
+      length: 2,
+      initialIndex: widget.statistics ? 1 : 0,
+      child: Scaffold(
+        appBar: AppBar(
+          title: Text(l10n.logProgressTitle),
+          bottom: TabBar(
+            tabs: [
+              Tab(text: l10n.progressLogTab),
+              Tab(text: l10n.statsTitle),
+            ],
           ),
-        ],
+        ),
+        body: TabBarView(
+          children: [
+            record,
+            StatsView(clock: widget.clock),
+          ],
+        ),
       ),
     );
   }
@@ -530,6 +570,36 @@ class _MonthCard extends StatelessWidget {
                   ),
               ],
             ),
+          const SizedBox(height: AppSpacing.sm),
+          // What the shapes above mean.
+          Wrap(
+            key: const Key('log-legend'),
+            spacing: AppSpacing.md,
+            runSpacing: AppSpacing.xs,
+            children: [
+              for (final (icon, color, label) in [
+                (
+                  Icons.circle_outlined,
+                  theme.colorScheme.primary,
+                  l10n.logLegendPrayers,
+                ),
+                (Icons.circle, theme.colorScheme.tertiary, l10n.logLegendFast),
+                (
+                  Icons.square_rounded,
+                  theme.colorScheme.secondaryContainer,
+                  l10n.logLegendSelected,
+                ),
+              ])
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  spacing: AppSpacing.xs,
+                  children: [
+                    Icon(icon, size: 12, color: color),
+                    Text(label, style: theme.textTheme.labelSmall),
+                  ],
+                ),
+            ],
+          ),
           const SizedBox(height: AppSpacing.sm),
           Text(
             [

@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/content/managed_library.dart';
 import '../../../core/localization/generated/app_localizations.dart';
 import '../../../core/localization/l10n_extension.dart';
+import '../../../core/localization/numbers.dart';
 import '../../../core/routing/app_routes.dart';
 import '../../../core/routing/app_sections.dart';
 import '../../adhkar/data/adhkar_catalog.dart';
@@ -225,10 +226,13 @@ class _RelationTile extends ConsumerWidget {
           e.reference,
           e.note.pick(language),
         ].where((p) => p.isNotEmpty).join(' — ').isNotEmpty)
-          [
-            e.reference,
-            e.note.pick(language),
-          ].where((p) => p.isNotEmpty).join(' — '),
+          localizedDigits(
+            [
+              e.reference,
+              e.note.pick(language),
+            ].where((p) => p.isNotEmpty).join(' — '),
+            language,
+          ),
     ];
     return ListTile(
       key: Key('hadith-relation-${relation.id}'),

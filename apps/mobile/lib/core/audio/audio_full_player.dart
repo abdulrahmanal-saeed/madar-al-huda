@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart' show DateFormat;
 import 'package:just_audio/just_audio.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -92,7 +93,6 @@ class AudioFullPlayer extends ConsumerWidget {
             // The board's indigo hero: what is playing, a few sound bars
             // that move while it plays, and the position.
             MadarHero(
-              color: const Color(0xFF2E2170),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -266,7 +266,8 @@ class AudioFullPlayer extends ConsumerWidget {
               const SizedBox(height: AppSpacing.xs),
               Text(
                 l10n.playerSleepUntil(
-                  TimeOfDay.fromDateTime(sleep.at).format(context),
+                  DateFormat.jm(Localizations.localeOf(context).toLanguageTag())
+                      .format(sleep.at),
                 ),
                 key: const ValueKey('player-sleep-until'),
                 style: theme.textTheme.bodySmall,

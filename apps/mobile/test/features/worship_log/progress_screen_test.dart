@@ -108,6 +108,21 @@ void main() {
     expect(log.owed(Qada.fast), 0);
   });
 
+  testWidgets('the statistics are the second half of the page', (tester) async {
+    await open(tester, AppRoutes.stats);
+    await settle(tester);
+    expect(find.text(en.progressLogTab), findsOneWidget);
+    expect(find.byKey(const Key('stats-month')), findsOneWidget);
+    await tester.tap(find.text(en.progressLogTab));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('log-legend')),
+      200,
+      scrollable: find.byType(Scrollable).last,
+    );
+    expect(find.text(en.logLegendFast), findsOneWidget);
+  });
+
   testWidgets('an excused day hides its prayers', (tester) async {
     await open(tester, AppRoutes.progress);
     await settle(tester);

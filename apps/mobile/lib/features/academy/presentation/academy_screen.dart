@@ -16,6 +16,7 @@ import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/madar_loader.dart';
 import '../../../core/widgets/madar_surfaces.dart';
 import '../../../core/widgets/section_detail_scaffold.dart';
+import '../../../core/widgets/settings_button.dart';
 import '../data/academy_data.dart';
 import '../data/academy_made_data.dart';
 import '../data/academy_path_data.dart';
@@ -55,7 +56,10 @@ class AcademyScreen extends ConsumerWidget {
           : null;
       if (settings != null && settings.asData?.value == null) {
         return Scaffold(
-          appBar: AppBar(title: Text(AppSection.academy.title(context.l10n))),
+          appBar: AppBar(
+            title: Text(AppSection.academy.title(context.l10n)),
+            actions: const [SettingsButton()],
+          ),
           body: settings.isLoading
               ? const Center(child: MadarLoader())
               : AcademyRetry(
@@ -89,6 +93,7 @@ class AcademyScreen extends ConsumerWidget {
               ),
             ),
           ),
+          const SettingsButton(),
         ],
         builder: (context, ref, catalog) {
           final path = catalog.isEmpty
@@ -98,8 +103,12 @@ class AcademyScreen extends ConsumerWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               const ScreenBlocks(M3Screen.academy, BlockSide.before),
-              const AcademyAccountPrompt(),
-              const AcademyCertificates(),
+              // The next lesson comes first; the account and the
+              // certificates follow it.
+              if (catalog.isEmpty || path == null) ...[
+                const AcademyAccountPrompt(),
+                const AcademyCertificates(),
+              ],
               if (catalog.isEmpty &&
                   (ref.watch(academyMadeProvider).asData?.value.isEmpty ??
                       true))
@@ -112,7 +121,14 @@ class AcademyScreen extends ConsumerWidget {
                   child: Center(child: MadarLoader()),
                 )
               else
-                AcademyLevelPathView(catalog: catalog, path: path),
+                AcademyLevelPathView(
+                  catalog: catalog,
+                  path: path,
+                  afterResume: const [
+                    AcademyAccountPrompt(),
+                    AcademyCertificates(),
+                  ],
+                ),
               if (catalog.isEmpty || path != null)
                 AcademyMadeSection(
                   levels: true,
@@ -135,11 +151,15 @@ class AcademyLevelPathView extends ConsumerStatefulWidget {
     required this.path,
     super.key,
     this.fixedLevel,
+    this.afterResume = const [],
   });
 
   final AcademyCatalog catalog;
   final AcademyPath path;
   final String? fixedLevel;
+
+  /// Shown between the next lesson and the path.
+  final List<Widget> afterResume;
 
   @override
   ConsumerState<AcademyLevelPathView> createState() =>
@@ -227,9 +247,14 @@ class _AcademyLevelPathViewState extends ConsumerState<AcademyLevelPathView> {
             catalog: catalog,
             path: path,
             lesson: resumeLesson,
+            started:
+                lessonsCleared > 0 ||
+                progress[resumeLesson.id]?.status ==
+                    AcademyLessonStatus.started,
           ),
         ],
         const SizedBox(height: AppSpacing.md),
+        ...widget.afterResume,
         Row(
           children: [
             Expanded(
@@ -387,7 +412,6 @@ class _Hero extends StatelessWidget {
     final theme = Theme.of(context);
     const ink = Colors.white;
     return MadarHero(
-      color: const Color(0xFF3C2795),
       child: Row(
         children: [
           AcademyProgressRing(
@@ -470,7 +494,7 @@ class _LevelSwitcher extends StatelessWidget {
                       ),
                       decoration: BoxDecoration(
                         color: l == selected
-                            ? scheme.surfaceContainerLow
+                            ? scheme.primaryContainer
                             : Colors.transparent,
                         borderRadius: BorderRadius.circular(9),
                         boxShadow: l == selected
@@ -505,7 +529,7 @@ class _LevelSwitcher extends StatelessWidget {
                                     ? FontWeight.w600
                                     : FontWeight.w500,
                                 color: l == selected
-                                    ? scheme.onSurface
+                                    ? scheme.onPrimaryContainer
                                     : scheme.onSurfaceVariant,
                               ),
                             ),
@@ -528,12 +552,16 @@ class _ResumeCard extends StatelessWidget {
     required this.catalog,
     required this.path,
     required this.lesson,
+    required this.started,
     super.key,
   });
 
   final AcademyCatalog catalog;
   final AcademyPath path;
   final AcademyLesson lesson;
+
+  /// Whether there is anything behind the learner to go on from.
+  final bool started;
 
   @override
   Widget build(BuildContext context) {
@@ -609,7 +637,9 @@ class _ResumeCard extends StatelessWidget {
             FilledButton.icon(
               onPressed: () => context.push(AppRoutes.academyLesson(lesson.id)),
               icon: const Icon(Icons.play_arrow_rounded),
-              label: Text(l10n.academyContinueLesson),
+              label: Text(
+                started ? l10n.academyContinueLesson : l10n.academyStartLesson,
+              ),
             ),
             if (exam != null) ...[
               const SizedBox(height: AppSpacing.xs),

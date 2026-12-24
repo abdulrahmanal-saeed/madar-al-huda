@@ -148,7 +148,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get adhkarDraftMeaning => 'معنى إنجليزي أولي';
 
   @override
-  String get adhkarHadithSource => 'اقرأ الحديث ومصدره';
+  String get adhkarHadithSource => 'المصدر والفضل';
 
   @override
   String get adhkarRetrySource => 'أعد تحميل المصدر';
@@ -2952,7 +2952,15 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String academyLessonsProgress(int done, int total) {
-    return '$done من $total دروس';
+    String _temp0 = intl.Intl.pluralLogic(
+      total,
+      locale: localeName,
+      other: '$total درسًا',
+      few: '$total دروس',
+      two: 'درسين',
+      one: 'درس واحد',
+    );
+    return '$done من $_temp0';
   }
 
   @override
@@ -3126,7 +3134,15 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String academyLessonsCompletedLine(int done, int total) {
-    return 'أتممتَ $done من $total دروس منشورة';
+    String _temp0 = intl.Intl.pluralLogic(
+      total,
+      locale: localeName,
+      other: '$total درسًا منشورًا',
+      few: '$total دروس منشورة',
+      two: 'درسين منشورين',
+      one: 'درس منشور',
+    );
+    return 'أتممتَ $done من $_temp0';
   }
 
   @override
@@ -4070,6 +4086,18 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get lessonNotesAndSources => 'الهوامش والمصادر';
+
+  @override
+  String get storySources => 'للأهل: مصادر الحكاية';
+
+  @override
+  String get storyTryAgain => 'قرّبت! جرّب تاني.';
+
+  @override
+  String get storyMarkRead => 'قرأنا الحكاية';
+
+  @override
+  String get storyRead => 'قرأتم هذه الحكاية';
 
   @override
   String get lessonBackToText => 'العودة إلى موضع الهامش';
@@ -5030,4 +5058,160 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get firstRunOtherWays => 'طرق أخرى';
+
+  @override
+  String get adhkarWirdEmpty =>
+      'لم تختر مجموعات بعد. فعّل مجموعة من القائمة ليبدأ وردك.';
+
+  @override
+  String get adhkarWirdChoose => 'اختر مجموعاتك';
+
+  @override
+  String dailyReadingMorePages(String count) {
+    return 'بقية الصفحات (+$count)';
+  }
+
+  @override
+  String academyLinkVerse(String surah, String ayah) {
+    return 'سورة $surah، الآية $ayah';
+  }
+
+  @override
+  String durationMinutes(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count دقيقة',
+      few: '$count دقائق',
+      two: 'دقيقتين',
+      one: 'دقيقة',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String durationHours(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count ساعة',
+      few: '$count ساعات',
+      two: 'ساعتين',
+      one: 'ساعة',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String durationBoth(String hours, String minutes) {
+    return '$hours و$minutes';
+  }
+
+  @override
+  String prayerTomorrow(String prayer) {
+    return '$prayer غدًا';
+  }
+
+  @override
+  String get sunnahHintFajr => 'ركعتان قبل الفجر';
+
+  @override
+  String get sunnahHintDuha => 'ركعتان أو أكثر بعد الشروق';
+
+  @override
+  String get sunnahHintDhuhr => 'أربع قبل الظهر وركعتان بعدها';
+
+  @override
+  String get sunnahHintMaghrib => 'ركعتان بعد المغرب';
+
+  @override
+  String get sunnahHintIsha => 'ركعتان بعد العشاء';
+
+  @override
+  String get sunnahHintWitr => 'آخر صلاتك بالليل';
+
+  @override
+  String get sunnahHintNight => 'في الثلث الأخير من الليل';
+
+  @override
+  String get sunnahHintKahf => 'يوم الجمعة';
+
+  @override
+  String get sunnahSourceTitle => 'المصدر';
+
+  @override
+  String get sourcesTitle => 'المصادر والتراخيص';
+
+  @override
+  String get sourcesSubtitle => 'من أين جاء النص والتلاوات والتسجيلات';
+
+  @override
+  String get sourcesAdhan => 'تسجيلات الأذان';
+
+  @override
+  String get academyStartLesson => 'ابدأ الدرس';
+
+  @override
+  String academyStartTrack(String track) {
+    return 'ابدأ $track';
+  }
+
+  @override
+  String get academyRotateCertificate => 'تدوير';
+
+  @override
+  String get duaSubtitle => 'دعوات وردت في كتاب الله';
+
+  @override
+  String ramadanDaysLeft(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'باقي $count يومًا على رمضان',
+      few: 'باقي $count أيام على رمضان',
+      two: 'باقي يومان على رمضان',
+      one: 'باقي يوم على رمضان',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get ramadanQadaTitle => 'قضاء الصيام';
+
+  @override
+  String ramadanQadaOwed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'عليك $count يومًا',
+      few: 'عليك $count أيام',
+      two: 'عليك يومان',
+      one: 'عليك يوم واحد',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get ramadanQadaNone => 'سجّل الأيام التي عليك وتابعها';
+
+  @override
+  String get ramadanNextImsakiya => 'إمساكية رمضان القادم';
+
+  @override
+  String get prayerWaitPassed => 'مضى';
+
+  @override
+  String get progressLogTab => 'سجلي';
+
+  @override
+  String get logLegendPrayers => 'الحلقة: الصلوات المسجّلة';
+
+  @override
+  String get logLegendFast => 'النقطة: صيام';
+
+  @override
+  String get logLegendSelected => 'المظلَّل: اليوم المختار';
+
+  @override
+  String get statsLast30Key => 'كل مربع يوم، وكلما غمق لونه قرأت فيه أكثر.';
 }

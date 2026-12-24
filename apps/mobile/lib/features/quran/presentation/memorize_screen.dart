@@ -64,7 +64,6 @@ class _MemorizeScreenState extends ConsumerState<MemorizeScreen> {
             sliver: SliverList.list(
               children: [
                 MadarHero(
-                  color: const Color(0xFF2E2170),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [

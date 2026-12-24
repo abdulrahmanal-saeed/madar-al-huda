@@ -385,17 +385,17 @@ class _GlobalSearchScreenState extends ConsumerState<GlobalSearchScreen> {
                 vertical: 12,
               ),
               border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(99),
+                borderRadius: BorderRadius.circular(14),
                 borderSide: BorderSide(color: scheme.outlineVariant),
               ),
               enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(99),
+                borderRadius: BorderRadius.circular(14),
                 borderSide: BorderSide(
                   color: scheme.outlineVariant.withValues(alpha: .5),
                 ),
               ),
               focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(99),
+                borderRadius: BorderRadius.circular(14),
                 borderSide: BorderSide(color: scheme.secondary, width: 1.5),
               ),
             ),

@@ -62,3 +62,72 @@ List<AcademyBlock> lessonBlocks(
   final wanted = pick(languageCode);
   return wanted.isNotEmpty ? wanted : pick(languageCode == 'ar' ? 'en' : 'ar');
 }
+
+/// A stretch of a paragraph: the lesson's own words, or a quotation in them.
+typedef AcademyPart = ({
+  String text,
+  bool quotation,
+  bool quran,
+  String? source,
+});
+
+final _quotation = RegExp('﴿[^﴿﴾]+﴾|«[^«»]+»');
+
+/// A saying of the Prophet is introduced by his honorific and a colon.
+final _prophetSays = RegExp(r'ﷺ[^«».]{0,20}:$');
+
+/// The place of a quotation, when it follows at once, and its full stop.
+final _after = RegExp(
+  r'\s*(\[[^\]\n]{2,80}\]|\([^()\n]{0,80}'
+  '(?:البخاري|مسلم|رواه|أخرجه|متفق|الترمذي|أبو داود|النسائي|ابن ماجه)'
+  r'[^()\n]{0,80}\))?\s*[.،؛]?',
+);
+
+/// Splits a paragraph at the verses and the Prophet's sayings it quotes, so
+/// each can be set on its own. No word is added, dropped or moved: the parts
+/// read in order are the paragraph. A short phrase mentioned in passing
+/// stays in its sentence.
+List<AcademyPart> splitQuotations(String text) {
+  final parts = <AcademyPart>[];
+  var taken = 0;
+  for (final match in _quotation.allMatches(text)) {
+    if (match.start < taken) continue;
+    final quoted = match[0]!;
+    final quran = quoted.startsWith('﴿');
+    final lead = text.substring(taken, match.start).trimRight();
+    final words = quoted.substring(1, quoted.length - 1).trim().split(' ');
+    final quotes = quran
+        ? words.length >= 5 || lead.endsWith(':')
+        : words.length >= 3 && _prophetSays.hasMatch(lead);
+    if (!quotes) continue;
+    if (lead.trim().isNotEmpty) {
+      parts.add((
+        text: lead.trim(),
+        quotation: false,
+        quran: false,
+        source: null,
+      ));
+    }
+    final after = _after.matchAsPrefix(text, match.end)!;
+    final source = after[1];
+    // The full stop or comma that follows stays with the quotation.
+    final mark = source == null
+        ? after[0]!.trim()
+        : after[0]!.substring(after[0]!.indexOf(source) + source.length).trim();
+    parts.add((
+      text: '$quoted$mark',
+      quotation: true,
+      quran: quran,
+      source: source,
+    ));
+    taken = after.end;
+  }
+  final rest = text.substring(taken).trim();
+  if (parts.isEmpty) {
+    return [(text: text, quotation: false, quran: false, source: null)];
+  }
+  if (rest.isNotEmpty) {
+    parts.add((text: rest, quotation: false, quran: false, source: null));
+  }
+  return parts;
+}

@@ -4,6 +4,7 @@ import '../theme/app_look.dart';
 import '../theme/app_theme.dart';
 import '../theme/app_tokens.dart';
 import 'fit_longest_word.dart';
+import 'madar_surfaces.dart';
 
 /// Body text for long reading (articles, fiqh, episode texts): the reading
 /// typeface for Arabic, a generous line height, and the user's text size.
@@ -41,23 +42,20 @@ class SectionHero extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
+    final hero = madarHeroColors(context);
     return DecoratedBox(
       decoration: BoxDecoration(
         borderRadius: context.corners(AppRadii.xl),
         gradient: LinearGradient(
           begin: AlignmentDirectional.topStart,
           end: AlignmentDirectional.bottomEnd,
-          colors: [
-            scheme.primary,
-            Color.lerp(scheme.primary, scheme.tertiary, .45)!,
-          ],
+          colors: [hero.start, hero.end],
         ),
       ),
       child: Padding(
         padding: const EdgeInsets.all(AppSpacing.lg),
         child: DefaultTextStyle.merge(
-          style: TextStyle(color: scheme.onPrimary),
+          style: TextStyle(color: hero.ink),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -67,10 +65,10 @@ class SectionHero extends StatelessWidget {
                     width: 46,
                     height: 46,
                     decoration: BoxDecoration(
-                      color: scheme.onPrimary.withValues(alpha: .16),
+                      color: hero.ink.withValues(alpha: .16),
                       borderRadius: context.corners(14),
                     ),
-                    child: Icon(icon, color: scheme.onPrimary),
+                    child: Icon(icon, color: hero.ink),
                   ),
                   const SizedBox(width: AppSpacing.md),
                   Expanded(
@@ -78,7 +76,7 @@ class SectionHero extends StatelessWidget {
                       child: Text(
                         title,
                         style: theme.textTheme.titleLarge?.copyWith(
-                          color: scheme.onPrimary,
+                          color: hero.ink,
                           fontWeight: FontWeight.w800,
                         ),
                       ),
@@ -91,13 +89,13 @@ class SectionHero extends StatelessWidget {
                         vertical: 4,
                       ),
                       decoration: BoxDecoration(
-                        color: scheme.onPrimary.withValues(alpha: .16),
+                        color: hero.ink.withValues(alpha: .16),
                         borderRadius: context.corners(AppRadii.xl),
                       ),
                       child: Text(
                         stat,
                         style: theme.textTheme.labelLarge?.copyWith(
-                          color: scheme.onPrimary,
+                          color: hero.ink,
                         ),
                       ),
                     ),
@@ -107,7 +105,7 @@ class SectionHero extends StatelessWidget {
               Text(
                 subtitle,
                 style: theme.textTheme.bodyMedium?.copyWith(
-                  color: scheme.onPrimary.withValues(alpha: .9),
+                  color: hero.ink.withValues(alpha: .9),
                   height: 1.6,
                 ),
               ),
@@ -297,6 +295,133 @@ class TextSizeMenu extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// The actions at the foot of a reading card: the same small labelled
+/// buttons on the dua and on the hadith of the day.
+class CardActions extends StatelessWidget {
+  const CardActions({required this.children, super.key});
+
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(top: AppSpacing.md),
+    child: Wrap(
+      spacing: AppSpacing.sm,
+      runSpacing: AppSpacing.xs,
+      children: children,
+    ),
+  );
+}
+
+class CardAction extends StatelessWidget {
+  const CardAction({
+    required this.icon,
+    required this.label,
+    required this.onPressed,
+    this.selected = false,
+    super.key,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback? onPressed;
+  final bool selected;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Semantics(
+      selected: selected,
+      child: FilledButton.tonalIcon(
+        style: FilledButton.styleFrom(
+          backgroundColor: selected
+              ? scheme.primaryContainer
+              : scheme.surfaceContainer,
+          foregroundColor: selected
+              ? scheme.onPrimaryContainer
+              : scheme.onSurface,
+          minimumSize: const Size(0, 40),
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+          textStyle: Theme.of(context).textTheme.labelMedium,
+        ),
+        onPressed: onPressed,
+        icon: Icon(icon, size: 18),
+        label: Text(label),
+      ),
+    );
+  }
+}
+
+/// A verse or a saying set apart from the words around it, with its place.
+/// The journeys and the Academy lessons use the same one.
+class QuoteCard extends StatelessWidget {
+  const QuoteCard({
+    required this.text,
+    this.source,
+    this.icon = Icons.menu_book_outlined,
+    this.quranScript = false,
+    super.key,
+  });
+
+  final String text;
+  final String? source;
+  final IconData icon;
+
+  /// Set in the Mushaf's script; for Arabic verses.
+  final bool quranScript;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: scheme.surfaceContainerLow,
+          borderRadius: context.corners(AppRadii.md),
+          border: BorderDirectional(
+            start: BorderSide(color: scheme.primary, width: 3),
+          ),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.md),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                text,
+                style: theme.textTheme.bodyLarge?.copyWith(
+                  height: quranScript ? 2.0 : 1.8,
+                  fontSize: quranScript ? 20 : null,
+                  fontFamily: quranScript ? AppTheme.quranFontFamily : null,
+                ),
+              ),
+              if (source case final source?) ...[
+                const SizedBox(height: AppSpacing.xs),
+                Row(
+                  children: [
+                    Icon(icon, size: 16, color: scheme.onSurfaceVariant),
+                    const SizedBox(width: AppSpacing.xs),
+                    Expanded(
+                      child: Text(
+                        source,
+                        style: theme.textTheme.labelMedium?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

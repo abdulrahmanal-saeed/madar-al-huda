@@ -173,7 +173,8 @@ class TasbihScreen extends ConsumerWidget {
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
                                       Text(
-                                        number(state.count),
+                                        bigFigure(number(state.count)),
+                                        semanticsLabel: number(state.count),
                                         key: const ValueKey('tasbih-count'),
                                         style: theme.textTheme.displayLarge
                                             ?.copyWith(
@@ -276,7 +277,8 @@ class _Stat extends StatelessWidget {
         child: Column(
           children: [
             Text(
-              value,
+              bigFigure(value),
+              semanticsLabel: value,
               style: theme.textTheme.titleLarge
                   ?.merge(AppTheme.headingStyle(FontWeight.w800))
                   .copyWith(color: color),

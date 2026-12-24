@@ -244,7 +244,9 @@ class _AcademyLessonScreenState extends ConsumerState<AcademyLessonScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(lesson.title?.forLanguage(l10n.localeName) ?? lesson.id),
+        title: _LessonTitle(
+          lesson.title?.forLanguage(l10n.localeName) ?? lesson.id,
+        ),
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(3),
           child: ValueListenableBuilder<double>(
@@ -481,7 +483,9 @@ class _LockedLesson extends StatelessWidget {
     );
     return Scaffold(
       appBar: AppBar(
-        title: Text(lesson.title?.forLanguage(l10n.localeName) ?? lesson.id),
+        title: _LessonTitle(
+          lesson.title?.forLanguage(l10n.localeName) ?? lesson.id,
+        ),
       ),
       body: SafeArea(
         top: false,
@@ -558,4 +562,20 @@ class _LockedLesson extends StatelessWidget {
       ),
     );
   }
+}
+
+/// A lesson's title in the bar, on two lines when one cuts it.
+class _LessonTitle extends StatelessWidget {
+  const _LessonTitle(this.title);
+
+  final String title;
+
+  @override
+  Widget build(BuildContext context) => Text(
+    title,
+    maxLines: 2,
+    softWrap: true,
+    overflow: TextOverflow.ellipsis,
+    style: Theme.of(context).textTheme.titleMedium?.copyWith(height: 1.35),
+  );
 }

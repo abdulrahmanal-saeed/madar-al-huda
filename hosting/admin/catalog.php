@@ -998,7 +998,7 @@ function catalogRamadanRelease(PDO $db): array
         }
         foreach ($data['documents'] as $doc) {
             $language = $doc['language'];
-            if ($doc['kind'] === 'lesson') continue;
+            if (in_array($doc['kind'], ['lesson', JRN_STORY], true)) continue;
             // A finished lesson already holds what the short texts say.
             if (!isset($lessons[$language])) $parts[$language][] = $doc['plainText'];
             if ($doc['kind'] === 'overview') {

@@ -64,6 +64,27 @@ the server side in [SERVER.md](SERVER.md), dates in [SCHEDULES.md](SCHEDULES.md)
   `unlock` (`day-start`, `eve`, `maghrib`) and, for a session that applies
   only in a 30-day month, `condition: month-has-30-days`. Plans of the two
   kinds cannot be mixed.
+- **A shelf in any order.** A self-paced plan may add `"open": true`: every
+  session opens from the first day. App versions from before it follow the
+  plan's strategy.
+- **Stories.** A `story` document is the session's `lesson` with pictures and
+  a question, for reading with a child. It needs the `lesson` beside it with
+  exactly the same words, because app versions that do not know stories show
+  the lesson. Two extra directives, refused in a `lesson`:
+
+  ```text
+  ::image 001-ab12cd34.webp | What the picture shows
+  ::quiz The question
+  - an answer
+  * the right answer
+  = said when the right answer is chosen
+  ```
+
+  A picture is a file name only and is read from
+  `/journey-media/<journey id>/`. The readiness report counts the pictures
+  that are not in that folder yet, and a journey with one missing cannot be
+  released. Access is as for any journey session: public once released, app
+  only, no page or sitemap entry of its own; answers are not stored or sent.
 - **Updating later.** Add `baseDefinitionRevision`, and `baseRevision` per
   session, to say which revisions the package was prepared from. If
   someone saved a newer draft, the import holds those items as conflicts.

@@ -178,14 +178,13 @@ void main() {
           find.byKey(const ValueKey('journey-home-test-journey')),
           findsOneWidget,
         );
-        // One session is left for today, so the bar under the cards asks
-        // for it.
+        // The card says what is left; nothing repeats it underneath.
         expect(
           find.descendant(
             of: home,
             matching: find.byKey(const ValueKey('journey-today-bar')),
           ),
-          findsOneWidget,
+          findsNothing,
         );
         expect(
           find.descendant(of: home, matching: find.text(resume)),
@@ -335,12 +334,7 @@ void main() {
           supportedLocales: AppLocalizations.supportedLocales,
           home: Scaffold(
             body: SingleChildScrollView(
-              child: Column(
-                children: [
-                  JourneyHomeCard(summary: item),
-                  JourneyTodayBar(summary: item),
-                ],
-              ),
+              child: Column(children: [JourneyHomeCard(summary: item)]),
             ),
           ),
         ),
@@ -373,7 +367,6 @@ void main() {
       await show(tester, summary(behind: 2, dueToday: 1));
       expect(badge(tester), '2 sessions to catch up');
       expect(find.text('Back to the plan'), findsOneWidget);
-      expect(find.text('Today’s session is ready'), findsOneWidget);
     });
 
     testWidgets('a finished day offers a review of the session', (

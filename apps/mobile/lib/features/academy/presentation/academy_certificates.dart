@@ -301,6 +301,10 @@ class _CertificatePreview extends StatefulWidget {
 
 class _CertificatePreviewState extends State<_CertificatePreview> {
   ui.Image? _rendered;
+
+  /// Null until asked: a wide certificate on a tall screen is turned, so it
+  /// is large enough to read.
+  bool? _turned;
   late final _image = _render();
 
   Future<ui.Image> _render() async {
@@ -320,33 +324,50 @@ class _CertificatePreviewState extends State<_CertificatePreview> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text(context.l10n.academyPreviewCertificate)),
-    body: SafeArea(
-      child: FutureBuilder<ui.Image>(
-        future: _image,
-        builder: (context, snapshot) {
-          if (snapshot.hasError) {
-            return Center(child: Text(context.l10n.academyCouldNotLoad));
-          }
-          final image = snapshot.data;
-          if (image == null) return const Center(child: MadarLoader());
-          final content = widget.content;
-          final localNote = context.l10n.academyCertificateLocalNote;
-          return Center(
-            child: InteractiveViewer(
-              maxScale: 4,
-              child: Semantics(
-                image: true,
-                label:
-                    '${widget.title}. ${content.learnerName ?? ''} '
-                    '${content.dateText}. $localNote',
-                child: RawImage(image: image, fit: BoxFit.contain),
-              ),
-            ),
-          );
-        },
+  Widget build(BuildContext context) {
+    final size = MediaQuery.sizeOf(context);
+    final turned = _turned ?? size.height > size.width;
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(context.l10n.academyPreviewCertificate),
+        actions: [
+          IconButton(
+            key: const ValueKey('academy-certificate-rotate'),
+            tooltip: context.l10n.academyRotateCertificate,
+            icon: const Icon(Icons.screen_rotation_outlined),
+            onPressed: () => setState(() => _turned = !turned),
+          ),
+        ],
       ),
-    ),
-  );
+      body: SafeArea(
+        child: FutureBuilder<ui.Image>(
+          future: _image,
+          builder: (context, snapshot) {
+            if (snapshot.hasError) {
+              return Center(child: Text(context.l10n.academyCouldNotLoad));
+            }
+            final image = snapshot.data;
+            if (image == null) return const Center(child: MadarLoader());
+            final content = widget.content;
+            final localNote = context.l10n.academyCertificateLocalNote;
+            return InteractiveViewer(
+              maxScale: 5,
+              child: SizedBox.expand(
+                child: Semantics(
+                  image: true,
+                  label:
+                      '${widget.title}. ${content.learnerName ?? ''} '
+                      '${content.dateText}. $localNote',
+                  child: RotatedBox(
+                    quarterTurns: turned ? 1 : 0,
+                    child: RawImage(image: image, fit: BoxFit.contain),
+                  ),
+                ),
+              ),
+            );
+          },
+        ),
+      ),
+    );
+  }
 }

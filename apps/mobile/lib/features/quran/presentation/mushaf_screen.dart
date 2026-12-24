@@ -775,6 +775,8 @@ class _ReaderState extends ConsumerState<_Reader> {
                           showRecitationDownloads(context, edition);
                         case 'memorize':
                           context.push(AppRoutes.memorize);
+                        case 'settings':
+                          context.push(AppRoutes.settings);
                       }
                     },
                     itemBuilder: (_) {
@@ -837,6 +839,11 @@ class _ReaderState extends ConsumerState<_Reader> {
                             Icons.file_download_outlined,
                             l10n.recitationDownloads,
                           ),
+                        item(
+                          'settings',
+                          Icons.settings_outlined,
+                          l10n.openSettings,
+                        ),
                         if (timingUnavailable)
                           PopupMenuItem(
                             enabled: false,

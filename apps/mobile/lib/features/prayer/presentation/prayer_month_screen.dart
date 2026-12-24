@@ -37,6 +37,20 @@ class _PrayerMonthScreenState extends ConsumerState<PrayerMonthScreen> {
   /// Months from the current one.
   int _offset = 0;
 
+  /// Today's row, brought into view once when this month is first shown.
+  final _todayRow = GlobalKey();
+  bool _findToday = true;
+
+  void _showToday() {
+    final row = _todayRow.currentContext;
+    if (row == null) return;
+    // Only up and down: a wide table keeps its place sideways.
+    Scrollable.maybeOf(
+      row,
+      axis: Axis.vertical,
+    )?.position.ensureVisible(row.findRenderObject()!, alignment: .5);
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
@@ -68,6 +82,12 @@ class _PrayerMonthScreenState extends ConsumerState<PrayerMonthScreen> {
         city: city ?? '',
         method: l10n.prayerMethodName(place.method.name),
       );
+    }
+    if (month != null && _findToday) {
+      _findToday = false;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _showToday();
+      });
     }
 
     return Scaffold(
@@ -116,6 +136,7 @@ class _PrayerMonthScreenState extends ConsumerState<PrayerMonthScreen> {
                     onSelectionChanged: (value) => setState(() {
                       _hijri = value.single;
                       _offset = 0;
+                      _findToday = true;
                     }),
                   ),
                   const SizedBox(height: AppSpacing.md),
@@ -139,7 +160,10 @@ class _PrayerMonthScreenState extends ConsumerState<PrayerMonthScreen> {
                             width: wanted > box.maxWidth
                                 ? wanted
                                 : box.maxWidth,
-                            child: PrayerMonthTable(month: month!),
+                            child: PrayerMonthTable(
+                              month: month!,
+                              todayKey: _todayRow,
+                            ),
                           ),
                         );
                       },
@@ -265,10 +289,14 @@ class PrayerMonthTable extends StatelessWidget {
     required this.month,
     super.key,
     this.markToday = true,
+    this.todayKey,
   });
 
   final PrayerMonth month;
   final bool markToday;
+
+  /// Put on today's row, so the page can scroll to it.
+  final Key? todayKey;
 
   @override
   Widget build(BuildContext context) {
@@ -328,6 +356,7 @@ class PrayerMonthTable extends StatelessWidget {
               children: [
                 box(
                   Semantics(
+                    key: today ? todayKey : null,
                     selected: today,
                     child: FittedBox(
                       fit: BoxFit.scaleDown,

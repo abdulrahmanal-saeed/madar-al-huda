@@ -9,7 +9,10 @@ export '../application/app_updates.dart'
     show AppUpdateStatus, PublishedAppUpdate;
 
 class SettingsUpdates extends StatefulWidget {
-  const SettingsUpdates({super.key});
+  const SettingsUpdates({super.key, this.leading});
+
+  /// Shown above the rows, only when there are any.
+  final Widget? leading;
 
   @override
   State<SettingsUpdates> createState() => _SettingsUpdatesState();
@@ -77,12 +80,14 @@ class _SettingsUpdatesState extends State<SettingsUpdates> {
     future: _status,
     builder: (context, snapshot) {
       final status = snapshot.data;
-      if (status == null) return const SizedBox.shrink();
+      // Google Play updates the store build and sends its own notices.
+      if (status == null || status.isPlay) return const SizedBox.shrink();
       final ar = Localizations.localeOf(context).languageCode == 'ar';
       final update = status.available;
       final notes = ar ? update?.arabicNotes : update?.englishNotes;
       return Column(
         children: [
+          ?widget.leading,
           ListTile(
             leading: const MadarRowIcon(Icons.system_update_outlined),
             title: Text(ar ? 'تحديث التطبيق' : 'App update'),

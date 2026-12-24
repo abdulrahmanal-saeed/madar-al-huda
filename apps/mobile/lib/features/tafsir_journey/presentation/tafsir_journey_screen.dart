@@ -472,7 +472,6 @@ class _TafsirJourneyScreenState extends ConsumerState<TafsirJourneyScreen> {
     ];
     final right = answers.where((answer) => answer).length;
     return MadarHero(
-      color: const Color(0xFF2E2170),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -581,7 +580,6 @@ class _TafsirJourneyScreenState extends ConsumerState<TafsirJourneyScreen> {
     const glow = Color(0xFFEFD2A2);
     const soft = TextStyle(color: Color(0xDBFFFFFF), fontSize: 12.5);
     final hero = MadarHero(
-      color: const Color(0xFF2E2170),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

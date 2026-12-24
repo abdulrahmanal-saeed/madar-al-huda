@@ -108,7 +108,6 @@ class ProphetStoriesScreen extends ConsumerWidget {
                       Padding(
                         padding: const EdgeInsets.only(top: AppSpacing.sm),
                         child: MadarHero(
-                          color: const Color(0xFF2E2170),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
@@ -276,6 +275,7 @@ class ProphetBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final hero = madarHeroColors(context);
     final name = prophetShortName(title);
     return Container(
       width: size,
@@ -289,7 +289,7 @@ class ProphetBadge extends StatelessWidget {
             : LinearGradient(
                 begin: AlignmentDirectional.topStart,
                 end: AlignmentDirectional.bottomEnd,
-                colors: [scheme.primary, scheme.tertiary],
+                colors: [hero.start, hero.end],
               ),
         color: muted ? scheme.surfaceContainerHighest : null,
       ),
@@ -301,7 +301,7 @@ class ProphetBadge extends StatelessWidget {
             fontSize: size * 0.32,
             height: 1.2,
             fontWeight: FontWeight.w700,
-            color: muted ? scheme.onSurfaceVariant : scheme.onPrimary,
+            color: muted ? scheme.onSurfaceVariant : hero.ink,
           ),
         ),
       ),

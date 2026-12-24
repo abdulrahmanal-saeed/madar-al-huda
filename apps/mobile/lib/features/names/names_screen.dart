@@ -220,15 +220,20 @@ class _NamesScreenState extends ConsumerState<NamesScreen> {
                   AppSpacing.xxl,
                 ),
                 sliver: SliverGrid.builder(
+                  // Arabic cards have no second line of Latin letters, so
+                  // three fit across a phone and more names show at once.
                   gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                     crossAxisCount: width >= 840
                         ? 4
-                        : width >= 560
+                        : width >= 560 || (language == 'ar' && width >= 340)
                         ? 3
                         : 2,
-                    mainAxisSpacing: AppSpacing.md,
-                    crossAxisSpacing: AppSpacing.md,
-                    mainAxisExtent: textRoom(context, 182),
+                    mainAxisSpacing: language == 'ar' ? 10 : AppSpacing.md,
+                    crossAxisSpacing: language == 'ar' ? 10 : AppSpacing.md,
+                    mainAxisExtent: textRoom(
+                      context,
+                      language == 'ar' ? 150 : 182,
+                    ),
                   ),
                   itemCount: shown.length,
                   itemBuilder: (context, index) =>
@@ -263,7 +268,7 @@ class _NameCard extends StatelessWidget {
       onTap: () => Navigator.of(context).push<void>(
         MaterialPageRoute(builder: (_) => NameDetailScreen(name: name)),
       ),
-      padding: const EdgeInsets.all(AppSpacing.md),
+      padding: const EdgeInsets.all(10),
       child: Column(
         children: [
           Align(
@@ -284,13 +289,13 @@ class _NameCard extends StatelessWidget {
               textDirection: TextDirection.rtl,
               style: TextStyle(
                 fontFamily: AppTheme.quranFontFamily,
-                fontSize: 39,
+                fontSize: language == 'ar' ? 30 : 39,
                 height: 1.42,
                 color: scheme.onSurface,
               ),
             ),
           ),
-          if (name.transliteration.isNotEmpty) ...[
+          if (language != 'ar' && name.transliteration.isNotEmpty) ...[
             const SizedBox(height: AppSpacing.sm),
             Text(
               name.transliteration,
@@ -403,7 +408,8 @@ class NameDetailScreen extends StatelessWidget {
                                   color: scheme.onPrimaryContainer,
                                 ),
                               ),
-                              if (name.transliteration.isNotEmpty) ...[
+                              if (language != 'ar' &&
+                                  name.transliteration.isNotEmpty) ...[
                                 const SizedBox(height: AppSpacing.md),
                                 Text(
                                   name.transliteration,

@@ -13,6 +13,7 @@ import '../../../core/widgets/fit_longest_word.dart';
 import '../../../core/widgets/madar_panel.dart';
 import '../../../core/widgets/madar_surfaces.dart';
 import '../../../core/widgets/responsive_content.dart';
+import '../../../core/widgets/settings_button.dart';
 import '../../library/presentation/library_promo_carousel.dart';
 import '../../prayer/domain/prayer_schedule.dart';
 import '../../tasbih/application/tasbih_controller.dart';
@@ -67,10 +68,9 @@ class AdhkarHub extends ConsumerWidget {
       (
         title: routineTitle,
         icon: Icons.menu_book_outlined,
-        progress: l10n.adhkarPosition(
-          number(done.length),
-          number(selected.length),
-        ),
+        progress: selected.isEmpty
+            ? l10n.adhkarWirdChoose
+            : l10n.adhkarPosition(number(done.length), number(selected.length)),
         category: MadarCategory.adhkar,
         active: false,
         open: () => openAdhkarPage(context, AdhkarRoutine(catalog: catalog)),
@@ -85,6 +85,7 @@ class AdhkarHub extends ConsumerWidget {
               openAdhkarPage(context, HisnScreen(catalog: catalog)),
           icon: const Icon(Icons.search),
         ),
+        const SettingsButton(),
       ],
       body: MadarBackdrop(
         child: ListView(
@@ -167,7 +168,7 @@ class AdhkarHub extends ConsumerWidget {
   }
 }
 
-/// The remembrance of this time of day on the board's amber card: what it
+/// The remembrance of this time of day on the night card: what it
 /// is, a white bar of progress and one button.
 class _NowHero extends StatelessWidget {
   const _NowHero({
@@ -184,19 +185,16 @@ class _NowHero extends StatelessWidget {
   final int goal;
   final VoidCallback onOpen;
 
-  /// The design's remembrance amber, deep enough for white text.
-  static const amber = Color(0xFF6B3E05);
-
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final theme = Theme.of(context);
-    const ink = Colors.white;
+    final hero = madarHeroColors(context);
+    final ink = hero.ink;
     final soft = ink.withValues(alpha: .86);
     final number = decimalFormat(context.adhkarLanguage).format;
     return MadarHero(
       key: const Key('adhkar-now'),
-      color: amber,
       onTap: onOpen,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -206,7 +204,7 @@ class _NowHero extends StatelessWidget {
           FitLongestWord(
             child: Text(
               title,
-              style: const TextStyle(
+              style: TextStyle(
                 color: ink,
                 fontSize: 22,
                 height: 1.35,
@@ -235,7 +233,7 @@ class _NowHero extends StatelessWidget {
                 onPressed: onOpen,
                 style: FilledButton.styleFrom(
                   backgroundColor: ink,
-                  foregroundColor: amber,
+                  foregroundColor: hero.start,
                   minimumSize: const Size(64, 40),
                   padding: const EdgeInsets.symmetric(horizontal: 14),
                   shape: RoundedRectangleBorder(
@@ -266,11 +264,21 @@ class _Grid extends StatelessWidget {
       const gap = 10.0;
       final columns = size.maxWidth < 300 ? 2 : 3;
       final width = (size.maxWidth - gap * (columns - 1)) / columns;
+      // A last row that is short shares the whole width, so no card is
+      // left alone beside two holes.
+      final rest = children.length % columns;
+      final restWidth = rest == 0
+          ? width
+          : (size.maxWidth - gap * (rest - 1)) / rest;
       return Wrap(
         spacing: gap,
         runSpacing: gap,
         children: [
-          for (final child in children) SizedBox(width: width, child: child),
+          for (final (index, child) in children.indexed)
+            SizedBox(
+              width: index >= children.length - rest ? restWidth : width,
+              child: child,
+            ),
         ],
       );
     },
@@ -312,7 +320,7 @@ class _HubCard extends StatelessWidget {
           MadarBadge(
             icon: icon,
             size: 40,
-            background: tint?.background ?? scheme.surfaceContainer,
+            background: tint?.background ?? neutralBadge(scheme),
             foreground: tint?.foreground ?? scheme.onSurfaceVariant,
           ),
           FitLongestWord(
@@ -452,7 +460,12 @@ class AdhkarRoutine extends ConsumerWidget {
                         ),
                       ),
                       Text(
-                        l10n.adhkarPosition(number(finished), number(total)),
+                        total == 0
+                            ? l10n.adhkarWirdEmpty
+                            : l10n.adhkarPosition(
+                                number(finished),
+                                number(total),
+                              ),
                       ),
                     ],
                   ),

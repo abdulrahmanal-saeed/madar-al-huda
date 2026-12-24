@@ -1,6 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/localization/l10n_extension.dart';
 import '../../../core/localization/numbers.dart';
@@ -8,6 +7,7 @@ import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/fit_longest_word.dart';
 import '../application/reading_preferences.dart';
 import '../data/mushaf_source.dart';
+import 'tajweed_legend.dart';
 
 Future<void> showReadingSettings(BuildContext context) =>
     showModalBottomSheet<void>(
@@ -108,46 +108,49 @@ class ReadingSettingsSheet extends ConsumerWidget {
                 onSelectionChanged: (value) => controller.setMode(value.single),
               ),
               const SizedBox(height: AppSpacing.lg),
-              Text(l10n.readerFontSize, style: theme.textTheme.titleSmall),
               if (wholePage)
                 Text(
                   language == 'ar'
                       ? 'في وضع الصفحة يملأ المصحف الشاشة كما في المطبوع. للتكبير المؤقت استخدم إصبعين.'
                       : 'In Page mode the whole printed page fills the screen. Pinch to enlarge it for a moment.',
                   style: theme.textTheme.bodySmall,
-                ),
-              Row(
-                children: [
-                  IconButton(
-                    tooltip: l10n.readerSmaller,
-                    onPressed:
-                        !wholePage && preferences.fontSize > minReadingFontSize
-                        ? () => controller.setFontSize(preferences.fontSize - 2)
-                        : null,
-                    icon: const Icon(Icons.text_decrease),
-                  ),
-                  Expanded(
-                    child: Slider(
-                      key: const ValueKey('reader-font-size'),
-                      min: minReadingFontSize,
-                      max: maxReadingFontSize,
-                      divisions: ((maxReadingFontSize - minReadingFontSize) / 2)
-                          .round(),
-                      value: preferences.fontSize,
-                      label: number(preferences.fontSize.round()),
-                      onChanged: wholePage ? null : controller.setFontSize,
+                )
+              else ...[
+                Text(l10n.readerFontSize, style: theme.textTheme.titleSmall),
+                Row(
+                  children: [
+                    IconButton(
+                      tooltip: l10n.readerSmaller,
+                      onPressed: preferences.fontSize > minReadingFontSize
+                          ? () =>
+                                controller.setFontSize(preferences.fontSize - 2)
+                          : null,
+                      icon: const Icon(Icons.text_decrease),
                     ),
-                  ),
-                  IconButton(
-                    tooltip: l10n.readerLarger,
-                    onPressed:
-                        !wholePage && preferences.fontSize < maxReadingFontSize
-                        ? () => controller.setFontSize(preferences.fontSize + 2)
-                        : null,
-                    icon: const Icon(Icons.text_increase),
-                  ),
-                ],
-              ),
+                    Expanded(
+                      child: Slider(
+                        key: const ValueKey('reader-font-size'),
+                        min: minReadingFontSize,
+                        max: maxReadingFontSize,
+                        divisions:
+                            ((maxReadingFontSize - minReadingFontSize) / 2)
+                                .round(),
+                        value: preferences.fontSize,
+                        label: number(preferences.fontSize.round()),
+                        onChanged: controller.setFontSize,
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: l10n.readerLarger,
+                      onPressed: preferences.fontSize < maxReadingFontSize
+                          ? () =>
+                                controller.setFontSize(preferences.fontSize + 2)
+                          : null,
+                      icon: const Icon(Icons.text_increase),
+                    ),
+                  ],
+                ),
+              ],
               const SizedBox(height: AppSpacing.md),
               Text(l10n.readerPaper, style: theme.textTheme.titleSmall),
               const SizedBox(height: AppSpacing.sm),
@@ -200,7 +203,7 @@ class ReadingSettingsSheet extends ConsumerWidget {
                     .firstOrNull,
                 isExpanded: true,
                 decoration: InputDecoration(
-                  labelText: language == 'ar' ? 'مصدر المصحف' : 'Mushaf source',
+                  labelText: language == 'ar' ? 'المصحف' : 'Mushaf',
                 ),
                 items: [
                   for (final edition in editions)
@@ -241,20 +244,16 @@ class ReadingSettingsSheet extends ConsumerWidget {
                   onChanged: (on) =>
                       ref.read(tajweedColorsProvider.notifier).select(on),
                 ),
-              if (source != MushafSource.tanzil)
-                Align(
-                  alignment: AlignmentDirectional.centerStart,
-                  child: TextButton.icon(
-                    onPressed: () => showAboutMushafSource(
-                      context,
-                      source: source,
-                      arabic: language == 'ar',
-                    ),
-                    icon: const Icon(Icons.info_outline),
-                    label: Text(
-                      language == 'ar' ? 'عن مصدر المصحف' : 'About this source',
-                    ),
-                  ),
+              if (source == MushafSource.tajweed &&
+                  ref.watch(tajweedColorsProvider))
+                TajweedLegend(
+                  arabic: language == 'ar',
+                  dark:
+                      paperColors(
+                        preferences.paper,
+                        theme,
+                      ).paper.computeLuminance() <
+                      .3,
                 ),
             ],
           ),
@@ -263,35 +262,3 @@ class ReadingSettingsSheet extends ConsumerWidget {
     );
   }
 }
-
-Future<void> showAboutMushafSource(
-  BuildContext context, {
-  required MushafSource source,
-  required bool arabic,
-}) => showDialog<void>(
-  context: context,
-  builder: (dialogContext) => AlertDialog(
-    title: Text(arabic ? 'مصدر المصحف' : 'Mushaf source'),
-    content: Text(switch (source.hosted) {
-      final edition? =>
-        arabic
-            ? '${edition.arabicAttribution}\n\nالترخيص: ${edition.license}'
-            : '${edition.englishAttribution}\n\nLicence: ${edition.license}',
-      null => 'Quran data provided by Quran Foundation.',
-    }),
-    actions: [
-      if (source.hosted == null)
-        TextButton(
-          onPressed: () => launchUrl(
-            Uri.https('quran.foundation'),
-            mode: LaunchMode.externalApplication,
-          ),
-          child: Text(arabic ? 'الموقع' : 'Website'),
-        ),
-      TextButton(
-        onPressed: () => Navigator.of(dialogContext).pop(),
-        child: Text(MaterialLocalizations.of(dialogContext).closeButtonLabel),
-      ),
-    ],
-  ),
-);
