@@ -34,6 +34,7 @@
 - **App:** Flutter 3.50 (`apps/mobile`, Riverpod, go_router, flutter_local_notifications).
 - **Admin:** a PHP 8 + SQLite dashboard (`hosting/admin`, deployed to Hostinger; see [hosting/README.md](hosting/README.md)).
 - **Supabase:** an edge function for tafsir and recitation metadata.
+- **Firebase:** optional accounts and the progress a user agrees to keep ([details](docs/accounts/FIREBASE.md)).
 - **CI:** GitHub Actions (`.github/workflows/mobile-ci.yml`) runs Flutter checks, PHP lint and tests, and the Android build.
 
 **Planned:**

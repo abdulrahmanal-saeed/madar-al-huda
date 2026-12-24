@@ -35,13 +35,16 @@ jobs:
           MADAR_FIREBASE_API_KEY: ${{ vars.MADAR_FIREBASE_API_KEY }}
           MADAR_FIREBASE_SENDER_ID: ${{ vars.MADAR_FIREBASE_SENDER_ID }}
           MADAR_FIREBASE_PROJECT_ID: ${{ vars.MADAR_FIREBASE_PROJECT_ID }}
+          MADAR_FIREBASE_WEB_CLIENT_ID: ${{ vars.MADAR_FIREBASE_WEB_CLIENT_ID }}
           MADAR_QURAN_API_URL: ${{ vars.MADAR_QURAN_API_URL }}
           MADAR_SUPABASE_ANON_KEY: ${{ vars.MADAR_SUPABASE_ANON_KEY }}
           MADAR_PLAY_F1_ENABLED: ${{ vars.MADAR_PLAY_F1_ENABLED }}
           MADAR_PLAY_CONFIG_KEYS: ${{ vars.MADAR_PLAY_CONFIG_KEYS }}
         run: |
           set -euo pipefail
-          for name in KEY_B64 KEY_PASSWORD KEY_ALIAS MADAR_QURAN_API_URL MADAR_SUPABASE_ANON_KEY; do
+          # Without the five Firebase values the app builds without accounts and
+          # without instant notifications, and nothing else would say so.
+          for name in KEY_B64 KEY_PASSWORD KEY_ALIAS MADAR_QURAN_API_URL MADAR_SUPABASE_ANON_KEY MADAR_FIREBASE_APP_ID MADAR_FIREBASE_API_KEY MADAR_FIREBASE_SENDER_ID MADAR_FIREBASE_PROJECT_ID MADAR_FIREBASE_WEB_CLIENT_ID; do
             if [[ -z "${!name}" ]]; then
               echo "::error::Missing $name; see docs/PLAY_BUILD.md"
               exit 1
@@ -88,6 +91,11 @@ jobs:
           VERSION_CODE: ${{ inputs.version_code }}
           MADAR_F1_ENABLED: ${{ vars.MADAR_PLAY_F1_ENABLED }}
           MADAR_CONFIG_KEYS: ${{ vars.MADAR_PLAY_CONFIG_KEYS }}
+          MADAR_FIREBASE_APP_ID: ${{ vars.MADAR_FIREBASE_APP_ID }}
+          MADAR_FIREBASE_API_KEY: ${{ vars.MADAR_FIREBASE_API_KEY }}
+          MADAR_FIREBASE_SENDER_ID: ${{ vars.MADAR_FIREBASE_SENDER_ID }}
+          MADAR_FIREBASE_PROJECT_ID: ${{ vars.MADAR_FIREBASE_PROJECT_ID }}
+          MADAR_FIREBASE_WEB_CLIENT_ID: ${{ vars.MADAR_FIREBASE_WEB_CLIENT_ID }}
           MADAR_MANAGED_RELEASE: 'true'
         run: |
           set -euo pipefail
@@ -108,6 +116,8 @@ jobs:
       - name: Verify bundle, signing, permissions and page alignment
         env:
           VERSION_CODE: ${{ inputs.version_code }}
+          MADAR_FIREBASE_APP_ID: ${{ vars.MADAR_FIREBASE_APP_ID }}
+          MADAR_FIREBASE_WEB_CLIENT_ID: ${{ vars.MADAR_FIREBASE_WEB_CLIENT_ID }}
         run: |
           set -euo pipefail
           aab=build/app/outputs/bundle/release/app-release.aab
@@ -118,6 +128,9 @@ jobs:
           java -jar "$jar" dump manifest --bundle="$aab" --module=base > "$RUNNER_TEMP/play-manifest.xml"
           java -jar "$jar" dump config --bundle="$aab" > "$RUNNER_TEMP/play-bundle-config.txt"
           grep -q PAGE_ALIGNMENT_16K "$RUNNER_TEMP/play-bundle-config.txt"
+          # Accounts and instant notifications start only with these two inside.
+          java -jar "$jar" dump resources --bundle="$aab" --resource=string/google_app_id --values | grep -qF "$MADAR_FIREBASE_APP_ID"
+          java -jar "$jar" dump resources --bundle="$aab" --resource=string/default_web_client_id --values | grep -qF "$MADAR_FIREBASE_WEB_CLIENT_ID"
           jarsigner -verify "$aab" > "$RUNNER_TEMP/play-signature.txt"
           grep -q 'jar verified' "$RUNNER_TEMP/play-signature.txt"
           actual=$(keytool -printcert -jarfile "$aab" | sed -n 's/^[[:space:]]*SHA256: //p' | head -1 | tr -d ':' | tr '[:upper:]' '[:lower:]')

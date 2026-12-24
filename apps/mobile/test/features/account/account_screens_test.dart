@@ -1,7 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:madar_al_huda/core/auth/google_account.dart';
+import 'package:madar_al_huda/core/auth/account_auth.dart';
 import 'package:madar_al_huda/core/localization/generated/app_localizations.dart';
 import 'package:madar_al_huda/core/routing/app_routes.dart';
 import 'package:madar_al_huda/core/storage/key_value_store.dart';
@@ -13,7 +13,6 @@ import 'package:madar_al_huda/features/quran/data/local_quran_bookmarks.dart';
 import 'package:madar_al_huda/features/worship_log/data/worship_log_store.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../helpers/fake_auth.dart';
 import '../../helpers/memory_sync_server.dart';
@@ -73,7 +72,7 @@ void main() {
       initialLocation: location,
       worshipLog: log,
       additionalOverrides: [
-        googleAuthProvider.overrideWithValue(auth),
+        accountAuthProvider.overrideWithValue(auth),
         syncServerProvider.overrideWithValue(server),
         syncShadowProvider.overrideWith((_) => store),
       ],
@@ -103,6 +102,8 @@ void main() {
     expect(server.rows, isEmpty);
     expect(find.byKey(const Key('account-backup-off')), findsOneWidget);
     // Not asked again on the next sign-in.
+    auth.become(null);
+    await settle(tester);
     auth.returnFromGoogle();
     await settle(tester);
     expect(find.byType(AccountBackupScreen), findsNothing);
@@ -148,13 +149,7 @@ void main() {
   testWidgets('someone signed in before this version uploads nothing', (
     tester,
   ) async {
-    auth.currentUser = const User(
-      id: 'me',
-      appMetadata: {},
-      userMetadata: {},
-      aud: 'authenticated',
-      createdAt: '2026-12-01T00:00:00Z',
-    );
+    auth.currentUser = const AccountUser(id: 'me');
     await open(tester);
     await settle(tester);
     expect(server.rows, isEmpty);
@@ -174,6 +169,29 @@ void main() {
     await settle(tester);
     expect(find.byKey(const Key('backup-other-account')), findsOneWidget);
     expect(server.rows, isEmpty);
+  });
+
+  testWidgets('an account from before the move is not someone else', (
+    tester,
+  ) async {
+    const old = '7c0f4a52-91d3-4e0b-8c55-2f6f3f0a1b9d';
+    await kv.setString(AccountName.key, 'Chosen');
+    await kv.setString(
+      AccountSyncController.key,
+      '{"user":"$old","on":true,"excuse":false}',
+    );
+    await open(tester);
+    await tester.runAsync(() => shadow!.save(const {}, meta: {'owner': old}));
+    auth.returnFromGoogle();
+    await settle(tester);
+    // Asked again, because this copy is kept in another place.
+    expect(find.byType(AccountBackupScreen), findsOneWidget);
+    expect(find.byKey(const Key('backup-other-account')), findsNothing);
+    expect(server.rows, isEmpty);
+    await tester.tap(find.byKey(const Key('backup-agree')));
+    await settle(tester);
+    expect(server.rows, isNotEmpty);
+    expect(kv.getString(AccountName.key), 'Chosen');
   });
 
   testWidgets('deleting the account asks, then leaves the phone as it was', (
@@ -199,6 +217,8 @@ void main() {
     await settle(tester);
     expect(find.text(en.accountDeleteFailed), findsOneWidget);
     expect(auth.currentUser, isNotNull);
+    // Nothing more goes to an account that is being deleted.
+    expect(find.byKey(const Key('account-backup-off')), findsOneWidget);
 
     server.offline = false;
     await tester.pump(const Duration(seconds: 6));
@@ -212,6 +232,102 @@ void main() {
     expect(auth.currentUser, isNull);
     expect(find.text(en.settingsGuestMode), findsOneWidget);
     expect(kv.getString(LocalQuranBookmarks.key), contains('h:1:1'));
+  });
+
+  testWidgets('nothing is kept before the address is confirmed', (
+    tester,
+  ) async {
+    await open(tester);
+    await auth.createWithEmail('me@example.com', 'password', language: 'en');
+    await settle(tester);
+    expect(find.byType(AccountBackupScreen), findsNothing);
+    expect(find.byKey(const Key('account-backup-off')), findsNothing);
+    expect(find.text(en.accountConfirmTitle), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('account-confirm-done')));
+    await settle(tester);
+    expect(find.text(en.accountNotConfirmed), findsOneWidget);
+    await tester.tap(find.byKey(const Key('account-confirm-again')));
+    await settle(tester);
+    expect(auth.asked.last, 'confirm en');
+    expect(server.rows, isEmpty);
+
+    await tester.pump(const Duration(seconds: 6));
+    await tester.pumpAndSettle();
+    // Coming back from the message is enough.
+    auth.opened = true;
+    for (final state in [
+      AppLifecycleState.inactive,
+      AppLifecycleState.hidden,
+      AppLifecycleState.inactive,
+      AppLifecycleState.resumed,
+    ]) {
+      tester.binding.handleAppLifecycleStateChanged(state);
+    }
+    await settle(tester);
+    expect(find.byType(AccountBackupScreen), findsOneWidget);
+    await tester.tap(find.byKey(const Key('backup-agree')));
+    await settle(tester);
+    expect(server.rows, isNotEmpty);
+    expect(find.text(en.accountConfirmTitle), findsNothing);
+  });
+
+  testWidgets('an email account is deleted only with its password', (
+    tester,
+  ) async {
+    await open(tester);
+    await auth.signInWithEmail('me@example.com', 'password');
+    await settle(tester);
+    await tester.tap(find.byKey(const Key('backup-agree')));
+    await settle(tester);
+    final delete = find.byKey(const ValueKey('delete-account'));
+    final sure = find.byKey(const Key('account-delete-confirm'));
+    await tester.tap(delete);
+    await tester.pumpAndSettle();
+    expect(tester.widget<FilledButton>(sure).onPressed, isNull);
+    await tester.enterText(
+      find.byKey(const Key('account-delete-password')),
+      'wrong',
+    );
+    await tester.pump();
+    auth.problem = AccountProblem.wrongDetails;
+    await tester.tap(sure);
+    await settle(tester);
+    expect(find.text(en.accountWrongDetails), findsOneWidget);
+    expect(server.deleted, isFalse);
+    expect(server.rows, isNotEmpty);
+
+    await tester.pump(const Duration(seconds: 6));
+    await tester.pumpAndSettle();
+    await tester.tap(delete);
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const Key('account-delete-password')),
+      'password',
+    );
+    await tester.pump();
+    await tester.tap(sure);
+    await settle(tester);
+    expect(auth.asked, contains('identity password'));
+    expect(server.deleted, isTrue);
+    expect(auth.currentUser, isNull);
+  });
+
+  testWidgets('closing Google’s window keeps the account', (tester) async {
+    await open(tester);
+    auth.returnFromGoogle();
+    await settle(tester);
+    await tester.tap(find.byKey(const Key('backup-agree')));
+    await settle(tester);
+    auth.closes = true;
+    await tester.tap(find.byKey(const ValueKey('delete-account')));
+    await tester.pumpAndSettle();
+    expect(find.text(en.accountDeleteGoogle), findsOneWidget);
+    await tester.tap(find.byKey(const Key('account-delete-confirm')));
+    await settle(tester);
+    expect(server.deleted, isFalse);
+    expect(find.text(en.accountDeleteFailed), findsNothing);
+    expect(find.byKey(const Key('account-backup-on')), findsOneWidget);
   });
 
   testWidgets('the greeting uses the first name', (tester) async {

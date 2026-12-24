@@ -1,9 +1,6 @@
-import 'dart:async';
-
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:madar_al_huda/app/first_run.dart';
-import 'package:madar_al_huda/core/auth/google_account.dart';
+import 'package:madar_al_huda/core/auth/account_auth.dart';
 import 'package:madar_al_huda/core/localization/app_locales.dart';
 import 'package:madar_al_huda/core/routing/app_routes.dart';
 import 'package:madar_al_huda/core/storage/key_value_store.dart';
@@ -15,51 +12,9 @@ import 'package:madar_al_huda/features/reminders/domain/reminder_settings.dart';
 import 'package:madar_al_huda/features/reminders/presentation/exact_alarm_prompt.dart';
 import 'package:madar_al_huda/features/settings/data/settings_repository.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../helpers/fake_auth.dart';
 import '../helpers/pump_app.dart';
-
-class _Auth extends Fake implements GoTrueClient {
-  final events = StreamController<AuthState>.broadcast();
-  static const user = User(
-    id: 'first-run-test',
-    appMetadata: {},
-    userMetadata: {},
-    aud: 'authenticated',
-    createdAt: '2026-12-10T00:00:00Z',
-  );
-
-  @override
-  User? currentUser;
-
-  @override
-  Stream<AuthState> get onAuthStateChange => events.stream;
-
-  @override
-  Future<OAuthResponse> getOAuthSignInUrl({
-    required OAuthProvider provider,
-    String? redirectTo,
-    String? scopes,
-    Map<String, String>? queryParams,
-  }) async {
-    expect(provider, OAuthProvider.google);
-    expect(redirectTo, googleAccountCallback);
-    return OAuthResponse(
-      provider: provider,
-      url: 'https://example.test/google-sign-in',
-    );
-  }
-
-  void finishSignIn() {
-    currentUser = user;
-    events.add(
-      AuthState(
-        AuthChangeEvent.signedIn,
-        Session(accessToken: 'fixture', tokenType: 'bearer', user: user),
-      ),
-    );
-  }
-}
 
 class _Scheduler extends Fake implements ReminderScheduler {
   _Scheduler({this.grants = false});
@@ -253,26 +208,15 @@ void main() {
     expect(saved.adhan || saved.morning || saved.wird, isFalse);
   });
 
-  testWidgets('Google starts in the browser and proceeds after the session', (
-    tester,
-  ) async {
-    final auth = _Auth();
+  testWidgets('Google signs in and setup goes on', (tester) async {
+    final auth = FakeAuth()..problem = AccountProblem.offline;
     addTearDown(auth.events.close);
-    const launcher = MethodChannel('plugins.flutter.io/url_launcher');
-    final messenger =
-        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
-    final calls = <MethodCall>[];
-    messenger.setMockMethodCallHandler(launcher, (call) async {
-      calls.add(call);
-      return calls.length > 1;
-    });
-    addTearDown(() => messenger.setMockMethodCallHandler(launcher, null));
     await pumpMadarApp(
       tester,
       initialLocation: AppRoutes.home,
       showStartupSplash: true,
       deviceLocales: const [Locale('ar')],
-      additionalOverrides: [googleAuthProvider.overrideWithValue(auth)],
+      additionalOverrides: [accountAuthProvider.overrideWithValue(auth)],
     );
     final google = find.byKey(const Key('first-run-google'));
     final guest = find.byKey(const Key('first-run-guest'));
@@ -285,44 +229,75 @@ void main() {
     expect(find.text(arabic.firstRunContinueAsGuest), findsOneWidget);
     expect(find.text(arabic.settingsGuestModeBody), findsNothing);
     expect(Directionality.of(tester.element(guest)), TextDirection.rtl);
-    await tester.tap(google);
-    await tester.pumpAndSettle();
+    Future<void> tap(Finder button) async {
+      await tester.ensureVisible(button);
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+    }
+
+    await tap(google);
     expect(find.text(arabic.settingsGoogleSignInError), findsOneWidget);
 
-    await tester.tap(google);
-    await tester.pumpAndSettle();
-    expect(calls, hasLength(2));
-    expect(calls.last.method, 'launch');
-    expect(
-      calls.last.arguments,
-      containsPair('url', 'https://example.test/google-sign-in'),
-    );
-    expect(find.text(arabic.firstRunGoogleOpened), findsOneWidget);
+    // Closing Google's window is a choice, not a failure.
+    auth.closes = true;
+    await tap(google);
+    expect(find.text(arabic.settingsGoogleSignInError), findsNothing);
     expect(guest.hitTestable(), findsOneWidget);
-    expect(google.hitTestable(), findsOneWidget);
     expect(find.byKey(const Key('first-run-arabic')), findsNothing);
 
-    auth.events.addError(const AuthException('Callback failed'));
-    await tester.pumpAndSettle();
-    expect(find.text(arabic.settingsGoogleSignInError), findsOneWidget);
-    await tester.tap(google);
-    await tester.pumpAndSettle();
-    auth.finishSignIn();
-    await tester.pumpAndSettle();
+    auth.closes = false;
+    await tap(google);
     expect(google, findsNothing);
+    expect(find.byKey(const Key('first-run-arabic')), findsOneWidget);
+  });
+
+  testWidgets('an email account can be made while setting up', (tester) async {
+    final auth = FakeAuth();
+    addTearDown(auth.events.close);
+    await pumpMadarApp(
+      tester,
+      initialLocation: AppRoutes.home,
+      showStartupSplash: true,
+      deviceLocales: const [Locale('ar')],
+      additionalOverrides: [accountAuthProvider.overrideWithValue(auth)],
+    );
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pumpAndSettle();
+    Future<void> tap(String key) async {
+      await tester.ensureVisible(find.byKey(Key(key)));
+      await tester.tap(find.byKey(Key(key)));
+      await tester.pumpAndSettle();
+    }
+
+    await tap('first-run-email');
+    expect(find.byKey(const Key('first-run-google')), findsNothing);
+    await tap('first-run-other-ways');
+    expect(find.byKey(const Key('first-run-google')), findsOneWidget);
+    await tap('first-run-email');
+    await tap('account-email-switch');
+    await tester.enterText(
+      find.byKey(const Key('account-email')),
+      'new@example.com',
+    );
+    await tester.enterText(
+      find.byKey(const Key('account-password')),
+      'long enough',
+    );
+    await tap('account-email-submit');
+    expect(auth.asked, ['create new@example.com long enough ar']);
     expect(find.byKey(const Key('first-run-arabic')), findsOneWidget);
   });
 
   testWidgets('an existing session resumes setup at language and theme', (
     tester,
   ) async {
-    final auth = _Auth()..currentUser = _Auth.user;
+    final auth = FakeAuth(const AccountUser(id: 'first-run-test'));
     addTearDown(auth.events.close);
     await pumpMadarApp(
       tester,
       initialLocation: AppRoutes.home,
       showStartupSplash: true,
-      additionalOverrides: [googleAuthProvider.overrideWithValue(auth)],
+      additionalOverrides: [accountAuthProvider.overrideWithValue(auth)],
     );
     await tester.pump(const Duration(seconds: 2));
     await tester.pumpAndSettle();

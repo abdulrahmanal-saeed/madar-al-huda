@@ -3968,12 +3968,6 @@ abstract class AppLocalizations {
   /// **'Opening Google sign-in…'**
   String get firstRunGoogleOpening;
 
-  /// First run: shown after the Google sign-in browser opens.
-  ///
-  /// In en, this message translates to:
-  /// **'Finish signing in in your browser, then return to the app.'**
-  String get firstRunGoogleOpened;
-
   /// First run: language and theme.
   ///
   /// In en, this message translates to:
@@ -8287,6 +8281,192 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Its prayers are not counted as missed. Kept in your account, as you chose.'**
   String get logExcusedHintAccount;
+
+  /// Settings row and page title for signing in, or making an account, with an email and a password
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in with email'**
+  String get accountEmailSignIn;
+
+  /// Row that shows the address of an account made with an email and a password
+  ///
+  /// In en, this message translates to:
+  /// **'Email account'**
+  String get accountEmailAccount;
+
+  /// Label of the email field
+  ///
+  /// In en, this message translates to:
+  /// **'Email'**
+  String get accountEmail;
+
+  /// Label of the password field
+  ///
+  /// In en, this message translates to:
+  /// **'Password'**
+  String get accountPassword;
+
+  /// Under the password field while making an account
+  ///
+  /// In en, this message translates to:
+  /// **'At least 8 characters.'**
+  String get accountPasswordHint;
+
+  /// Shown when signing in without a password
+  ///
+  /// In en, this message translates to:
+  /// **'Enter your password.'**
+  String get accountPasswordMissing;
+
+  /// Button that shows the typed password
+  ///
+  /// In en, this message translates to:
+  /// **'Show password'**
+  String get accountPasswordShow;
+
+  /// Button that hides the typed password
+  ///
+  /// In en, this message translates to:
+  /// **'Hide password'**
+  String get accountPasswordHide;
+
+  /// Button that signs in with the email and password
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in'**
+  String get accountEnter;
+
+  /// Button that makes an account with the email and password
+  ///
+  /// In en, this message translates to:
+  /// **'Create account'**
+  String get accountCreate;
+
+  /// Switches the form to signing in
+  ///
+  /// In en, this message translates to:
+  /// **'I have an account'**
+  String get accountHaveOne;
+
+  /// Switches the form to making an account
+  ///
+  /// In en, this message translates to:
+  /// **'I don’t have an account'**
+  String get accountNeedOne;
+
+  /// Sends a message that sets a new password
+  ///
+  /// In en, this message translates to:
+  /// **'Forgot your password?'**
+  String get accountForgot;
+
+  /// After asking for a new password; it does not say whether the account exists
+  ///
+  /// In en, this message translates to:
+  /// **'If this email has an account, you will get a message to choose a new password. Check your spam folder too.'**
+  String get accountResetSent;
+
+  /// Sign-in was refused
+  ///
+  /// In en, this message translates to:
+  /// **'The email or password is not right. If you sign in with Google, use the Google button.'**
+  String get accountWrongDetails;
+
+  /// Making an account with an address that has one
+  ///
+  /// In en, this message translates to:
+  /// **'This email already has an account. Sign in with it.'**
+  String get accountEmailTaken;
+
+  /// The address is not written like an email address
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a valid email.'**
+  String get accountBadEmail;
+
+  /// The new password is too short or too easy
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a password of at least 8 characters that is hard to guess.'**
+  String get accountWeakPassword;
+
+  /// An account request could not reach the server
+  ///
+  /// In en, this message translates to:
+  /// **'You are offline. Try again.'**
+  String get accountOffline;
+
+  /// The server asks to wait
+  ///
+  /// In en, this message translates to:
+  /// **'Too many tries. Wait a little and try again.'**
+  String get accountTooManyTries;
+
+  /// Any other failed account request
+  ///
+  /// In en, this message translates to:
+  /// **'That did not work. Try again.'**
+  String get accountProblem;
+
+  /// Row shown until the address of a new account is confirmed
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm your email'**
+  String get accountConfirmTitle;
+
+  /// Explains the confirmation message
+  ///
+  /// In en, this message translates to:
+  /// **'We sent you a message with a link. Open it, then come back to the app. Nothing is kept in your account before that.'**
+  String get accountConfirmBody;
+
+  /// Button that checks whether the address was confirmed
+  ///
+  /// In en, this message translates to:
+  /// **'I confirmed it'**
+  String get accountConfirmDone;
+
+  /// Button that sends the confirmation message again
+  ///
+  /// In en, this message translates to:
+  /// **'Send the message again'**
+  String get accountConfirmAgain;
+
+  /// After sending the confirmation message again
+  ///
+  /// In en, this message translates to:
+  /// **'The message was sent. Check your spam folder too.'**
+  String get accountConfirmSent;
+
+  /// The user says it is confirmed, but it is not
+  ///
+  /// In en, this message translates to:
+  /// **'Your email is not confirmed yet. Open the link in the message first.'**
+  String get accountNotConfirmed;
+
+  /// Above the password field in the delete account dialog
+  ///
+  /// In en, this message translates to:
+  /// **'Enter your password to confirm.'**
+  String get accountDeletePassword;
+
+  /// In the delete account dialog for a Google account
+  ///
+  /// In en, this message translates to:
+  /// **'Google will ask you to choose your account again first.'**
+  String get accountDeleteGoogle;
+
+  /// Welcome page: opens the email and password form
+  ///
+  /// In en, this message translates to:
+  /// **'Continue with email'**
+  String get firstRunWithEmail;
+
+  /// Welcome page: closes the email and password form
+  ///
+  /// In en, this message translates to:
+  /// **'Other ways'**
+  String get firstRunOtherWays;
 }
 
 class _AppLocalizationsDelegate

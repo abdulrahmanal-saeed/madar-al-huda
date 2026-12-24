@@ -1,7 +1,5 @@
-import 'dart:async';
-
 import 'package:flutter_test/flutter_test.dart';
-import 'package:madar_al_huda/core/auth/google_account.dart';
+import 'package:madar_al_huda/core/auth/account_auth.dart';
 import 'package:madar_al_huda/core/localization/app_locales.dart';
 import 'package:madar_al_huda/core/routing/app_routes.dart';
 import 'package:madar_al_huda/core/storage/key_value_store.dart';
@@ -10,39 +8,11 @@ import 'package:madar_al_huda/features/prayer/presentation/prayer_times_screen.d
 import 'package:madar_al_huda/features/worship/application/worship_location.dart';
 import 'package:madar_al_huda/features/worship/presentation/worship_hub_screen.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../helpers/fake_auth.dart';
 import '../helpers/pump_app.dart';
 
-class _AcademyAuth extends Fake implements GoTrueClient {
-  final events = StreamController<AuthState>.broadcast();
-
-  @override
-  User? currentUser;
-
-  @override
-  Stream<AuthState> get onAuthStateChange => events.stream;
-
-  void emitUser(User? user) {
-    currentUser = user;
-    events.add(
-      user == null
-          ? const AuthState(AuthChangeEvent.signedOut, null)
-          : AuthState(
-              AuthChangeEvent.signedIn,
-              Session(accessToken: 'fixture', tokenType: 'bearer', user: user),
-            ),
-    );
-  }
-}
-
-const _signedIn = User(
-  id: 'academy-test',
-  appMetadata: {},
-  userMetadata: {},
-  aud: 'authenticated',
-  createdAt: '2026-12-10T00:00:00Z',
-);
+const _signedIn = AccountUser(id: 'academy-test');
 
 void main() {
   final l10n = lookupAppLocalizations(const Locale('en'));
@@ -122,22 +92,22 @@ void main() {
     testWidgets('appears for guests and follows sign-in and sign-out', (
       tester,
     ) async {
-      final client = _AcademyAuth();
+      final client = FakeAuth();
       addTearDown(client.events.close);
       await pumpMadarApp(
         tester,
         store: InMemoryKeyValueStore({'academy.accountPromptSeen': true}),
         initialLocation: AppRoutes.academy,
         managedLibrary: academyOn,
-        additionalOverrides: [googleAuthProvider.overrideWithValue(client)],
+        additionalOverrides: [accountAuthProvider.overrideWithValue(client)],
       );
       await tester.pumpAndSettle();
       expect(note, findsOneWidget);
       expect(find.text(l10n.academyAccountPromptBody), findsOneWidget);
-      client.emitUser(_signedIn);
+      client.become(_signedIn);
       await tester.pumpAndSettle();
       expect(note, findsNothing);
-      client.emitUser(null);
+      client.become(null);
       await tester.pumpAndSettle();
       expect(note, findsOneWidget);
     });
@@ -145,13 +115,13 @@ void main() {
     testWidgets('does not flash while a restored session is active', (
       tester,
     ) async {
-      final client = _AcademyAuth()..currentUser = _signedIn;
+      final client = FakeAuth(_signedIn);
       addTearDown(client.events.close);
       await pumpMadarApp(
         tester,
         initialLocation: AppRoutes.academy,
         managedLibrary: academyOn,
-        additionalOverrides: [googleAuthProvider.overrideWithValue(client)],
+        additionalOverrides: [accountAuthProvider.overrideWithValue(client)],
       );
       await tester.pumpAndSettle();
       expect(note, findsNothing);

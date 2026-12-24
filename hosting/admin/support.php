@@ -9,7 +9,7 @@ declare(strict_types=1);
  * report changed. The sender follows a ticket with its number and a secret code, without an account, and sees the state and the
  * replies meant for them; supportPublic() is the only function that builds what they see, and it lists every field by name.
  *
- * Nothing here deletes an account. The owner does that in Supabase; the dashboard keeps the steps and a proof without personal data.
+ * Nothing here deletes an account. The owner does that in Firebase; the dashboard keeps the steps and a proof without personal data.
  */
 
 const SUPPORT_STATUS = ['new' => ['جديد', 'New'], 'checking' => ['قيد الفحص', 'Being checked'], 'waiting' => ['بانتظار المستخدم', 'Waiting for the sender'], 'solved' => ['تم الحل', 'Solved'], 'closed' => ['مقفول', 'Closed']];
@@ -30,7 +30,7 @@ const SUPPORT_TRIES = 10;
 const PRIVACY_KINDS = ['account deletion' => ['حذف الحساب والبيانات', 'Delete the account and its data'], 'data deletion' => ['حذف بيانات محددة', 'Delete specific data'], 'privacy inquiry' => ['استفسار أو تصحيح', 'A question or a correction']];
 /** What deleting an account touches, in the order it is done. `by` says who does it. */
 const PRIVACY_STEPS = [
-    'account' => ['حساب الدخول في Supabase', 'The sign-in account in Supabase'],
+    'account' => ['حساب الدخول في Firebase', 'The sign-in account in Firebase'],
     'progress' => ['تقدّم المستخدم المحفوظ في الحساب', 'Progress kept in the account'],
     'reports' => ['بلاغاته وصورها في لوحة التحكم', 'Their reports and pictures in the dashboard'],
     'backups' => ['النسخ الاحتياطية', 'Backup copies'],
@@ -474,7 +474,7 @@ function privacyBackups(PDO $db): array
 }
 
 /**
- * Records one step of a deletion. The account and its progress are deleted by the owner in Supabase and only recorded here; the
+ * Records one step of a deletion. The account and its progress are deleted by the owner in Firebase and only recorded here; the
  * dashboard's own reports are deleted here. A step that failed keeps its reason and can be tried again.
  * [$erase] stands in for the deletion of one report in tests.
  */
@@ -487,7 +487,7 @@ function privacyStep(PDO $db, array $user, string $ref, int $revision, string $s
         if ($case['verified_at'] === null) throw new InvalidArgumentException(m2L('أثبت ملكية الحساب أولًا.', 'Confirm who owns the account first.'));
         $note = supportText($note, 200);
         if ($state === 'failed' && $note === '') throw new InvalidArgumentException(m2L('اكتب سبب الفشل.', 'Write why it failed.'));
-        if ($case['kind'] === 'account deletion' && $step === 'progress' && $state === 'done' && $case['list']['account']['state'] !== 'done') throw new InvalidArgumentException(m2L('التقدم يُحذف مع الحساب. سجّل حذف الحساب أولًا.', 'Progress goes with the account. Record the account first.'));
+        if ($case['kind'] === 'account deletion' && $step === 'progress' && $state === 'done' && $case['list']['account']['state'] !== 'done') throw new InvalidArgumentException(m2L('التقدم يُحذف بعد الحساب. سجّل حذف الحساب أولًا.', 'Progress is deleted after the account. Record the account first.'));
         $row = ['state' => $state, 'at' => time(), 'note' => $note, 'count' => null];
         if ($step === 'reports' && $state === 'done') {
             if (filter_var($email, FILTER_VALIDATE_EMAIL) === false) throw new InvalidArgumentException(m2L('اكتب البريد الذي أُرسلت منه البلاغات.', 'Write the address the reports came with.'));
