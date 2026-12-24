@@ -74,6 +74,25 @@ void main() {
     });
   }
 
+  testWidgets('the stories for children wear their picture', (tester) async {
+    await pumpMadarApp(
+      tester,
+      deviceLocales: const [Locale('ar')],
+      initialLocation: AppRoutes.journeys,
+      additionalOverrides: [
+        journeyCatalogProvider.overrideWithValue([
+          remoteJourneyEntry(released('quran-stories')),
+        ]),
+      ],
+    );
+    final banner = tester.widget<JourneyBanner>(find.byType(JourneyBanner));
+    expect(
+      banner.image,
+      const AssetImage('assets/brand/quran-stories-hero.webp'),
+    );
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('the old address opens the released lessons', (tester) async {
     await pumpMadarApp(
       tester,
