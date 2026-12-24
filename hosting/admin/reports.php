@@ -160,11 +160,21 @@ function receiveReport(PDO $db): never
     if (!$saved) {
         $respond(429, 'too many reports');
     }
-    mailReport($db, $kind, $message, $contact, $app);
+    mailReport($db, $kind, $ticket['ref'] ?? '');
     $respond(201, 'received', $image !== null, $ticket);
 }
 
-function mailReport(PDO $db, string $kind, string $message, string $contact, string $app): void
+/**
+ * The notice of a new report: its kind, its number when it has one, and a link. What the sender wrote stays in the dashboard,
+ * because a mailbox is outside every deletion made here.
+ */
+function reportNotice(string $kind, string $ref, string $host): string
+{
+    return implode("\n", array_filter(['وصل بلاغ جديد في لوحة الإدارة.', 'النوع: ' . REPORT_KINDS[$kind], $ref === '' ? '' : 'الرقم: ' . $ref])) .
+        "\n\nافتحه من هنا: https://" . $host . '/admin/?section=reports' . ($ref === '' ? '' : '&ticket=' . str_replace('-', '', $ref));
+}
+
+function mailReport(PDO $db, string $kind, string $ref): void
 {
     $to = adminSetting($db, 'report_email');
     if ($to === '' || !filter_var($to, FILTER_VALIDATE_EMAIL) || !function_exists('mail')) {
@@ -172,13 +182,7 @@ function mailReport(PDO $db, string $kind, string $message, string $contact, str
     }
     $host = preg_replace('/[^a-z0-9.-]/i', '', (string) ($_SERVER['HTTP_HOST'] ?? 'localhost')) ?: 'localhost';
     $subject = '=?UTF-8?B?' . base64_encode('مدار الهدى · ' . REPORT_KINDS[$kind] . ' جديد') . '?=';
-    $details = array_filter([
-        'النوع: ' . REPORT_KINDS[$kind],
-        $app !== '' ? 'نسخة التطبيق: ' . $app : '',
-        $contact !== '' ? 'للتواصل: ' . $contact : '',
-    ], static fn (string $line): bool => $line !== '');
-    $body = implode("\n", $details) . "\n\n" . $message .
-        "\n\nتجده في لوحة الإدارة: https://" . $host . '/admin/?section=reports';
+    $body = reportNotice($kind, $ref, $host);
     $headers = implode("\r\n", [
         'From: =?UTF-8?B?' . base64_encode('مدار الهدى') . '?= <no-reply@' . $host . '>',
         'MIME-Version: 1.0',
