@@ -13,6 +13,7 @@ Decided by the owner on 2026-12-24: accounts and notifications move to Firebase.
 
 - `users/{uid}` holds a counter, and `users/{uid}/progress/{kind.item}` one document per item. The header of the rules file describes every field.
 - The app talks to Firestore through its REST interface, 200 items in one step, and the same client runs in the tests against Google's emulator.
+- It uses no transaction. Firestore refuses one to a signed-in user, before any rule is read, while the emulator allows it. Each step is written on condition that nothing it read has changed, and is read again when another phone was first.
 - Nothing is uploaded before the user agrees, and an email account must first open the link sent to its address.
 - A wrong password and an address without an account give the same answer.
 - When Firestore's free daily allowance runs out, progress stays on the phone and is sent the next day.
@@ -51,6 +52,8 @@ Each step waits for the owner.
 
 ## Checks
 
+**The emulator is more lenient than Google.** Version 9 passed every test here and saved nothing on a phone (2026-12-24): the emulator opens transactions for signed-in users, and does not count the other documents a rule reads (Google stops at 20 in one step). `firestore_sync_server_test.dart` answers as Google does, and a test keeps such reads out of the rule for items. A change to the rules or to this client is not done until a phone has saved to the real project.
+
 ```
 cd firebase
 firebase emulators:exec --only firestore --project demo-madar "cd ../apps/mobile && flutter test test/core/sync/firestore_rules_test.dart"
@@ -58,7 +61,7 @@ firebase emulators:exec --only firestore --project demo-madar "cd ../apps/mobile
 
 The emulator needs Java 21. Mobile CI runs the same command as **Account rules**. Without the emulator the tests are skipped.
 
-The rules were read against Google's audit list (change after creation, source of authority, size limits, types, ownership). What remains open: one account can store many items, because rules cannot count documents; each is at most 64 KB and only its owner is affected. The rules have not run on the real project yet.
+The rules were read against Google's audit list (change after creation, source of authority, size limits, types, ownership). What remains open: one account can store many items, because rules cannot count documents; each is at most 64 KB and only its owner is affected.
 
 ## Registration
 
