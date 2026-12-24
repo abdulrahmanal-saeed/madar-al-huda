@@ -16,6 +16,18 @@
 /// [^1]: footnote text
 /// any other line is a paragraph; [^1] marks a footnote, **x** is bold
 /// ```
+///
+/// A `story` document is a lesson that also shows pictures and asks one or
+/// more small questions. It is a kind of its own because an app that does not
+/// know the two directives below refuses the whole text:
+///
+/// ```text
+/// ::image 001-ab12cd34.webp | What the picture shows
+/// ::quiz The question
+/// - an answer
+/// * the right answer
+/// = said when the right answer is chosen
+/// ```
 library;
 
 /// The two section headings with a set meaning. A practical step is
@@ -23,6 +35,7 @@ library;
 const lessonPracticeHeadings = {
   'تطبيق عملي اختياري',
   'Optional practical step',
+  'مهمة النهارده',
 };
 const lessonSummaryHeadings = {'خلاصة الدرس', 'Summary'};
 
@@ -93,6 +106,32 @@ class LessonHadith extends LessonBlock {
   final String text;
 }
 
+/// A picture of a story, by its file name in the journey's own folder.
+class LessonPicture extends LessonBlock {
+  const LessonPicture(this.file, this.description, super.section);
+  final String file;
+
+  /// What it shows, read by a screen reader and written in its place when it
+  /// cannot be loaded.
+  final String description;
+}
+
+class LessonQuestion extends LessonBlock {
+  const LessonQuestion({
+    required this.text,
+    required this.answers,
+    required this.right,
+    required this.praise,
+    required LessonSection section,
+  }) : super(section);
+  final String text;
+  final List<String> answers;
+
+  /// Place of the right answer in [answers].
+  final int right;
+  final String praise;
+}
+
 class LessonFootnote {
   const LessonFootnote(this.number, this.parts);
   final int number;
@@ -105,10 +144,14 @@ class LessonDocument {
     required this.blocks,
     required this.footnotes,
     this.subtitle,
+    this.story = false,
   });
 
   final String title;
   final String? subtitle;
+
+  /// Whether this is a `story`: drawn larger, with its sources folded away.
+  final bool story;
   final List<LessonBlock> blocks;
   final List<LessonFootnote> footnotes;
 
@@ -138,6 +181,11 @@ class LessonDocument {
           add(text);
         case LessonHadith(:final text):
           add(text);
+        case LessonPicture():
+          break;
+        case LessonQuestion(:final text, :final answers):
+          add(text);
+          answers.forEach(add);
       }
     }
     return count;
@@ -155,7 +203,9 @@ class LessonDocument {
   /// lesson: no title, an unknown directive, a footnote marker with no
   /// note, a note no marker points to, or anything shaped like a link or
   /// a tag. A half-drawn lesson is worse than the older session text.
-  static LessonDocument? parse(String raw) {
+  ///
+  /// Pictures and questions are read only when [story] is set.
+  static LessonDocument? parse(String raw, {bool story = false}) {
     if (raw.isEmpty || raw.length > lessonMaxLength) return null;
     if (_unsafe.hasMatch(raw)) return null;
     final lines = raw.replaceAll('\r\n', '\n').split('\n');
@@ -217,6 +267,18 @@ class LessonDocument {
         );
         continue;
       }
+      if (story) {
+        if (_image.firstMatch(line) case final m?) {
+          blocks.add(LessonPicture(m[1]!, m[2]!.trim(), section));
+          continue;
+        }
+        if (line.startsWith('::quiz ')) {
+          final question = _question(line, nextLine, section);
+          if (question == null) return null;
+          blocks.add(question);
+          continue;
+        }
+      }
       if (line.startsWith('::') || line.startsWith('@')) return null;
       if (_note.firstMatch(line) case final m?) {
         final number = int.parse(m[1]!);
@@ -253,6 +315,7 @@ class LessonDocument {
     return LessonDocument(
       title: title,
       subtitle: subtitle,
+      story: story,
       blocks: List.unmodifiable(blocks),
       footnotes: List.unmodifiable([
         for (final n in numbers) LessonFootnote(n, notes[n]!),
@@ -260,6 +323,51 @@ class LessonDocument {
     );
   }
 
+  /// A question: two to four answers, one of them marked right, then the
+  /// words said for it.
+  static LessonQuestion? _question(
+    String line,
+    String? Function() nextLine,
+    LessonSection section,
+  ) {
+    final answers = <String>[];
+    int? right;
+    while (true) {
+      final next = nextLine();
+      if (next == null || next.length < 3 || next[1] != ' ') return null;
+      final words = next.substring(2).trim();
+      if (words.isEmpty) return null;
+      switch (next[0]) {
+        case '-':
+          answers.add(words);
+        case '*':
+          if (right != null) return null;
+          right = answers.length;
+          answers.add(words);
+        case '=':
+          final text = line.substring(7).trim();
+          if (text.isEmpty ||
+              right == null ||
+              answers.length < 2 ||
+              answers.length > 4) {
+            return null;
+          }
+          return LessonQuestion(
+            text: text,
+            answers: List.unmodifiable(answers),
+            right: right,
+            praise: words,
+            section: section,
+          );
+        default:
+          return null;
+      }
+    }
+  }
+
+  static final _image = RegExp(
+    r'^::image ([a-z0-9][a-z0-9-]{0,62}\.(?:webp|jpg|png)) \| (.+)$',
+  );
   static final _quran = RegExp(r'^::quran (\d{1,3}):(\d{1,3})$');
   static final _hadith = RegExp(r'^::hadith ([a-z]+:[0-9a-z]+) \| (.+)$');
   static final _note = RegExp(r'^\[\^(\d{1,3})\]: (.+)$');

@@ -4104,6 +4104,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String get lessonNotesAndSources => 'Notes and sources';
 
   @override
+  String get storySources => 'For parents: where the story comes from';
+
+  @override
+  String get storyTryAgain => 'Close! Try again.';
+
+  @override
+  String get storyMarkRead => 'We read the story';
+
+  @override
+  String get storyRead => 'Story read';
+
+  @override
   String get lessonBackToText => 'Back to the text';
 
   @override

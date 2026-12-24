@@ -89,6 +89,7 @@ class JourneyPlanOption {
     required this.strategy,
     this.perDay,
     this.hijriYear,
+    this.open = false,
   });
 
   final String id;
@@ -101,13 +102,18 @@ class JourneyPlanOption {
   /// plan follows the nearest year whose sessions have not all passed.
   final int? hijriYear;
 
+  /// Every session can be opened from the first day, in any order, such as a
+  /// shelf of stories. Apps from before this follow the plan's strategy.
+  final bool open;
+
   static JourneyPlanOption? parse(Object? raw) {
     if (raw is! Map<String, dynamic>) return null;
     final id = raw['id'];
     final strategy = _strategy(raw['strategy']);
     final perDay = raw['perDay'];
     final hijriYear = raw['hijriYear'];
-    if (!isJourneyId(id) || strategy == null) return null;
+    final open = raw['open'] ?? false;
+    if (!isJourneyId(id) || strategy == null || open is! bool) return null;
     if (perDay != null && (perDay is! int || perDay < 1)) return null;
     if (hijriYear != null && (hijriYear is! int || hijriYear < 1)) {
       return null;
@@ -117,6 +123,7 @@ class JourneyPlanOption {
       strategy: strategy,
       perDay: perDay as int?,
       hijriYear: hijriYear as int?,
+      open: open,
     );
   }
 
@@ -125,6 +132,7 @@ class JourneyPlanOption {
     'strategy': strategy.id,
     if (perDay != null) 'perDay': perDay,
     if (hijriYear != null) 'hijriYear': hijriYear,
+    if (open) 'open': true,
   };
 }
 

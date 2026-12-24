@@ -7064,6 +7064,30 @@ abstract class AppLocalizations {
   /// **'Notes and sources'**
   String get lessonNotesAndSources;
 
+  /// Folded heading over a children's story's sources.
+  ///
+  /// In en, this message translates to:
+  /// **'For parents: where the story comes from'**
+  String get storySources;
+
+  /// Said after a wrong answer in a story.
+  ///
+  /// In en, this message translates to:
+  /// **'Close! Try again.'**
+  String get storyTryAgain;
+
+  /// Button that marks a story as read.
+  ///
+  /// In en, this message translates to:
+  /// **'We read the story'**
+  String get storyMarkRead;
+
+  /// Shown once a story is marked as read.
+  ///
+  /// In en, this message translates to:
+  /// **'Story read'**
+  String get storyRead;
+
   /// Button on a footnote that returns to where it is cited.
   ///
   /// In en, this message translates to:

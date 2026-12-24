@@ -26,13 +26,19 @@ const JRN_PACKAGE_MAX_DOCUMENTS = 20;
 const JRN_PACKAGE_MAX_TEXT = 100000;
 const JRN_TEXT_KINDS = ['overview', 'detailed', 'reflection', 'note', 'vocabulary'];
 /**
+ * The same lesson with its pictures and a question, for a story read with a
+ * child. A kind of its own, so an app that does not know it skips it and
+ * goes on showing the lesson, which must hold exactly the same words.
+ */
+const JRN_STORY = 'story';
+/**
  * Kinds a session draft's documents may have: the text blocks above, and
  * `lesson`, one finished lesson in the madar.lesson/1 markup (see
  * jrnLessonProblems). A lesson is not a definition block: apps that know it
  * draw it in place of the session's short texts, and older apps skip it and
  * keep the overview, so a session with a lesson still carries one.
  */
-const JRN_DOCUMENT_KINDS = [...JRN_TEXT_KINDS, 'lesson'];
+const JRN_DOCUMENT_KINDS = [...JRN_TEXT_KINDS, 'lesson', JRN_STORY];
 const JRN_LESSON_PRACTICE = ['تطبيق عملي اختياري', 'Optional practical step'];
 const JRN_LESSON_SUMMARY = ['خلاصة الدرس', 'Summary'];
 const JRN_SETTINGS_DEFAULT = ['enabled' => false, 'homeVisible' => false, 'homePriority' => 100, 'offline' => true, 'cover' => null];
@@ -101,6 +107,9 @@ function jrnPackageSession(mixed $raw, int $index, array &$invalid): ?array
         if ($doc['kind'] === 'lesson') {
             foreach (jrnLessonProblems($doc['plainText']) as $problem) $invalid[] = "$where: lesson $problem";
         }
+        if ($doc['kind'] === JRN_STORY) {
+            foreach (jrnLessonProblems($doc['plainText'], true) as $problem) $invalid[] = "$where: story $problem";
+        }
         $key = $doc['kind'] . '|' . $doc['language'];
         if (isset($seen[$key])) $invalid[] = "$where: a second {$doc['kind']} in {$doc['language']}";
         $seen[$key] = true;
@@ -112,6 +121,7 @@ function jrnPackageSession(mixed $raw, int $index, array &$invalid): ?array
             $invalid[] = "session $id: a lesson in $language needs an overview in $language for apps that do not show lessons";
         }
     }
+    foreach (jrnStoryMismatches($documents) as $problem) $invalid[] = "session $id: $problem";
     $source = [];
     if (isset($raw['source'])) {
         if (!is_array($raw['source']) || array_is_list($raw['source']) || count($raw['source']) > 10) {
@@ -152,9 +162,10 @@ function jrnLessonInternalIds(string $markup): array
  * LessonDocument.parse, so a lesson the app would refuse never gets saved:
  * a title, known directives only, verse and hadith lines followed by their
  * words, every footnote marker with one note and every note used, and no
- * link, tag or markdown link anywhere in the words.
+ * link, tag or markdown link anywhere in the words. Pictures and questions
+ * are known only in a story ([$story]).
  */
-function jrnLessonProblems(string $markup): array
+function jrnLessonProblems(string $markup, bool $story = false): array
 {
     $problems = [];
     if (preg_match('#<\s*/?\s*[a-zA-Z]|https?://|javascript:|\]\(#i', $markup)) $problems[] = 'has a link or a tag';
@@ -187,6 +198,17 @@ function jrnLessonProblems(string $markup): array
             $blocks++;
             continue;
         }
+        if ($story && preg_match(JRN_STORY_IMAGE, $line) === 1) {
+            $blocks++;
+            continue;
+        }
+        if ($story && str_starts_with($line, '::quiz ')) {
+            $end = jrnStoryQuestionEnd($lines, $i);
+            if ($end === null) $problems[] = 'line ' . ($i + 1) . ': a question needs two to four answers, one of them right, and the words said for it';
+            else $i = $end;
+            $blocks++;
+            continue;
+        }
         if (str_starts_with($line, '::') || str_starts_with($line, '@')) {
             $problems[] = 'line ' . ($i + 1) . ': unknown directive';
             continue;
@@ -205,6 +227,74 @@ function jrnLessonProblems(string $markup): array
     foreach (array_keys($marks) as $number) if (!isset($notes[$number])) $problems[] = "marker $number has no note";
     foreach (array_keys($notes) as $number) if (!isset($marks[$number])) $problems[] = "note $number is not used";
     return array_values(array_unique($problems));
+}
+
+/** A picture line of a story: a file name in the journey's own media folder, never an address, and what it shows. */
+const JRN_STORY_IMAGE = '/^::image ([a-z0-9][a-z0-9-]{0,62}\.(?:webp|jpg|png)) \| \S.*$/Du';
+
+/**
+ * The last line of the question that starts at [$at], or null when it is
+ * not whole: `- ` answers with one `* ` right one, two to four together,
+ * then `= ` and the words said for the right answer.
+ *
+ * @param list<string> $lines
+ */
+function jrnStoryQuestionEnd(array $lines, int $at): ?int
+{
+    if (trim(substr($lines[$at], 7)) === '') return null;
+    $answers = $right = 0;
+    for ($i = $at + 1, $n = count($lines); $i < $n; $i++) {
+        if (preg_match('/^([-*=]) \S/u', trim($lines[$i]), $m) !== 1) return null;
+        if ($m[1] === '=') return $answers >= 2 && $answers <= 4 && $right === 1 ? $i : null;
+        $answers++;
+        if ($m[1] === '*') $right++;
+    }
+    return null;
+}
+
+/**
+ * The picture files a story names, in order.
+ *
+ * @return list<string>
+ */
+function jrnStoryPictures(string $markup): array
+{
+    $out = [];
+    foreach (preg_split('/\R/u', $markup) as $line) if (preg_match(JRN_STORY_IMAGE, rtrim($line), $m) === 1) $out[] = $m[1];
+    return $out;
+}
+
+/** A story without its pictures and questions, one line of words after another: what its lesson must say. */
+function jrnStoryWords(string $markup): array
+{
+    $lines = preg_split('/\R/u', $markup);
+    $out = [];
+    for ($i = 0, $n = count($lines); $i < $n; $i++) {
+        $line = rtrim($lines[$i]);
+        if (trim($line) === '' || preg_match(JRN_STORY_IMAGE, $line) === 1) continue;
+        if (str_starts_with($line, '::quiz ')) {
+            $i = jrnStoryQuestionEnd($lines, $i) ?? $i;
+            continue;
+        }
+        $out[] = $line;
+    }
+    return $out;
+}
+
+/** A story stands beside a lesson with the same words, so readers of every app version read one approved text. */
+function jrnStoryMismatches(array $documents): array
+{
+    $texts = [];
+    foreach ($documents as $doc) $texts[$doc['kind'] . '|' . $doc['language']] = $doc['plainText'];
+    $problems = [];
+    foreach (['ar', 'en'] as $language) {
+        $story = $texts[JRN_STORY . "|$language"] ?? null;
+        if ($story === null) continue;
+        $lesson = $texts["lesson|$language"] ?? null;
+        if ($lesson === null) $problems[] = "a story in $language needs a lesson in $language for apps that do not show stories";
+        elseif (jrnStoryWords($story) !== jrnStoryWords($lesson)) $problems[] = "the story in $language does not have the same words as its lesson";
+    }
+    return $problems;
 }
 
 /**

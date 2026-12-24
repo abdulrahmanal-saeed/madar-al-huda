@@ -4088,6 +4088,18 @@ class AppLocalizationsAr extends AppLocalizations {
   String get lessonNotesAndSources => 'الهوامش والمصادر';
 
   @override
+  String get storySources => 'للأهل: مصادر الحكاية';
+
+  @override
+  String get storyTryAgain => 'قرّبت! جرّب تاني.';
+
+  @override
+  String get storyMarkRead => 'قرأنا الحكاية';
+
+  @override
+  String get storyRead => 'قرأتم هذه الحكاية';
+
+  @override
   String get lessonBackToText => 'العودة إلى موضع الهامش';
 
   @override

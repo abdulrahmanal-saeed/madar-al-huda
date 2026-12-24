@@ -164,6 +164,8 @@ class JourneySchedule {
         } else if (dueLeft > 0) {
           dueLeft--;
           state = JourneySlotState.due;
+        } else if (plan.open) {
+          state = JourneySlotState.open;
         } else if (aheadLeft > 0 &&
             plan.strategy != JourneyScheduleStrategy.sequential) {
           aheadLeft--;
