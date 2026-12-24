@@ -18,6 +18,10 @@ try {
     // M6-07: what is past its time. Does nothing until the owner approved the policy and turned it on (support.php).
     require_once __DIR__ . '/reports.php';
     if (supportEnabled()) { supportTables($db); $kept = supportRetention($db); $run['expired'] = $kept['private'] + $kept['text']; }
+    // Backup copies past their 90 days. Its own faults are logged and do not make the publication's result a failure.
+    require_once __DIR__ . '/cloud-admin.php';
+    require_once __DIR__ . '/backup-retention.php';
+    $run['backups'] = backupRetention($db);
     echo json_encode(['ok' => $run['failed'] === 0] + $run) . "\n";
     exit($run['failed'] === 0 ? 0 : 1);
 } catch (Throwable $failure) {

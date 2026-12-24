@@ -209,7 +209,7 @@ function privacyView(PDO $db, array $t, string $url): void
               'account' => m2L('تحذفه أنت في Supabase، من صفحة Users تحت Authentication، ثم تسجل النتيجة هنا. لوحة التحكم لا تدخل Supabase.', 'You delete it in Supabase → Authentication → Users, then record the result here. The dashboard does not reach Supabase.'),
               'progress' => m2L('يُحذف مع الحساب. تأكد أنه لم يبقَ له صف في جدول user_progress من غير أن تقرأ محتواه.', 'It goes with the account. Check that no row of theirs is left in user_progress, without reading what is in it.'),
               'reports' => m2L('تحذفها لوحة التحكم الآن: كل بلاغ أُرسل بهذا البريد، مع صورته وسجله. لا يمكن التراجع.', 'The dashboard deletes them now: every report sent with this address, with its picture and record. This cannot be undone.'),
-              'backups' => m2L('النسخ المأخوذة قبل اليوم ما زالت تحمل ما حُذف. لا تُمسح من هنا، وتُسجل كباقية:', 'Copies made before today still hold what was deleted. They are not removed from here, and are recorded as remaining:'),
+              'backups' => m2L('النسخ المأخوذة قبل اليوم ما زالت تحمل ما حُذف. تُمسح وحدها بعد 90 يومًا، وتُسجل هنا كباقية:', 'Copies made before today still hold what was deleted. They are removed by themselves after 90 days, and are recorded here as remaining:'),
           }) ?></p>
           <?php if ($s['note'] !== ''): ?><p class="alert warn"><bdi><?= e($s['note']) ?></bdi></p><?php endif; ?>
           <?php if ($step === 'backups'): ?><ul><?php foreach (privacyBackups($db) as $b): ?><li><?= e(m2L(...$b['names'])) ?>: <?= $b['count'] ?><?php if ($b['oldest'] !== null): ?> · <?= e(m2L('أقدمها ', 'oldest ') . publicationWhen((int) $b['oldest'])) ?><?php endif; ?></li><?php endforeach; ?></ul><?php endif; ?>
