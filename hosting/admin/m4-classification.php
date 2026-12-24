@@ -27,7 +27,7 @@ function m4ActionClasses(): array
             academy_assessment_publish academy_certificate_publish academy_certificate_withdraw
             jrn_control_apply jrn_control_only_apply jrn_control_restore_apply jrn_editor_lesson_apply jrn_release jrn_withdraw
             media_replace_apply media_hold_apply pub_schedule pub_stop cmp_approve cmp_stop scr_approve scr_stop dsg_approve dsg_stop
-            site_publish site_legal_approve site_switch ntf_send',
+            site_publish site_legal_approve site_switch ntf_send book_publish book_withdraw book_rollback',
         'contract' => 'release_upload release_publish release_notify release_withdraw release_required release_play_minimum
             m3_key_register m3_key_status m3_key_rotate m3_pair_create m3_pair_activate m3_pair_deactivate m3_release_create m3_release_activate
             m3_release_rollback m3_release_revoke m3_asset_withdraw news_retry ntf_again
@@ -69,7 +69,8 @@ function m4ActionClasses(): array
             pub_preview pub_stop_preview pub_reuse cmp_create cmp_copy cmp_remove cmp_save cmp_look cmp_approve_preview cmp_stop_preview
             scr_start scr_edit scr_move scr_add scr_save scr_tabs scr_undo scr_look scr_approve_preview scr_stop_preview
             dsg_copy dsg_use dsg_archive dsg_restore dsg_colours dsg_theme dsg_style dsg_words dsg_reset dsg_undo dsg_look dsg_approve_preview dsg_stop_preview
-            site_page_new site_page_delete site_downloads_save site_page_save site_block_add site_block_save site_block_do site_menu_save site_identity_save site_help_save site_question_save site_question_do site_contact_save site_search_page site_search_articles site_search_save site_legal_save site_restore site_preview site_switch_preview ntf_new ntf_save ntf_template ntf_delete ntf_preview',
+            site_page_new site_page_delete site_downloads_save site_page_save site_block_add site_block_save site_block_do site_menu_save site_identity_save site_help_save site_question_save site_question_do site_contact_save site_search_page site_search_articles site_search_save site_legal_save site_restore site_preview site_switch_preview ntf_new ntf_save ntf_template ntf_delete ntf_preview
+            book_new book_save book_delete book_publish_preview book_withdraw_preview book_rollback_preview',
         'protect' => 'logout totp_enable totp_disable password_change user_disable agent_key_revoke agent_publish_reject academy_grant_revoke
             m4_publish_cancel m4_screen_close lib_cancel pub_cancel qr_cancel df_cancel ws_cancel academy_curriculum_cancel academy_preview_cancel jrn_control_cancel m3_preview_revoke pilot_key_revoke
             site_rewrite ntf_cancel ntf_stop',

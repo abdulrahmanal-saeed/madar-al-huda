@@ -14,6 +14,9 @@ const OPS_SITE = 'https://quran.abdulrahmanalsaeed.com';
 /** How long a worker may be silent before it counts as stopped: three turns of a five-minute cron. */
 const OPS_WORKER_LATE = 900;
 
+/** Pages that come with M7 and are not about monitoring. */
+const M7_PAGES = ['books' => 'مكتبة الكتب'];
+
 function opsEnabled(): bool { return getenv('MADAR_M7') === '1'; }
 
 /** Only the folder Hostinger serves is production. Anywhere else (a copy, a test) nothing outside this machine is asked. */

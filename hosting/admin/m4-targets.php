@@ -61,6 +61,8 @@ function m4PreviewTargets(): array
             'proof' => ['data' => ['hosting/tests/publication_jobs_test.php'], 'behaviour' => $dart('test/core/config/campaign_schedule_test.dart')]],
         'site-page/1' => ['kind' => 'public-page', 'surface' => 'A page of the website, drawn by the website\'s own renderer from the draft', 'claims' => ['data' => 'proven', 'wording' => 'proven', 'behaviour' => 'proven', 'layout' => 'proven'],
             'proof' => ['data' => ['hosting/tests/site_test.php'], 'wording' => ['hosting/tests/site_test.php'], 'behaviour' => ['hosting/tests/site_http_test.php'], 'layout' => ['hosting/tests/site_http_test.php']]],
+        'books/1' => ['surface' => 'The books of the app: their list, their covers and their PDF files (new readers only)', 'claims' => ['data' => 'proven', 'wording' => $none, 'behaviour' => 'partial', 'layout' => $none],
+            'proof' => ['data' => ['hosting/tests/books_test.php'], 'behaviour' => $dart('test/features/books/books_test.dart')]],
         'campaign-release/1' => ['surface' => 'A seasonal campaign inside the signed design release, shown by the app itself in its private preview', 'claims' => ['data' => 'proven', 'wording' => $none, 'behaviour' => 'partial', 'layout' => $none],
             'proof' => ['data' => ['hosting/tests/campaigns_test.php'], 'behaviour' => $dart('test/core/config/campaign_runtime_test.dart')]],
         'screen-layout/1' => ['surface' => 'The arrangement of a screen or of the main tabs inside the signed design release, shown by the app itself in its private preview', 'claims' => ['data' => 'proven', 'wording' => $none, 'behaviour' => 'partial', 'layout' => $none],
@@ -150,6 +152,10 @@ function m4PreviewPolicy(): array
         // M6: the preview is the website's own page, byte for byte except its private links and robots line (site_http_test.php).
         'site|publish' => $row('site-page/1', 'صفحة الموقع نفسها بنفس الكود من المسودة، على مقاس هاتف وكمبيوتر', 'ما سيراه الزائر بالعربية والإنجليزية، وما يتغير عن المنشور', ['data', 'layout'], 'declared', false, 'شكل الصفحة على متصفح لم يُجرَّب'),
         'site|withdraw' => $row('site-page/1', 'صفحة الموقع نفسها بنفس الكود من غير الجزء المسحوب', 'اختفاء الصفحة وروابطها مع بقاء نسخها', ['data', 'layout'], 'never', true, 'نسخة محفوظة عند محرك بحث أو متصفح زائر'),
+        // M7-06: a build that has the books section reads them; the ones already on phones never ask.
+        'books|publish' => $row('books/1', $simulation, 'قائمة الكتب والملف والغلاف كما سيستلمها التطبيق، وسلامة بناء الملف', ['data'], 'never', false, $layout . '؛ وشكل صفحات الكتاب يُراجع بفتحه', 'قراءة الكتب تحتاج إصدار تطبيق فيه قسم الكتب؛ التطبيق الحالي لا يطلبها'),
+        'books|withdraw' => $row('books/1', $simulation, 'خروج الكتاب من القائمة وتوقف تنزيله فورًا', ['data'], 'never', true, 'نسخة على هاتف لم يتصل بعد، أو نسخة شاركها قارئ'),
+        'books|rollback' => $row('books/1', $simulation, 'عودة نسخة منشورة سابقًا بملفها نفسه', ['data'], 'never', true, $layout),
         // M5-05: the layout is seen in the app's own private preview of exactly this release (campaignSeen).
         'campaign|publish' => $row('campaign-release/1', $simulation, 'الحملة وحدها فوق المنشور الآن، كما يعرضها التطبيق في معاينته الخاصة', ['data'], 'declared', false,
             $layout . '؛ وتصل للهاتف عند أول مزامنة، ثم تبدأ وتنتهي عليه بلا إنترنت'),

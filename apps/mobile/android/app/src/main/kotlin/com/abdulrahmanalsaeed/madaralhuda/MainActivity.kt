@@ -26,6 +26,7 @@ import io.flutter.plugin.common.MethodChannel
 class MainActivity : AudioServiceActivity() {
     private val compass by lazy { CompassStream() }
     private val pilotAudio by lazy { PilotAudioRecorder(this) }
+    private var bookPages: BookPages? = null
     private var notificationRequest: MethodChannel.Result? = null
     private var feedbackImageRequest: MethodChannel.Result? = null
 
@@ -262,6 +263,9 @@ class MainActivity : AudioServiceActivity() {
             }
         }
         MethodChannel(messenger, "madar/pilot_audio").setMethodCallHandler(pilotAudio)
+        bookPages = BookPages(applicationContext).also {
+            MethodChannel(messenger, "madar/books").setMethodCallHandler(it)
+        }
         MethodChannel(messenger, "madar/geomagnetic").setMethodCallHandler { call, result ->            if (call.method != "declination") {
                 result.notImplemented()
                 return@setMethodCallHandler
@@ -358,6 +362,9 @@ class MainActivity : AudioServiceActivity() {
         pilotAudio.dispose()
         MethodChannel(messenger, "madar/share").setMethodCallHandler(null)
         MethodChannel(messenger, "madar/storage").setMethodCallHandler(null)
+        MethodChannel(messenger, "madar/books").setMethodCallHandler(null)
+        bookPages?.dispose()
+        bookPages = null
         MethodChannel(messenger, "madar/updates").setMethodCallHandler(null)
         MethodChannel(messenger, "madar/feedback-image").setMethodCallHandler(null)
         feedbackImageRequest?.success(null)

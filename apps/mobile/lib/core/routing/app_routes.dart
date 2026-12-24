@@ -74,6 +74,10 @@ abstract final class AppRoutes {
   static const String articles = '$library/articles';
   static const String names = '$library/names';
 
+  /// PDF books the owner published, in the phone app.
+  static const String books = '$library/books';
+  static String book(String id) => '$books/$id';
+
   /// A section added on the dashboard, by its id.
   static String librarySection(String id) => '$library/s/$id';
 

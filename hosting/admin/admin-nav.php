@@ -105,6 +105,7 @@ function adminNavigation(array $sections, array $librarySections, callable $canS
     // M4: the owner-only catalogue pages (series, articles and the Hadith provider; Quran resources).
     $library[] = $page('library_catalog');
     $library[] = $page('quran_catalog');
+    if (getenv('MADAR_M7') === '1') $library[] = $page('books');
     $add = $link('library_sections', 'library_sections:new', [], '+ قسم جديد');
     $add['extra'] = true;
     $library[] = $add;
@@ -270,7 +271,7 @@ const ADMIN_SHELL_EN = [
     'منشئ المناهج' => 'Curriculum builder', 'مركز الوسائط' => 'Media center', 'مواعيد النشر' => 'Scheduled publication', 'المواسم والحملات' => 'Seasons and campaigns', 'محرر الشاشات' => 'Screen editor', 'شكل التطبيق' => 'App look', 'الموقع والتواصل' => 'Website & contact',
     'القرآن: المصاحف والقراء والترجمات والخدمة' => 'Quran: editions, reciters, translations & service',
     'الإعدادات الافتراضية والتقويم' => 'Defaults & calendar',
-    'المراقبة' => 'Monitoring', 'صحة المشروع' => 'Project health', 'النسخ والاستعادة' => 'Backups and restore', 'الإصدارات والنشر' => 'Releases and deployments', 'صندوق المتابعة' => 'Inbox',
+    'مكتبة الكتب' => 'Books', 'المراقبة' => 'Monitoring', 'صحة المشروع' => 'Project health', 'النسخ والاستعادة' => 'Backups and restore', 'الإصدارات والنشر' => 'Releases and deployments', 'صندوق المتابعة' => 'Inbox',
     'الأذكار والأدعية والحصن والأسماء والزكاة' => 'Adhkar, duas, Hisn, Names & zakat',
 ];
 

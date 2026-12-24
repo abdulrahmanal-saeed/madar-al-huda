@@ -35,7 +35,7 @@ final downloadUsageProvider = FutureProvider.autoDispose<DownloadUsage>((
   return (
     recitations: await folder('recitation-audio-v1'),
     stories: await folder('learning-media-v1'),
-    library: library,
+    library: library + await folder('books-v1'),
   );
 });
 

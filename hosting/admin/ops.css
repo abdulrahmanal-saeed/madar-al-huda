@@ -59,3 +59,11 @@
 .ops-pick { display: flex; align-items: center; justify-content: center; min-inline-size: 2.75rem; min-block-size: 2.75rem; margin: 0; }
 .ops-pick input { inline-size: 1.2rem; block-size: 1.2rem; }
 .ops-meta { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .9rem; color: var(--muted); font-size: .88rem; }
+/* M7-06: the books. */
+.book-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(18rem, 100%), 1fr)); gap: .65rem; }
+.book-two textarea { inline-size: 100%; }
+.book-card { display: flex; gap: .9rem; align-items: flex-start; padding-block: .8rem; border-block-start: 1px solid var(--line); white-space: normal; }
+.book-card > div { flex: 1; min-inline-size: 0; overflow-wrap: anywhere; }
+.book-card img, .book-blank { inline-size: 5rem; aspect-ratio: 2 / 3; object-fit: cover; border-radius: .5rem; border: 1px solid var(--line); flex: none; }
+.book-blank { display: grid; place-items: center; background: var(--surface-2); color: var(--muted); font-weight: 700; }
+.book-card h4, .book-card p { margin: 0 0 .3rem; }

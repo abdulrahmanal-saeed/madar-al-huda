@@ -20,6 +20,7 @@ import '../../../core/widgets/madar_surfaces.dart';
 import '../../../core/widgets/responsive_content.dart';
 import '../../../core/widgets/settings_button.dart';
 import '../../../core/widgets/text_room.dart';
+import '../../books/data/books_store.dart';
 import '../../names/names_screen.dart';
 import '../../worship/application/cairo_radio_control.dart';
 import '../domain/library_sections.dart';
@@ -68,6 +69,17 @@ class LibraryHubScreen extends ConsumerWidget {
                 (entry.id == 'stories' &&
                     !settings.shows(AppFeature.stories)))))
           ?_tile(context, entry, feed),
+      // Shown once the dashboard publishes a book.
+      if (phoneOnlyFeatures &&
+          (ref.watch(booksProvider).asData?.value?.books.isNotEmpty ?? false))
+        _LibraryTile(
+          key: const ValueKey('library-books'),
+          route: AppRoutes.books,
+          icon: Icons.menu_book_outlined,
+          title: l10n.booksTitle,
+          subtitle: l10n.booksSubtitle,
+          tone: 1,
+        ),
       if (settings.shows(AppFeature.zakat))
         _LibraryTile(
           key: const ValueKey('library-zakat'),

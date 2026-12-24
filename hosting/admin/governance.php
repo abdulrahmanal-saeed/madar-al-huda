@@ -7,7 +7,7 @@ declare(strict_types=1);
  */
 
 /** Sections only the owner manages. */
-const OWNER_SECTIONS = ['appearance', 'app_settings', 'widget_content', 'library_sections', 'reciters', 'releases', 'users', 'audit', 'reports', 'chatgpt', 'cloud', 'tafsir_journey', 'journeys', 'design_studio', 'm3_release', 'pilot', 'library_catalog', 'media_center', 'publication', 'campaigns', 'screens', 'app_look', 'site', 'notifications', 'ops_health', 'ops_recovery', 'ops_deploys', 'quran_catalog', 'defaults_catalog', 'worship_catalog'];
+const OWNER_SECTIONS = ['appearance', 'app_settings', 'widget_content', 'library_sections', 'reciters', 'releases', 'users', 'audit', 'reports', 'chatgpt', 'cloud', 'tafsir_journey', 'journeys', 'design_studio', 'm3_release', 'pilot', 'library_catalog', 'media_center', 'publication', 'campaigns', 'screens', 'app_look', 'site', 'notifications', 'ops_health', 'ops_recovery', 'ops_deploys', 'books', 'quran_catalog', 'defaults_catalog', 'worship_catalog'];
 
 /** Actions and the roles allowed to take them. */
 const ACTION_ROLES = [
@@ -138,6 +138,7 @@ const ACTION_ROLES = [
     'ops_check' => ['owner'], 'ops_drill' => ['owner'], 'ops_deploy_check' => ['owner'], 'ops_play_save' => ['owner'],
     // The inbox is for everyone who signs in; each event is shown and acted on only by those who may open its place (opsEventSections()).
     'ops_event_read' => ['owner', 'reviewer', 'editor'], 'ops_event_ack' => ['owner', 'reviewer', 'editor'], 'ops_event_resolve' => ['owner', 'reviewer', 'editor'], 'ops_event_reopen' => ['owner', 'reviewer', 'editor'], 'ops_filter_save' => ['owner', 'reviewer', 'editor'], 'ops_filter_delete' => ['owner', 'reviewer', 'editor'], 'ops_event_assign' => ['owner'], 'ops_inbox_look' => ['owner'],
+    'book_new' => ['owner'], 'book_save' => ['owner'], 'book_delete' => ['owner'], 'book_publish_preview' => ['owner'], 'book_publish' => ['owner'], 'book_withdraw_preview' => ['owner'], 'book_withdraw' => ['owner'], 'book_rollback_preview' => ['owner'], 'book_rollback' => ['owner'],
     'pub_preview' => ['owner'], 'pub_schedule' => ['owner'], 'pub_cancel' => ['owner'], 'pub_stop_preview' => ['owner'], 'pub_stop' => ['owner'], 'pub_reuse' => ['owner'],
     'media_upload_start' => ['owner'], 'media_upload_chunk' => ['owner'], 'media_upload_finish' => ['owner'], 'media_upload_cancel' => ['owner'], 'media_meta' => ['owner'], 'media_optimize' => ['owner'],
     'media_replace_preview' => ['owner'], 'media_replace_apply' => ['owner'], 'media_replace_undo' => ['owner'], 'media_hold_preview' => ['owner'], 'media_hold_apply' => ['owner'], 'media_restore' => ['owner'], 'media_links' => ['owner'],
@@ -410,6 +411,8 @@ const AUDIT_ACTIONS = [
     'site_preview' => 'معاينة نشر في الموقع (لم يُنفذ)', 'site_publish' => 'نشر أو سحب جزء من الموقع', 'site_switch_preview' => 'مراجعة تشغيل الموقع أو إيقافه (لم يُنفذ)', 'site_switch' => 'تشغيل الموقع أو إيقافه', 'site_rewrite' => 'إعادة كتابة ملف الموقع من المنشور',
     'ops_check' => 'فحص صحة المشروع الآن', 'ops_drill' => 'تجربة استعادة في المعمل', 'ops_deploy_check' => 'مقارنة النسخة الشغالة ببصمتها', 'ops_play_save' => 'تسجيل حالة نسخة في Play',
     'ops_event_read' => 'قراءة تنبيهات', 'ops_event_ack' => 'استلام تنبيه', 'ops_event_assign' => 'إسناد تنبيه', 'ops_event_resolve' => 'إغلاق تنبيه', 'ops_event_reopen' => 'إعادة فتح تنبيه', 'ops_filter_save' => 'حفظ فلتر في الصندوق', 'ops_filter_delete' => 'حذف فلتر من الصندوق', 'ops_inbox_look' => 'مراجعة مصادر الصندوق',
+    'book_new' => 'كتاب جديد في المسودة', 'book_save' => 'حفظ مسودة كتاب', 'book_delete' => 'حذف مسودة كتاب لم يُنشر', 'book_publish_preview' => 'مراجعة نشر كتاب (لم يُنفذ)', 'book_publish' => 'نشر كتاب للمستخدمين',
+    'book_withdraw_preview' => 'مراجعة سحب كتاب (لم يُنفذ)', 'book_withdraw' => 'سحب كتاب من المستخدمين', 'book_rollback_preview' => 'مراجعة الرجوع لنسخة كتاب (لم يُنفذ)', 'book_rollback' => 'الرجوع لنسخة سابقة من كتاب',
     'pub_preview' => 'معاينة موعد نشر', 'pub_schedule' => 'تحديد موعد نشر', 'pub_cancel' => 'إلغاء موعد نشر', 'pub_stop_preview' => 'معاينة إيقاف عنصر معروض', 'pub_stop' => 'إيقاف عنصر معروض قبل نهايته', 'pub_reuse' => 'إعادة عنصر من موعد سابق إلى المسودة',
     'media_scan' => 'فحص الوسائط', 'media_verify' => 'فحص بصمات الوسائط', 'media_folder' => 'تغيير مجلد عرض لملف', 'media_file' => 'فتح ملف من مركز الوسائط',
     'media_upload_start' => 'بدء رفع ملف لمركز الوسائط', 'media_upload_chunk' => 'رفع جزء من ملف وسائط', 'media_upload_finish' => 'إنهاء رفع ملف لمركز الوسائط', 'media_upload_cancel' => 'إلغاء رفع ملف وسائط',

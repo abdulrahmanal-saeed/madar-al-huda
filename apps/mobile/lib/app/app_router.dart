@@ -18,6 +18,8 @@ import '../features/academy/presentation/academy_track_screen.dart';
 import '../features/account/presentation/account_backup_screen.dart';
 import '../features/adhkar/presentation/adhkar_screen.dart';
 import '../features/articles/presentation/articles_screen.dart';
+import '../features/books/presentation/book_screen.dart';
+import '../features/books/presentation/books_screen.dart';
 import '../features/downloads/presentation/download_center_screen.dart';
 import '../features/fajr_alarm/presentation/fajr_alarm_screen.dart';
 import '../features/feedback/feedback_screen.dart';
@@ -369,6 +371,17 @@ GoRouter buildAppRouter({
                     AppRoutes.names,
                     AppRoutes.library,
                     const NamesScreen(),
+                  ),
+                  GoRoute(
+                    path: 'books',
+                    builder: (_, _) => const BooksScreen(),
+                    routes: [
+                      GoRoute(
+                        path: ':id',
+                        builder: (_, state) =>
+                            BookScreen(id: state.pathParameters['id']!),
+                      ),
+                    ],
                   ),
                   _child(
                     AppRoutes.lessons,

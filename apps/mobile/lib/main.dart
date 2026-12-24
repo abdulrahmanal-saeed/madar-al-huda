@@ -30,6 +30,7 @@ import 'features/account/presentation/account_invite.dart';
 import 'features/adhkar/data/adhkar_layout.dart';
 import 'features/adhkar/data/adhkar_progress.dart';
 import 'features/articles/data/article_reading.dart';
+import 'features/books/data/books_store.dart';
 import 'features/fajr_alarm/application/fajr_alarm_controller.dart';
 import 'features/fiqh/data/fiqh_reading.dart';
 import 'features/hadith/data/hadith_app_data.dart';
@@ -166,6 +167,7 @@ final Set<String> storageAllowList = {
   HadithGoalPreference.key,
   HadithDownloads.excludedKey,
   FiqhReadingController.key,
+  BookPlaces.key,
   ArticleReadingController.key,
   'quran.lastRead.v1',
   LocalQuranBookmarks.key,

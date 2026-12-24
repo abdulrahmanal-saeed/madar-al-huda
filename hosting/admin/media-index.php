@@ -642,7 +642,7 @@ function mediaRefsSweep(PDO $db): array
 function mediaReferenceSources(): array
 {
     $sources = ['library' => mediaRefsLibrary(...), 'design' => mediaRefsDesign(...), 'journeys' => mediaRefsJourneys(...), 'sweep' => mediaRefsSweep(...)];
-    foreach (['publicationMediaRefs' => 'schedule', 'campaignMediaRefs' => 'campaigns', 'siteMediaRefs' => 'website', 'notifyMediaRefs' => 'notifications'] as $function => $name) if (function_exists($function)) $sources[$name] = $function(...);
+    foreach (['publicationMediaRefs' => 'schedule', 'campaignMediaRefs' => 'campaigns', 'siteMediaRefs' => 'website', 'notifyMediaRefs' => 'notifications', 'booksMediaRefs' => 'books'] as $function => $name) if (function_exists($function)) $sources[$name] = $function(...);
     return $sources;
 }
 
