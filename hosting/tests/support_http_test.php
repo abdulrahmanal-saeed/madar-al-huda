@@ -5,8 +5,22 @@ require __DIR__ . '/m4_http_support.php';
 /* M6-07 over real HTTP: a report leaves the public form, the owner works on it through the page's own forms, and its sender follows it from a browser that is signed in nowhere. */
 function hh(bool $ok, string $message): void { if (!$ok) throw new RuntimeException('FAILED: ' . $message); }
 foreach (['MADAR_M1=1', 'MADAR_M2=1', 'MADAR_M3=1', 'MADAR_M6=1'] as $e) putenv($e);
+/* What the server hands to its mail program lands in a folder here and goes nowhere. */
+$mailbox = str_replace('\\', '/', sys_get_temp_dir()) . '/madar-mail-' . bin2hex(random_bytes(5));
+mkdir($mailbox, 0700);
+register_shutdown_function(static function () use ($mailbox): void { array_map('unlink', glob("$mailbox/*")); @rmdir($mailbox); });
+file_put_contents("$mailbox/keep.php", '<?php file_put_contents(__DIR__ . "/" . hrtime(true) . ".eml", stream_get_contents(STDIN));');
+file_put_contents("$mailbox/mail.ini", 'sendmail_path = \'"' . str_replace('\\', '/', PHP_BINARY) . '" "' . $mailbox . "/keep.php\"'\n");
+putenv('PHP_INI_SCAN_DIR=' . PATH_SEPARATOR . $mailbox);
+/** The text of every message since the last call, joined. */
+$mails = static function () use ($mailbox): array {
+    $out = [];
+    foreach (glob("$mailbox/*.eml") as $f) { [$head, $body] = explode("\n\n", str_replace("\r", '', (string) file_get_contents($f)), 2); $out[] = $head . "\n\n" . base64_decode($body); unlink($f); }
+    return $out;
+};
 $site = new M4Site('support');
 $site->enrol();
+$site->db()->exec("INSERT OR REPLACE INTO admin_settings(key, value) VALUES('report_email', 'box@example.com')");
 $png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
 /** As a stranger: no cookies. Everything a stranger is ever answered is kept, and searched at the end. */
 $answers = [];
@@ -24,6 +38,9 @@ $follow = static function (array $t, array $more = []) use ($stranger): array { 
 // ---- Sending, and what comes back
 $a = $tell(['message' => 'MARK-MESSAGE الصوت يتوقف', 'contact' => 'mark-contact@example.com', 'image' => $png]);
 hh($site->status === 201 && $a['image'] === true && preg_match('/^MD-[0-9A-Z]{4}-[0-9A-Z]{4}$/', $a['ref']) === 1 && strlen($a['code']) === 12, 'a report is answered with its number and code');
+$sent = $mails();
+hh(count($sent) === 1 && str_contains($sent[0], 'box@example.com') && str_contains($sent[0], $a['ref']) && str_contains($sent[0], '/admin/?section=reports&ticket=' . str_replace('-', '', $a['ref'])), 'the owner gets one notice, with the number and the link: ' . json_encode($sent, JSON_UNESCAPED_UNICODE));
+foreach (['MARK-MESSAGE', 'الصوت يتوقف', 'mark-contact', 'build 9', $a['code'], str_replace('-', '', $a['code'])] as $private) hh(!str_contains($sent[0], $private), "the notice does not carry «{$private}»");
 $b = $tell(['message' => 'التلاوة تنقطع وحدها']);
 $c = $tell(['kind' => 'suggestion', 'message' => 'وضع قراءة بخط أكبر']);
 $p = $tell(['message' => "[Privacy request: account deletion]\nاحذفوا حسابي", 'contact' => 'person@example.com', 'app' => 'Privacy website']);
@@ -105,7 +122,11 @@ $site->close();
 putenv('MADAR_M6=0');
 $site = new M4Site('support-off');
 $site->enrol();
-$old = $tell(['message' => 'بلاغ والمركز متوقف']);
+$site->db()->exec("INSERT OR REPLACE INTO admin_settings(key, value) VALUES('report_email', 'box@example.com')");
+$mails();
+$old = $tell(['message' => 'بلاغ والمركز متوقف', 'contact' => 'mark-contact@example.com']);
+$sent = $mails();
+hh(count($sent) === 1 && str_ends_with(trim($sent[0]), '/admin/?section=reports') && !str_contains($sent[0], 'والمركز متوقف') && !str_contains($sent[0], 'mark-contact'), 'off: the notice has the link and nothing the sender wrote');
 hh(($old['ok'] ?? false) === true && !isset($old['ref'], $old['code']), 'off: the answer has no number');
 hh(!str_contains($stranger('support=1')[1], 'follow-ref') && !str_contains($stranger('ticket=1', ['ref' => 'x', 'code' => 'y'])[1], 'not_found'), 'off: no follow-up page');
 $page = $site->get('section=reports');

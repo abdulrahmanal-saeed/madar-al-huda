@@ -10,7 +10,7 @@ $openCount = (int) $db->query('SELECT COUNT(*) FROM reports WHERE done = 0')->fe
 ?>
 <section class="panel">
   <h2>إرسال البلاغات بالبريد</h2>
-  <p>كل بلاغ أو اقتراح يُرسل من التطبيق يُحفظ هنا، ويصل أيضًا إلى هذا البريد. اتركه فارغًا لإيقاف الإرسال بالبريد.</p>
+  <p>كل بلاغ أو اقتراح يُرسل من التطبيق يُحفظ هنا، ويصل إلى هذا البريد تنبيه برابطه، بلا نصه أو وسيلة التواصل. اتركه فارغًا لإيقاف الإرسال بالبريد.</p>
   <form method="post" class="inline">
     <?php controls('report_settings'); ?>
     <label>البريد الإلكتروني<input type="email" name="report_email" dir="ltr" value="<?= e(adminSetting($db, 'report_email')) ?>" autocomplete="email"></label>

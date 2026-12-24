@@ -248,7 +248,7 @@ function supportSettingsView(PDO $db): void
 {
     $due = supportExpired($db); $on = supportRetentionOn($db);
     ?><section class="panel"><h2><?= e(m2L('إرسال البلاغات بالبريد', 'Reports by e-mail')) ?></h2>
-      <p><?= e(m2L('كل بلاغ يُحفظ هنا، ويصل أيضًا إلى هذا البريد. اتركه فارغًا لإيقاف الإرسال.', 'Every report is kept here and also sent to this address. Leave it empty to stop.')) ?></p>
+      <p><?= e(m2L('كل بلاغ يُحفظ هنا، ويصل إلى هذا البريد تنبيه برابطه، بلا نصه أو وسيلة التواصل. اتركه فارغًا لإيقاف الإرسال.', 'Every report is kept here, and this address gets a notice with its link, without its text or contact details. Leave it empty to stop.')) ?></p>
       <form method="post" class="pub-form" action="<?= e(supportUrl(['tab' => 'settings'])) ?>"><?php controls('report_settings'); ?><label class="alone"><?= e(m2L('البريد الإلكتروني', 'E-mail')) ?> <input type="email" name="report_email" dir="ltr" value="<?= e(adminSetting($db, 'report_email')) ?>" autocomplete="email"></label><button class="primary"><?= e(m2L('احفظ', 'Save')) ?></button></form></section>
     <section class="panel"><h2><?= e(m2L('مدد الحفظ', 'How long it is kept')) ?></h2>
       <ul><li><?= e(m2L('الصورة ووسيلة التواصل: ' . SUPPORT_KEEP_PRIVATE . ' يومًا بعد قفل البلاغ.', 'Picture and contact: ' . SUPPORT_KEEP_PRIVATE . ' days after the report is closed.')) ?></li><li><?= e(m2L('نص البلاغ والردود والملاحظات: 12 شهرًا بعد قفله.', 'The text, replies and notes: 12 months after it is closed.')) ?></li><li><?= e(m2L('البلاغ المفتوح لا يُمس، والرقم والمواعيد تبقى.', 'An open report is not touched, and the number and dates stay.')) ?></li></ul>
