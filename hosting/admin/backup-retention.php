@@ -7,6 +7,8 @@ declare(strict_types=1);
  * Run by both scheduled workers, and by each deployment for the server's own copies: php backup-retention.php <private folder>
  */
 const BACKUP_KEEP_DAYS = 90;
+/** Each deployment copies the whole database, and 20 such copies filled the hosting plan's disk: only the newest few stay, whatever their age. */
+const BACKUP_KEEP_DEPLOYS = 5;
 
 /** Deletes a folder and what is in it. A link is removed as a link and never followed. */
 function backupDeleteTree(string $dir): bool
@@ -47,8 +49,9 @@ function backupPruneLocal(string $private, ?int $now = null): array
         arsort($copies);
         // What is in tmp is a leftover of an upload, not a copy to return to.
         $newest = str_starts_with($group, 'tmp/') ? null : array_key_first($copies);
+        $extra = in_array($group, ['backups/admin-ci', 'backups/web-app-ci'], true) ? array_slice($copies, BACKUP_KEEP_DEPLOYS, null, true) : [];
         foreach ($copies as $path => $made) {
-            if ($path === $newest || $made >= $limit) { $out['kept']++; continue; }
+            if ($path === $newest || ($made >= $limit && !isset($extra[$path]))) { $out['kept']++; continue; }
             if (is_dir($path) ? backupDeleteTree($path) : @unlink($path)) $out['removed']++; else $out['failed']++;
         }
     }
@@ -128,6 +131,6 @@ if (PHP_SAPI === 'cli' && isset($argv[0]) && realpath($argv[0]) === __FILE__) {
     $private = rtrim(str_replace('\\', '/', (string) ($argv[1] ?? '')), '/');
     if ($private === '' || !is_file("$private/library.sqlite3")) { fwrite(STDERR, "Not the dashboard's private folder\n"); exit(2); }
     $did = backupPruneLocal($private);
-    echo "Backup copies past " . BACKUP_KEEP_DAYS . " days: removed {$did['removed']}, kept {$did['kept']}, other {$did['other']}, failed {$did['failed']}\n";
+    echo "Backup copies past " . BACKUP_KEEP_DAYS . " days or the newest " . BACKUP_KEEP_DEPLOYS . " deployments: removed {$did['removed']}, kept {$did['kept']}, other {$did['other']}, failed {$did['failed']}\n";
     exit($did['failed'] === 0 ? 0 : 1);
 }

@@ -259,7 +259,7 @@ jobs:
           ls -ln "$private"/library.sqlite3* 2>/dev/null | awk '{print $1, $5, $9}' | sed "s|$private/||" || true
           du -sk "$private"/* 2>/dev/null | sort -n | tail -12 | sed "s|$private/||" || true
           echo "deploy snapshots: $(find "$private/backups" -mindepth 1 -maxdepth 1 -type d -name 'admin-ci.*' | wc -l)"
-          # Snapshots may contain deleted content: they go after 90 days, once this deployment has succeeded (backup-retention.php).
+          # Snapshots may contain deleted content: they go after 90 days, or when five newer ones exist, once this deployment has succeeded (backup-retention.php).
           du -sk "$private/backups" 2>/dev/null | sed "s|$private/||" || true
           df -P -k "$private" || true
           (quota -s 2>&1 || true) | head -5

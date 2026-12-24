@@ -39,6 +39,14 @@ bk(is_file($outside) && is_file("$root/library.sqlite3"), 'nothing outside the c
 bk($did === ['removed' => 6, 'kept' => 7, 'other' => 3, 'failed' => 0], 'the counts say so: ' . json_encode($did));
 bk(backupPruneLocal($root, $now)['removed'] === 0, 'a second run finds nothing');
 
+// ---- Of the deployments' copies only the newest five, whatever their age; other kinds are not counted
+$many = array_map(static fn (int $i): string => $copy("admin-ci.many0$i", 10 + $i), range(0, 5)); // beside one of 1 day and one of 89
+$byHand = array_map(static fn (int $i): string => $copy("pre-many$i-20261201", 10 + $i), range(0, 6));
+$did = backupPruneLocal($root, $now);
+clearstatcache();
+bk(is_dir($new) && array_map(is_dir(...), $many) === [true, true, true, true, false, false] && !is_dir($edge) && !is_file($hand3) && $did['removed'] === 4, 'the newest five deployments stay (and the copy of 95 days goes, now that a newer one of its kind exists): ' . json_encode($did));
+bk(!in_array(false, array_map(is_dir(...), $byHand), true), 'the count is for deployments only');
+
 // ---- As each deployment runs it
 $cli = static function (string ...$args): array { exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(dirname(__DIR__) . '/admin/backup-retention.php') . ' ' . implode(' ', array_map('escapeshellarg', $args)) . ' 2>&1', $said, $code); return [$code, implode("\n", $said)]; };
 $again = $copy('admin-ci.gggggg', 95);
