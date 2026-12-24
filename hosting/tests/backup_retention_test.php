@@ -22,6 +22,7 @@ $file('library.sqlite3', 400);
 $old = $copy('admin-ci.aaaaaa', 91); $edge = $copy('admin-ci.bbbbbb', 89); $new = $copy('admin-ci.cccccc', 1);
 $lone = $copy('hadith-editorial.dddddd', 300);
 $hand = $copy('by-hand-before-ramadan', 300);
+$hand1 = $copy('pre-f1-20260101T051859Z', 120); $hand2 = $file('backups/pre-pr315-20260102T091457Z.sqlite3', 110); $hand3 = $file('backups/pre-journey-lessons-20260201.sqlite3', 95); $hand4 = $file('backups/pre-notes-20260101.json', 300);
 $web = "$root/backups/web-app-ci.eeeeee"; mkdir($web, 0700); touch($web, $now - 200 * $day); $web2 = "$root/backups/web-app-ci.ffffff"; mkdir($web2, 0700);
 $a1 = $file('academy-backups/academy-20260101-a.sqlite3', 120); $a2 = $file('academy-backups/academy-20260201-b.sqlite3', 100); $lock = $file('academy-backups/note.txt', 300);
 $left = $file('tmp/library-20260101-000000-abc123.sqlite3', 100); $fresh = $file('tmp/library-20261201-000000-abc123.sqlite3.madarbox', 1); $upload = $file('tmp/upload-part', 300);
@@ -29,12 +30,13 @@ $outside = $file('stories-archive/kept.mp3', 400);
 $linked = @symlink("$root/stories-archive", "$old/link");
 $did = backupPruneLocal($root, $now);
 clearstatcache();
+bk(!is_dir($hand1) && !is_file($hand2) && is_file($hand3) && is_file($hand4), 'the ones made by hand go too, but the newest, and nothing else with such a name');
 bk(!is_dir($old) && !is_dir($web) && !is_file($a1) && !is_file($left), 'copies past 90 days are gone');
 bk(is_file("$edge/library.sqlite3") && is_file("$new/library.sqlite3") && is_dir($web2) && is_file($fresh), 'younger ones stay');
 bk(is_file("$lone/library.sqlite3") && is_file($a2), 'the newest of each kind stays, however old');
 bk(is_file("$hand/library.sqlite3") && is_file($lock) && is_file($upload), 'what we did not name is left alone');
 bk(is_file($outside) && is_file("$root/library.sqlite3"), 'nothing outside the copies' . ($linked ? ', not even through a link' : ''));
-bk($did === ['removed' => 4, 'kept' => 6, 'other' => 2, 'failed' => 0], 'the counts say so: ' . json_encode($did));
+bk($did === ['removed' => 6, 'kept' => 7, 'other' => 3, 'failed' => 0], 'the counts say so: ' . json_encode($did));
 bk(backupPruneLocal($root, $now)['removed'] === 0, 'a second run finds nothing');
 
 // ---- As each deployment runs it

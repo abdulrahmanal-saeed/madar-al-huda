@@ -22,7 +22,7 @@ function backupDeleteTree(string $dir): bool
 }
 
 /**
- * The server's own copies. Only names that our own steps give are touched; anything else is counted and left.
+ * The server's own copies. Only names that our own steps give are touched, and «pre-…-date», the copies made by hand before a release; anything else is counted and left.
  * @return array{removed: int, kept: int, other: int, failed: int}
  */
 function backupPruneLocal(string $private, ?int $now = null): array
@@ -30,17 +30,17 @@ function backupPruneLocal(string $private, ?int $now = null): array
     $limit = ($now ?? time()) - BACKUP_KEEP_DAYS * 86400;
     $out = ['removed' => 0, 'kept' => 0, 'other' => 0, 'failed' => 0];
     $groups = [];
-    foreach (['backups' => '/^(admin-ci|web-app-ci|hadith-editorial)\.[A-Za-z0-9]{6}$/', 'academy-backups' => '/^(academy)-.+\.sqlite3$/', 'tmp' => '/^(library|enc|verify)-.+\.(?:sqlite3|madarbox|out)$/'] as $folder => $ours) {
+    foreach (['backups' => '/^(?:(admin-ci|web-app-ci|hadith-editorial)\.[A-Za-z0-9]{6}|(pre)-[a-z0-9-]+-\d{8}(?:T\d{6}Z)?(?:\.sqlite3)?)$/', 'academy-backups' => '/^(academy)-.+\.sqlite3$/', 'tmp' => '/^(library|enc|verify)-.+\.(?:sqlite3|madarbox|out)$/'] as $folder => $ours) {
         $root = "$private/$folder";
         if (is_link($root) || !is_dir($root)) continue;
         foreach (scandir($root) ?: [] as $name) {
             $path = "$root/$name";
             if ($name[0] === '.' || $name === 'index.html') continue;
-            if (is_link($path) || preg_match($ours, $name, $m) !== 1 || is_dir($path) !== ($folder === 'backups')) { if ($folder !== 'tmp') $out['other']++; continue; }
+            if (is_link($path) || preg_match($ours, $name, $m) !== 1 || is_dir($path) !== ($folder === 'backups' && !str_ends_with($name, '.sqlite3'))) { if ($folder !== 'tmp') $out['other']++; continue; }
             // The database inside was written when the copy was made; the files beside it keep the dates of their originals.
             $made = @filemtime(is_file("$path/library.sqlite3") ? "$path/library.sqlite3" : $path);
             if ($made === false) { $out['failed']++; continue; }
-            $groups["$folder/{$m[1]}"][$path] = $made;
+            $groups["$folder/" . end($m)][$path] = $made;
         }
     }
     foreach ($groups as $group => $copies) {
