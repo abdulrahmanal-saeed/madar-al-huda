@@ -92,7 +92,7 @@ function opsRecoveryView(PDO $db, array $user, ?int $now = null): void
         <?php foreach ($copies as $c): ?><tr><td><?= e(opsWhen($c['at'], $now)) ?></td><td><?= e(m2L(...OPS_PLACES[$c['where']])) ?></td><td><?= e(opsSize($c['bytes'])) ?></td><td><?= e($c['sound'] ? m2L('مؤكدة', 'Verified') : m2L('لم تكتمل', 'Not finished')) ?></td>
           <td><a href="<?= e(opsLink('ops_recovery', ['copy' => $c['id']])) ?>"><?= e(m2L('ماذا لو رجعنا لها؟', 'What if we went back to it?')) ?></a></td></tr><?php endforeach; ?>
       </tbody></table></div><?php endif; ?>
-      <p class="hint"><?= e(m2L('النسخة تُحذف بعد ' . BACKUP_KEEP_DAYS . ' يومًا، على الخادم وفي Drive. الأحدث من كل نوع تبقى دائمًا.', 'A copy is deleted after ' . BACKUP_KEEP_DAYS . ' days, on the server and on Drive. The newest of each kind always stays.')) ?></p>
+      <p class="hint"><?= e(m2L('النسخة تُحذف بعد ' . BACKUP_KEEP_DAYS . ' يومًا، على الخادم وفي Drive. ومن نسخ النشر تبقى آخر ' . BACKUP_KEEP_DEPLOYS . ' فقط. الأحدث من كل نوع تبقى دائمًا.', 'A copy is deleted after ' . BACKUP_KEEP_DAYS . ' days, on the server and on Drive. Of the deployment copies only the newest ' . BACKUP_KEEP_DEPLOYS . ' stay. The newest of each kind always stays.')) ?></p>
     </section>
     <section class="panel"><h2><?= e(m2L('تجربة الاستعادة في المعمل', 'Restore drill in the laboratory')) ?></h2>
       <p><?= e(m2L('تصنع مشروعًا وهميًا صغيرًا، تشفّره، تفسده بعدة طرق، ثم تستعيده في مجلد معزول وتمسحه. لا تقرأ بياناتك ولا مفتاحك ولا Drive.', 'It makes a small made-up project, encrypts it, spoils it in several ways, restores it in an isolated folder, then removes it. It reads neither your data nor your key nor Drive.')) ?></p>
