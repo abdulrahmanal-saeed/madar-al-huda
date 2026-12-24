@@ -228,7 +228,7 @@ function jrnAdminView(PDO $db, ?array $preview = null): void
       · مطلوب تعديل <?= $readiness['reviews']['changes_requested'] ?>
       · تغيّرت بعد الاعتماد <?= $readiness['reviews']['stale'] ?>
       · بلا مسودة <?= $readiness['reviews']['no_draft'] ?>
-      · وسائط بانتظار المراجعة <?= $readiness['media']['pending'] ?></p>
+      · وسائط بانتظار المراجعة <?= $readiness['media']['pending'] ?><?= $readiness['missingPictures'] === [] ? '' : ' · صور حكايات لم تُرفع بعد ' . count($readiness['missingPictures']) ?></p>
     <?php if ($readiness['definitionIssues'] !== []): ?>
       <ul><?php foreach ($readiness['definitionIssues'] as $issue): ?><li><bdi><?= e($issue) ?></bdi></li><?php endforeach ?></ul>
     <?php endif ?>

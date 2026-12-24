@@ -104,6 +104,15 @@ Uri? journeyCover(Object? path) =>
     ? Uri.https(journeysFeedUrl.host, path)
     : null;
 
+final _pictureName = RegExp(r'^[a-z0-9][a-z0-9-]{0,62}\.(?:webp|jpg|png)$');
+
+/// The address of a story's picture: always a file of that journey's own
+/// media folder on the app's server, never an address from the text.
+Uri? journeyPicture(String journeyId, String file) =>
+    isJourneyId(journeyId) && _pictureName.hasMatch(file)
+    ? Uri.https(journeysFeedUrl.host, '/journey-media/$journeyId/$file')
+    : null;
+
 /// The released journeys, from the last copy the device saved when the
 /// server cannot be reached. Empty until the first answer, and when the
 /// journeys pages are switched off in this build.
@@ -125,6 +134,9 @@ final remoteJourneysProvider = FutureProvider<List<RemoteJourney>>((ref) {
 /// `lesson` is one finished lesson in the `madar.lesson/1` markup (see
 /// [LessonDocument]). Apps from before it skip it, since they keep only
 /// the kinds they know, and go on showing the session's `overview`.
+///
+/// `story` is the same lesson with its pictures and a question (see
+/// [LessonDocument]). Apps from before it go on showing the `lesson`.
 const journeyDocumentKinds = {
   'overview',
   'detailed',
@@ -132,6 +144,7 @@ const journeyDocumentKinds = {
   'note',
   'vocabulary',
   'lesson',
+  'story',
 };
 
 /// The reviewed words of one session, as the owner released them.
@@ -164,6 +177,11 @@ class JourneySessionContent {
   /// lesson, as for the other documents; [lessonLanguage] says which one
   /// was found, so it is drawn in its own direction.
   LessonDocument? lesson(String language) {
+    if (text('story', language) case final raw?) {
+      if (LessonDocument.parse(raw, story: true) case final story?) {
+        return story;
+      }
+    }
     final raw = text('lesson', language);
     return raw == null ? null : LessonDocument.parse(raw);
   }

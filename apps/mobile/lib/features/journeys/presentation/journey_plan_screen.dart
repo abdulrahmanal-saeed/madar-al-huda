@@ -579,6 +579,7 @@ class JourneySessionScreen extends ConsumerWidget {
                           lesson: lesson,
                           language: words!.lessonLanguage(language),
                           placement: placement,
+                          picture: (file) => journeyPicture(journeyId, file),
                         ),
                         if (_related(slot.session.blocks).isNotEmpty)
                           const JourneyLessonRelatedHeading(),
@@ -605,6 +606,9 @@ class JourneySessionScreen extends ConsumerWidget {
                     entry: read.entry,
                     enrollment: read.enrollment,
                     slot: slot,
+                    story:
+                        content?.asData?.value?.lesson(language)?.story ??
+                        false,
                   ),
                 ],
               ],
@@ -643,11 +647,13 @@ class _DoneButton extends ConsumerWidget {
     required this.entry,
     required this.enrollment,
     required this.slot,
+    this.story = false,
   });
 
   final JourneyEntry entry;
   final JourneyEnrollment enrollment;
   final JourneySlot slot;
+  final bool story;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -657,13 +663,21 @@ class _DoneButton extends ConsumerWidget {
         key: const ValueKey('journey-session-done'),
         onPressed: null,
         icon: const Icon(Icons.check_rounded),
-        label: Text(journeyCopy(context, 'أتممت هذه الجلسة', 'Session done')),
+        label: Text(
+          story
+              ? context.l10n.storyRead
+              : journeyCopy(context, 'أتممت هذه الجلسة', 'Session done'),
+        ),
       );
     }
     return FilledButton.icon(
       key: const ValueKey('journey-session-complete'),
       icon: const Icon(Icons.check_rounded),
-      label: Text(journeyCopy(context, 'أتممت الجلسة', 'Mark as done')),
+      label: Text(
+        story
+            ? context.l10n.storyMarkRead
+            : journeyCopy(context, 'أتممت الجلسة', 'Mark as done'),
+      ),
       onPressed: () async {
         final now = DateTime.now();
         final definition = entry.definition;

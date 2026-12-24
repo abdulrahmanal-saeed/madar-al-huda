@@ -187,7 +187,10 @@ function jrnParseDefinition(mixed $raw): array
         foreach (['perDay', 'hijriYear'] as $field) {
             if (isset($plan[$field]) && (!is_int($plan[$field]) || $plan[$field] < 1)) $fail("$where.$field");
         }
-        $def['plans'][] = array_intersect_key($plan, array_flip(['id', 'strategy', 'perDay', 'hijriYear']));
+        if (isset($plan['open']) && !is_bool($plan['open'])) $fail("$where.open");
+        // «open» (every session opens in any order) is kept only when it is on, so older definitions keep their bytes.
+        $def['plans'][] = array_intersect_key($plan, array_flip(['id', 'strategy', 'perDay', 'hijriYear']))
+            + (($plan['open'] ?? false) ? ['open' => true] : []);
     }
     $sessions = 0;
     foreach ($raw['phases'] as $p => $phase) {
@@ -757,6 +760,29 @@ function jrnReferences(PDO $db, string $journeyId): array
     return $out;
 }
 
+/**
+ * Pictures the stories of a journey name that are not in its media folder yet. A story is never released without them.
+ *
+ * @return list<string>
+ */
+function jrnMissingPictures(PDO $db, string $journeyId): array
+{
+    require_once __DIR__ . '/journeys-imports.php';
+    $query = $db->prepare('SELECT r.body FROM journey_session_heads h JOIN journey_session_revisions r
+        ON r.journey_id = h.journey_id AND r.session_id = h.session_id AND r.revision = h.revision
+        WHERE h.journey_id = ? AND r.body LIKE \'%"kind":"story"%\'');
+    $query->execute([$journeyId]);
+    $folder = (defined('ROOT') ? ROOT : dirname(__DIR__)) . '/journey-media/' . $journeyId . '/';
+    $missing = [];
+    foreach ($query->fetchAll(PDO::FETCH_COLUMN) as $body) {
+        foreach (qtjReadJson($body)['documents'] ?? [] as $doc) {
+            if (($doc['kind'] ?? null) !== JRN_STORY) continue;
+            foreach (jrnStoryPictures($doc['plainText']) as $file) if (!is_file($folder . $file)) $missing[$file] = true;
+        }
+    }
+    return array_keys($missing);
+}
+
 /** What still stands between a journey and a release. A report only; it changes nothing. */
 function jrnReadiness(PDO $db, string $journeyId): array
 {
@@ -774,9 +800,10 @@ function jrnReadiness(PDO $db, string $journeyId): array
     }
     $issues = jrnValidateDefinition($entry['definition']);
     $sessions = count(jrnSessions($entry['definition']));
+    $missingPictures = jrnMissingPictures($db, $journeyId);
     return ['journeyId' => $journeyId, 'definitionIssues' => $issues, 'sessions' => $sessions,
-        'reviews' => $reviews, 'references' => $references, 'media' => $media,
+        'reviews' => $reviews, 'references' => $references, 'media' => $media, 'missingPictures' => $missingPictures,
         'readyForRelease' => $issues === [] && $reviews['approved'] === $sessions && $media['pending'] === 0
-            && $media['rightsPending'] === 0 && array_diff(array_keys($references), ['ok', 'draft']) === [],
+            && $media['rightsPending'] === 0 && $missingPictures === [] && array_diff(array_keys($references), ['ok', 'draft']) === [],
         'published' => false];
 }

@@ -9,6 +9,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../quran/data/mushaf_edition.dart';
 import '../domain/lesson_markup.dart';
+import 'story_parts.dart';
 
 /// One finished lesson drawn as a chapter: its title, then its sections in
 /// order with verses and hadith set inside the text, a practical step and a
@@ -20,6 +21,7 @@ class JourneyLessonView extends StatefulWidget {
     required this.lesson,
     required this.language,
     this.placement,
+    this.picture,
     super.key,
   });
 
@@ -29,6 +31,9 @@ class JourneyLessonView extends StatefulWidget {
   /// the journey and the session number. The page around the lesson does
   /// not repeat the title.
   final String? placement;
+
+  /// Where a story's picture is loaded from, by its file name.
+  final Uri? Function(String file)? picture;
 
   /// The language the lesson is written in, which sets its direction even
   /// when the app is in the other one (an Arabic lesson shown as the
@@ -131,16 +136,26 @@ class _JourneyLessonViewState extends State<JourneyLessonView> {
           const SizedBox(height: AppSpacing.md),
           ..._blocks(context, theme),
           const SizedBox(height: AppSpacing.lg),
-          const Divider(),
-          Text(
-            words.lessonNotesAndSources,
-            key: const ValueKey('journey-lesson-notes'),
-            style: theme.textTheme.titleMedium?.copyWith(
-              fontWeight: FontWeight.w700,
+          if (lesson.story)
+            StorySources(
+              title: words.storySources,
+              notes: [
+                for (final note in lesson.footnotes)
+                  TextSpan(children: _spans(theme, note.parts)),
+              ],
+            )
+          else ...[
+            const Divider(),
+            Text(
+              words.lessonNotesAndSources,
+              key: const ValueKey('journey-lesson-notes'),
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
             ),
-          ),
-          const SizedBox(height: AppSpacing.sm),
-          for (final note in lesson.footnotes) _note(context, theme, note),
+            const SizedBox(height: AppSpacing.sm),
+            for (final note in lesson.footnotes) _note(context, theme, note),
+          ],
         ],
       ),
     );
@@ -225,7 +240,11 @@ class _JourneyLessonViewState extends State<JourneyLessonView> {
   }
 
   Widget _block(BuildContext context, ThemeData theme, LessonBlock block) {
-    final body = theme.textTheme.bodyLarge?.copyWith(height: 1.8);
+    // A story is read aloud with a child beside the reader: larger words.
+    final body = theme.textTheme.bodyLarge?.copyWith(
+      height: 1.8,
+      fontSize: widget.lesson.story ? 19 : null,
+    );
     return switch (block) {
       LessonHeading(:final text) => Padding(
         padding: const EdgeInsets.only(
@@ -270,6 +289,15 @@ class _JourneyLessonViewState extends State<JourneyLessonView> {
           ],
         ),
       ),
+      LessonPicture(:final file, :final description) => StoryPicture(
+        url: widget.picture?.call(file),
+        description: description,
+      ),
+      LessonQuestion() => StoryQuestion(
+        key: ValueKey('story-question-${block.text}'),
+        question: block,
+        tryAgain: _words(widget.language).storyTryAgain,
+      ),
       LessonQuran() => _QuranQuote(block: block, language: widget.language),
       LessonHadith(:final label, :final text) => _Quote(
         key: _once('journey-lesson-hadith-${block.reference}'),
@@ -285,21 +313,24 @@ class _JourneyLessonViewState extends State<JourneyLessonView> {
 
   List<InlineSpan> _spans(ThemeData theme, List<LessonInline> parts) => [
     for (final part in parts)
-      switch (part) {
-        LessonText(:final text, :final bold) => TextSpan(
-          text: text,
-          style: bold ? const TextStyle(fontWeight: FontWeight.w700) : null,
-        ),
-        LessonNoteRef(:final number) => WidgetSpan(
-          alignment: PlaceholderAlignment.top,
-          child: _NoteMarker(
-            key: _refKey(number),
-            number: number,
-            language: widget.language,
-            onTap: () => _jump(_noteKeys[number] ?? _noteKey(number)),
+      // A story's sources are folded at its end, for the parents; no small
+      // numbers stand between the child and the words.
+      if (!(widget.lesson.story && part is LessonNoteRef))
+        switch (part) {
+          LessonText(:final text, :final bold) => TextSpan(
+            text: text,
+            style: bold ? const TextStyle(fontWeight: FontWeight.w700) : null,
           ),
-        ),
-      },
+          LessonNoteRef(:final number) => WidgetSpan(
+            alignment: PlaceholderAlignment.top,
+            child: _NoteMarker(
+              key: _refKey(number),
+              number: number,
+              language: widget.language,
+              onTap: () => _jump(_noteKeys[number] ?? _noteKey(number)),
+            ),
+          ),
+        },
   ];
 
   Widget _note(BuildContext context, ThemeData theme, LessonFootnote note) {
