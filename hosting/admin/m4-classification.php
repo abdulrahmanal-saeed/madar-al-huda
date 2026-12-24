@@ -76,6 +76,7 @@ function m4ActionClasses(): array
         'none' => 'm1_access user_add user_role user_enable user_reset report_settings report_done report_open report_delete
             sup_save sup_note sup_draft sup_send sup_link sup_unlink sup_code sup_confirm sup_step sup_finish
             ops_check ops_drill ops_deploy_check ops_play_save ops_event_read ops_event_ack ops_event_assign ops_event_resolve ops_event_reopen ops_filter_save ops_filter_delete ops_inbox_look
+            scr_redo scr_compare scr_view_save scr_view_delete dsg_redo dsg_compare dsg_view_save dsg_view_delete
             agent_key_create agent_key_limits agent_publish_mode academy_grant_create academy_errors
             cloud_save_config cloud_connect cloud_disconnect cloud_test cloud_backup_now cloud_run_worker cloud_scan_existing cloud_set_wrap
             tafsir_export fiqh_export hadith_review_export hadith_export article_export report_image

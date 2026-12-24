@@ -294,6 +294,21 @@ function screenMove(array $blocks, string $id, string $parent, int $at): array
     return screenInsert(screenChange($blocks, $id, static fn (array $b): array => []), $held['block'], $parent, $at);
 }
 
+/** The section just before a block, when it can take it. */
+function screenBeside(array $blocks, array $held): array
+{
+    $list = $held['parent'] === '' ? $blocks : screenFind($blocks, $held['parent'])['block']['items'];
+    return $list[$held['at'] - 1] ?? throw new InvalidArgumentException(m2L('لا يوجد قسم قبله.', 'There is no section before it.'));
+}
+
+/** Out of its section, to the place right after it. */
+function screenOutOf(array $blocks, string $id, array $held): array
+{
+    if ($held['parent'] === '') throw new InvalidArgumentException(m2L('العنصر ليس داخل قسم.', 'The block is not inside a section.'));
+    $around = screenFind($blocks, $held['parent']);
+    return screenMove($blocks, $id, $around['parent'], $around['at'] + 1);
+}
+
 /** The same block with new ids all through. */
 function screenAgain(array $b): array { return array_replace($b, ['id' => $b['type'] . '-' . bin2hex(random_bytes(3)), 'items' => array_map('screenAgain', $b['items'])]); }
 

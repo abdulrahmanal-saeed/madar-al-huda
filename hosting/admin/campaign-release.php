@@ -132,6 +132,7 @@ function campaignPreviewToken(PDO $db, array $user, string $id, string $target, 
 /** The payload of a campaign preview. It counts as seen only while it is still exactly what the owner asked to see. */
 function campaignPreviewPayload(PDO $db, array $row, int $now): array
 {
+    if (($row['view'] ?? null) !== null) return screenViewPayload($db, $row, $now);
     $plan = campaignPlan($db, (string) $row['campaign'], (string) $row['target'], (string) $row['mode'], $now);
     if (!hash_equals((string) $row['fingerprint'], m4PreviewFingerprint($plan['domain'], $plan['subject'], (string) $row['mode'], $plan['parts']))) throw new InvalidArgumentException('The campaign changed after this preview was opened.');
     $db->prepare('UPDATE m3_preview_tokens SET served_at = COALESCE(served_at, ?) WHERE token_hash = ?')->execute([$now, $row['token_hash']]);

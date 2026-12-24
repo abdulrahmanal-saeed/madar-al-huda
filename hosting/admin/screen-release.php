@@ -50,13 +50,21 @@ function screenFirstDay(array $body, string $place): ?string
     return str_starts_with($place, 'campaign:') ? campaignNext(campaignFind($body, substr($place, 9))['window'], campaignToday())['from'] ?? null : null;
 }
 
+/** Refuses work on a draft that is no longer the one on the page; with M7 it names what the other page changed. */
+function screenSameRevision(PDO $db, int $revision, string $place): void
+{
+    if (m3Draft($db)['revision'] === $revision) return;
+    $what = opsEnabled() ? screenConflict($db, $revision, $place) : [];
+    throw new InvalidArgumentException(m2L('تغيّرت المسودة منذ فتحت الصفحة. راجعها ثم أعد الحفظ.', 'The draft changed since you opened the page. Look again, then save.') . ($what === [] ? '' : ' ' . m2L('الذي تغيّر: ', 'What changed: ') . implode(' | ', $what)));
+}
+
 /** Changes one place of the draft; [$revision] is the draft the owner was looking at. [$work] gets the blocks (or tabs) and the whole draft. */
 function screenEdit(PDO $db, array $user, int $revision, string $place, callable $work): void
 {
     m3AssertAllowed($user, 'm3_draft_save');
     screenTables($db);
     m3MutateDraft($db, $user, static function (array $body) use ($db, $revision, $place, $work): array {
-        if (m3Draft($db)['revision'] !== $revision) throw new InvalidArgumentException(m2L('تغيّرت المسودة منذ فتحت الصفحة. راجعها ثم أعد الحفظ.', 'The draft changed since you opened the page. Look again, then save.'));
+        screenSameRevision($db, $revision, $place);
         $before = screenDraft($body, $place);
         $after = $work($before, $body);
         if ($after === $before) return $body;
@@ -65,9 +73,10 @@ function screenEdit(PDO $db, array $user, int $revision, string $place, callable
     }, 'screen ' . $place);
 }
 
-/** Keeps what the draft held, for "undo". */
-function screenRemember(PDO $db, string $place, ?array $was): void
+/** Keeps what the draft held, for "undo". A [$fresh] change leaves nothing to do again. */
+function screenRemember(PDO $db, string $place, ?array $was, bool $fresh = true): void
 {
+    if ($fresh && opsEnabled()) { screenCompareTables($db); $db->prepare('DELETE FROM screen_redo WHERE place = ?')->execute([$place]); }
     $db->prepare('INSERT INTO screen_undo(place, body, made_at) VALUES(?,?,?)')->execute([$place, encode(['was' => $was]), time()]);
     $db->prepare('DELETE FROM screen_undo WHERE place = ? AND id NOT IN (SELECT id FROM screen_undo WHERE place = ? ORDER BY id DESC LIMIT ' . SCREEN_UNDO_STEPS . ')')->execute([$place, $place]);
 }
@@ -79,18 +88,20 @@ function screenUndoLeft(PDO $db, string $place): int
     return (int) $q->fetchColumn();
 }
 
-/** One step back, and the step is gone; the published release is not touched. */
+/** One step back; with M7 it can be taken again (screenRedo); the published release is not touched. */
 function screenUndo(PDO $db, array $user, int $revision, string $place): void
 {
     m3AssertAllowed($user, 'm3_draft_save');
     screenTables($db);
     m3MutateDraft($db, $user, static function (array $body) use ($db, $revision, $place): array {
-        if (m3Draft($db)['revision'] !== $revision) throw new InvalidArgumentException(m2L('تغيّرت المسودة منذ فتحت الصفحة. راجعها ثم أعد الحفظ.', 'The draft changed since you opened the page. Look again, then save.'));
+        screenSameRevision($db, $revision, $place);
         $q = $db->prepare('SELECT id, body FROM screen_undo WHERE place = ? ORDER BY id DESC LIMIT 1');
         $q->execute([$place]);
         $step = $q->fetch(PDO::FETCH_ASSOC) ?: throw new InvalidArgumentException(m2L('لا توجد خطوة للتراجع عنها.', 'There is no step to undo.'));
         $db->prepare('DELETE FROM screen_undo WHERE id = ?')->execute([$step['id']]);
-        return screenDraftWith($body, $place, json_decode($step['body'], true, 64, JSON_THROW_ON_ERROR)['was']);
+        $was = json_decode($step['body'], true, 64, JSON_THROW_ON_ERROR)['was'];
+        if (opsEnabled()) { screenCompareTables($db); screenRedoKeep($db, $place, screenDraft($body, $place), $was); }
+        return screenDraftWith($body, $place, $was);
     }, 'screen undo ' . $place);
 }
 
@@ -142,3 +153,5 @@ function screenPlan(PDO $db, string $id, string $target, string $mode, ?int $now
     return ['id' => $id, 'name' => $name, 'target' => $target, 'mode' => $mode, 'before' => $before, 'after' => $after, 'others' => [], 'campaigns' => $campaigns, 'live' => $live, 'payload' => $payload, 'change' => $change, 'domain' => SCREEN_DOMAIN,
         'problems' => array_values(array_unique($problems)), 'parts' => $parts, 'subject' => "{$target}:{$id}"];
 }
+
+require_once __DIR__ . '/screen-compare.php';

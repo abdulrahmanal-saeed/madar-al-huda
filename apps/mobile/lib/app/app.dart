@@ -10,7 +10,6 @@ import '../core/content/content_news.dart';
 import '../core/content/feature_preview.dart';
 import '../core/localization/app_locales.dart';
 import '../core/localization/l10n_extension.dart';
-import '../core/routing/app_routes.dart';
 import '../core/routing/app_sections.dart';
 import '../core/storage/storage_providers.dart';
 import '../core/theme/app_theme.dart';
@@ -38,6 +37,7 @@ import '../features/worship/application/worship_location.dart';
 import 'app_router.dart';
 import 'deep_links.dart';
 import 'first_run.dart';
+import 'preview_asks.dart';
 import 'season_view.dart';
 import 'startup_splash.dart';
 
@@ -84,16 +84,15 @@ class _MadarAppState extends ConsumerState<MadarApp> {
     final m3Preview = ref.watch(
       m3ConfigControllerProvider.select((state) => state.isPreview),
     );
-    // The owner may ask the preview to open on the gallery of parts.
+    final asks = ref.watch(previewAsksProvider);
+    // The owner may ask the preview to open on the gallery of parts, or on
+    // another screen than Home.
     ref.listen(m3ConfigControllerProvider.select((state) => state.isPreview), (
       _,
       preview,
     ) {
-      if (preview &&
-          ref.read(previewAddressProvider).queryParameters['m3_open'] ==
-              'gallery') {
-        router.go(AppRoutes.lookGallery);
-      }
+      final open = ref.read(previewAsksProvider).open;
+      if (preview && open != null) router.go(open);
     });
     final m3Design = m3Runtime.design.enabled ? m3Runtime.design.runtime : null;
     final highContrast = MediaQuery.maybeOf(context)?.highContrast ?? false;
@@ -103,7 +102,7 @@ class _MadarAppState extends ConsumerState<MadarApp> {
       onGenerateTitle: (context) => AppLocalizations.of(context).appTitle,
       routerConfig: router,
       // null → follow the device language via localeListResolutionCallback.
-      locale: settings.language.locale,
+      locale: asks.language ?? settings.language.locale,
       supportedLocales: AppLocales.supported,
       // material_ui bundles the Material, Cupertino and Widgets delegates.
       localizationsDelegates: [
@@ -112,13 +111,8 @@ class _MadarAppState extends ConsumerState<MadarApp> {
       ],
       localeListResolutionCallback: (deviceLocales, _) =>
           AppLocales.resolveDeviceLocale(deviceLocales),
-      // The owner's preview may ask for the night side of the look.
-      themeMode:
-          m3Runtime.preview &&
-              ref.watch(previewAddressProvider).queryParameters['m3_mode'] ==
-                  'dark'
-          ? ThemeMode.dark
-          : settings.theme.themeMode,
+      // The owner's preview may ask for one side of the look.
+      themeMode: asks.mode ?? settings.theme.themeMode,
       theme: AppTheme.light(
         campaign: view.colors(dark: false),
         look: m3Runtime.style.look,
@@ -138,9 +132,12 @@ class _MadarAppState extends ConsumerState<MadarApp> {
         highContrast: highContrast,
       ),
       builder: (context, child) {
-        final media = MediaQuery.of(context);
+        final device = MediaQuery.of(context);
+        final media = asks.text == null
+            ? device
+            : device.copyWith(textScaler: TextScaler.linear(asks.text!));
         final scale = m3Design?.tokens.baseTextScale ?? remote?.textScale ?? 1;
-        final content = settings.reduceMotion || scale != 1
+        final content = settings.reduceMotion || scale != 1 || asks.text != null
             ? MediaQuery(
                 data: media.copyWith(
                   disableAnimations:
@@ -194,7 +191,10 @@ class _MadarAppState extends ConsumerState<MadarApp> {
         final decorated = Stack(
           fit: StackFit.expand,
           children: [
-            synced,
+            if (m3Preview)
+              PreviewFocus(block: asks.focus, child: synced)
+            else
+              synced,
             if (garland != null)
               Align(
                 alignment: Alignment.topCenter,
@@ -230,20 +230,26 @@ class _MadarAppState extends ConsumerState<MadarApp> {
         // First-run setup waits under the splash. Later launches only refresh
         // the location.
         final returning = firstRunDone(ref.read(keyValueStoreProvider));
+        // The owner's preview shows the design at once. It asks nothing and
+        // leaves the first run for a real visit in the same browser.
+        final looking =
+            m3Preview ||
+            ref
+                .read(previewAddressProvider)
+                .queryParameters
+                .containsKey('m3_preview');
         return M3RuntimeScope(
           runtime: m3Runtime,
           artwork: view.artwork,
           child: StartupSplash(
             season: season,
             onDismissed: () {
-              if (returning &&
-                  !m3Preview &&
-                  !Uri.base.queryParameters.containsKey('m3_preview')) {
+              if (returning && !looking) {
                 unawaited(_setUp(context, ref));
               }
             },
             child: AppUpdateGate(
-              child: returning
+              child: returning || looking
                   ? decorated
                   : FirstRunGate(
                       onDone: () => unawaited(_askExactAlarms(ref)),

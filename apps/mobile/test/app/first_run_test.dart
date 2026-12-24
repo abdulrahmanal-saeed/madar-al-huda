@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:madar_al_huda/app/first_run.dart';
+import 'package:madar_al_huda/app/season_view.dart';
 import 'package:madar_al_huda/core/auth/google_account.dart';
 import 'package:madar_al_huda/core/localization/app_locales.dart';
 import 'package:madar_al_huda/core/routing/app_routes.dart';
@@ -384,4 +385,29 @@ void main() {
     expect(find.byKey(const Key('first-run-account')), findsNothing);
     expect(find.byKey(const Key('first-run-arabic')), findsNothing);
   });
+
+  for (final (address, asked) in [
+    ('https://x.test/?m3_preview=${'a' * 48}', false),
+    ('https://x.test/?m3_open=library', true),
+  ]) {
+    testWidgets('a private preview shows the design at once (asked: $asked)', (
+      tester,
+    ) async {
+      final store = await pumpMadarApp(
+        tester,
+        initialLocation: AppRoutes.home,
+        showStartupSplash: true,
+        additionalOverrides: [
+          previewAddressProvider.overrideWithValue(Uri.parse(address)),
+        ],
+      );
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const Key('first-run-guest')),
+        asked ? findsOneWidget : findsNothing,
+      );
+      expect(firstRunDone(store), isFalse, reason: 'a real visit still asks');
+    });
+  }
 }
