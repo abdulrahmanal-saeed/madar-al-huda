@@ -163,11 +163,24 @@ function opsCheckSync(PDO $db, int $now, callable $fetch): array
     return opsReading($state, $code, $r[0] === 0 ? null : $r[2], $facts);
 }
 
+/** Bytes under a folder. A file with two names (the Academy links its variants to the originals) fills the disk once, so it is counted once. */
+function opsDiskBytes(string $path): int
+{
+    $bytes = 0; $seen = [];
+    foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($path, FilesystemIterator::SKIP_DOTS)) as $f) {
+        $s = $f->isFile() ? @lstat($f->getPathname()) : false;
+        if ($s === false) continue;
+        if ($s['nlink'] > 1 && $s['ino'] !== 0) { $id = $s['dev'] . ':' . $s['ino']; if (isset($seen[$id])) continue; $seen[$id] = true; }
+        $bytes += $s['size'];
+    }
+    return $bytes;
+}
+
 function opsCheckStorage(PDO $db, int $now, ?int $free = null): array
 {
     if ($free === null) { $disk = @disk_free_space(storage()); $free = $disk === false ? null : (int) $disk; }
     $limit = filter_var(getenv('MADAR_HOSTING_QUOTA_BYTES'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) ?: null;
-    $used = cloudDirStats(dirname(storage()))['bytes'];
+    $used = opsDiskBytes(dirname(storage()));
     $facts = ['used' => $used, 'limit' => $limit, 'diskFree' => $free];
     if (mediaTableExists($db, 'academy_media_uploads') && mediaTableExists($db, 'academy_media_variants')) { $m = academyMediaQuotaStatus($db); $facts += ['mediaUsed' => $m['usedBytes'], 'mediaLimit' => $m['quotaBytes']]; }
     $share = max($limit === null ? 0 : $used / $limit, isset($facts['mediaLimit']) ? $facts['mediaUsed'] / max(1, $facts['mediaLimit']) : 0);
