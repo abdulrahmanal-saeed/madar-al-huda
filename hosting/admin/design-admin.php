@@ -9,7 +9,7 @@ require_once __DIR__ . '/design-theme.php';
  * design-theme.php hold the rules. Every form saves the draft; what readers have changes only by dsg_approve and dsg_stop.
  */
 
-const DESIGN_ACTIONS = ['dsg_copy', 'dsg_use', 'dsg_archive', 'dsg_restore', 'dsg_colours', 'dsg_theme', 'dsg_style', 'dsg_words', 'dsg_reset', 'dsg_undo', 'dsg_look', 'dsg_approve_preview', 'dsg_approve', 'dsg_stop_preview', 'dsg_stop'];
+const DESIGN_ACTIONS = ['dsg_copy', 'dsg_use', 'dsg_archive', 'dsg_restore', 'dsg_colours', 'dsg_theme', 'dsg_style', 'dsg_words', 'dsg_reset', 'dsg_undo', 'dsg_look', 'dsg_approve_preview', 'dsg_approve', 'dsg_stop_preview', 'dsg_stop', 'dsg_redo', 'dsg_compare', 'dsg_view_save', 'dsg_view_delete'];
 const WORD_NAMES = ['appName' => ['اسم التطبيق داخل الشاشات', 'Name of the app inside its screens'], 'welcomeTitle' => ['عنوان الترحيب', 'Title of the welcome'], 'welcomeBody' => ['نص الترحيب', 'Text of the welcome'], 'setupTitle' => ['عنوان خطوة المظهر', 'Title of the look step'],
     'splashWelcome' => ['ترحيب تحت شاشة البداية', 'Welcome under the start picture'], 'loading' => ['أثناء التحميل (لقارئ الشاشة)', 'While loading (for screen readers)'], 'emptyText' => ['لا يوجد محتوى', 'Nothing here'], 'problemText' => ['تعذّر التحميل', 'Could not load'], 'retry' => ['زر إعادة المحاولة', 'The retry button']];
 /** [label, names of the choices in the order of STYLE_CHOICES] */
@@ -66,6 +66,7 @@ function designAction(PDO $db, array $user, string $action): array
             return $saved;
         case 'dsg_words': screenEdit($db, $user, $revision, 'words', static fn (): ?array => wordsPosted()); return $saved;
         case 'dsg_reset': screenEdit($db, $user, $revision, $place, static fn (): ?array => $place === 'theme' ? m3DefaultDraft()['design'] : null); return ['notice' => m2L('رجعت المسودة لشكل التطبيق الأصلي.', 'The draft is the app as it came.')] + $to;
+        case 'dsg_redo': case 'dsg_compare': case 'dsg_view_save': case 'dsg_view_delete': return screenCompareAction($db, $user, substr($action, 4), 'dsg', $place, $target);
         case 'dsg_undo': screenUndo($db, $user, $revision, $place); return ['notice' => m2L('رجعت خطوة. المنشور لم يتغير.', 'One step back. What is published did not change.')] + $to;
         case 'dsg_look':
             $_SESSION['dsg_look'] = ['place' => $place, 'target' => $target, 'token' => campaignPreviewToken($db, $user, $id, $target)];
@@ -237,9 +238,10 @@ function designAdminView(PDO $db, array $user, ?array $result = null): void
     ?><nav class="scr-places" aria-label="<?= e(m2L('أجزاء الشكل', 'Parts of the look')) ?>"><?php foreach (DESIGN_NAMES as $p => $name): ?><a class="button quiet" href="<?= e(designLink(['place' => $p])) ?>" <?= $p === $place ? 'aria-current="page"' : '' ?>><?= e(m2L(...array_values($name))) ?></a><?php endforeach; ?></nav><?php
     $original = $place === 'theme' ? $now === m3DefaultDraft()['design'] : $now === null;
     if (screenUndoLeft($db, $place) > 0 || !$original) { ?><div class="pub-buttons dsg-back"><?php foreach ([['dsg_undo', screenUndoLeft($db, $place) > 0, m2L('تراجع خطوة', 'Undo one step')], ['dsg_reset', !$original, m2L('المسودة للشكل الأصلي', 'Draft back to the original')]] as [$do, $on, $label]) if ($on) { ?><form method="post" action="<?= e(designLink(['place' => $place])) ?>"><?php controls($do); ?><input type="hidden" name="draft" value="<?= $draft['revision'] ?>"><input type="hidden" name="place" value="<?= e($place) ?>"><button class="quiet"><?= e($label) ?></button></form><?php } ?></div><?php }
+    screenRedoButton($db, $place, $now, 'dsg', designLink(['place' => $place]), $draft['revision']);
     if ($place === 'theme') designThemeView($db, $now, $draft['revision']);
     elseif ($place === 'style') designStyleView($db, $now, $draft['revision']);
     else designWordsView($now, $draft['revision']);
     try { $ready = $original && $place === 'theme' ? null : screenReady($db, $draft['body'], $place); } catch (InvalidArgumentException $e) { ?><p class="alert warn" role="alert"><?= e($e->getMessage()) ?></p><?php return; }
-    screenPublishView($db, $place, $ready, $target);
+    screenPublishView($db, $place, $ready, $target, $user);
 }

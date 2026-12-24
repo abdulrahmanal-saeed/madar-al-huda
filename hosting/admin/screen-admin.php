@@ -2,13 +2,15 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/campaign-admin.php';
+require_once __DIR__ . '/screen-compare-view.php';
 
 /*
  * M5-06: the page «محرر الشاشات». screens.php holds the rules, screen-release.php the draft and the way to readers. Every change is one saved
  * draft revision, so "undo" is always one step. Without scripts everything works with buttons; screens.js only adds dragging.
  */
 
-const SCREEN_ACTIONS = ['scr_start', 'scr_edit', 'scr_move', 'scr_add', 'scr_save', 'scr_tabs', 'scr_undo', 'scr_look', 'scr_approve_preview', 'scr_approve', 'scr_stop_preview', 'scr_stop'];
+const SCREEN_ACTIONS = ['scr_start', 'scr_edit', 'scr_move', 'scr_add', 'scr_save', 'scr_tabs', 'scr_undo', 'scr_look', 'scr_approve_preview', 'scr_approve', 'scr_stop_preview', 'scr_stop',
+    'scr_redo', 'scr_compare', 'scr_view_save', 'scr_view_delete'];
 const SCREEN_TEMPLATE_NAMES = ['ordinary' => ['الترتيب الحالي', 'Today’s arrangement'], 'ramadan' => ['رئيسية رمضان', 'Ramadan Home'], 'simple' => ['رئيسية مختصرة', 'Short Home']];
 const SCREEN_ICON_NAMES = ['menu_book' => ['مصحف', 'Open book'], 'explore' => ['بوصلة', 'Compass'], 'radio' => ['راديو', 'Radio'], 'school' => ['تعليم', 'School'], 'balance' => ['ميزان', 'Scales'], 'people' => ['أشخاص', 'People'], 'touch_app' => ['لمسة', 'Tap'], 'psychology' => ['حفظ', 'Memory'],
     'wb_twilight' => ['شروق', 'Sunrise'], 'format_quote' => ['اقتباس', 'Quote'], 'auto_stories' => ['قصص', 'Stories'], 'notifications' => ['جرس', 'Bell'], 'search' => ['بحث', 'Search'], 'insights' => ['إحصاءات', 'Statistics'], 'calculate' => ['حاسبة', 'Calculator'], 'nightlight' => ['هلال', 'Crescent'],
@@ -36,13 +38,14 @@ function screenAction(PDO $db, array $user, string $action): array
     $place = field('place');
     $target = field('target');
     $screen = 'screen:' . $place;
-    if (in_array($action, ['scr_look', 'scr_approve_preview', 'scr_approve', 'scr_stop_preview', 'scr_stop'], true) && !isset(SCREEN_NAMES[$place])) throw new InvalidArgumentException(m2L('رئيسية الحملة تُعتمد مع حملتها.', 'The Home of a campaign is approved with its campaign.'));
+    if (in_array($action, ['scr_look', 'scr_approve_preview', 'scr_approve', 'scr_stop_preview', 'scr_stop', 'scr_compare'], true) && !isset(SCREEN_NAMES[$place])) throw new InvalidArgumentException(m2L('رئيسية الحملة تُعتمد مع حملتها.', 'The Home of a campaign is approved with its campaign.'));
     $revision = in_array($action, ['scr_start', 'scr_edit', 'scr_move', 'scr_add', 'scr_save', 'scr_tabs', 'scr_undo'], true) ? integer(field('draft'), 1, 2100000000) : 0;
     $edit = static function (callable $work) use ($db, $user, $revision, $place): void { screenEdit($db, $user, $revision, $place, $work); };
     $needed = static fn (?array $blocks): array => $blocks ?? throw new InvalidArgumentException(m2L('ابدأ التعديل من قالب أولًا.', 'Start from a template first.'));
     $saved = m2L('حُفظت المسودة. لم يصل شيء للمستخدمين.', 'Draft saved. Nothing reached readers.');
     $block = field('block');
     switch ($action) {
+        case 'scr_redo': case 'scr_compare': case 'scr_view_save': case 'scr_view_delete': return screenCompareAction($db, $user, substr($action, 4), 'scr', $place, $target);
         case 'scr_start':
             $name = field('template');
             if ($name === 'none') { $edit(static fn (): ?array => null); return ['notice' => m2L('رجعت المسودة للترتيب الأصلي.', 'The draft is the original arrangement again.'), 'to' => ['place' => $place]]; }
@@ -58,6 +61,9 @@ function screenAction(PDO $db, array $user, string $action): array
                 $held = screenFind($needed($blocks), $id) ?? throw new InvalidArgumentException(m2L('القسم غير موجود. حدّث الصفحة.', 'The section is not there. Reload the page.'));
                 return match ($do) {
                     'up', 'down' => screenMove($blocks, $id, $held['parent'], $held['at'] + ($do === 'up' ? -1 : 1)),
+                    // The same as dragging in and out, for a keyboard.
+                    'into' => screenMove($blocks, $id, screenBeside($blocks, $held)['id'], PHP_INT_MAX),
+                    'out' => screenOutOf($blocks, $id, $held),
                     'copy' => screenChange($blocks, $id, static fn (array $b): array => [$b, screenAgain($b)]),
                     'hide', 'show' => screenChange($blocks, $id, static fn (array $b): array => [array_replace($b, ['visible' => $do === 'show'])]),
                     'remove' => screenChange($blocks, $id, static fn (array $b): array => []),
@@ -155,9 +161,10 @@ function screenPlaceName(string $place, array $body): string
 }
 
 /** One list of blocks, with the ones inside. All its buttons belong to the one form #scr-edit. */
-function screenListView(array $blocks, string $screen, string $place, string $open, string $parent, string $parentType, callable $editor): void
+function screenListView(array $blocks, string $screen, string $place, string $open, string $parent, string $parentType, callable $editor, array $outer = []): void
 {
     $kept = screenKept($screen);
+    $takes = $parent === '' ? array_keys(screenTypes($screen)) : SCREEN_BLOCKS[$parentType]['in'];
     ?><ol class="scr-list" data-parent="<?= e($parent) ?>" data-accepts="<?= e(implode(' ', $parent === '' ? array_keys(screenTypes($screen)) : SCREEN_BLOCKS[$parentType]['in'])) ?>"><?php
     foreach ($blocks as $i => $b): $name = screenBlockName($b); $fixed = $parent === '' && $b['type'] === $kept; ?>
       <li class="scr-block<?= $b['visible'] ? '' : ' is-hidden' ?><?= $open === $b['id'] ? ' is-open' : '' ?>" id="b-<?= e($b['id']) ?>" data-id="<?= e($b['id']) ?>" data-type="<?= e($b['type']) ?>">
@@ -170,6 +177,10 @@ function screenListView(array $blocks, string $screen, string $place, string $op
             $button = static function (string $do, string $sign, string $label, bool $off = false) use ($b, $name): void { ?><button type="submit" form="scr-edit" name="do" value="<?= e($do . ':' . $b['id']) ?>" class="quiet" title="<?= e($label) ?>" aria-label="<?= e($label . ': ' . $name) ?>" <?= $off ? 'disabled' : '' ?>><?= $sign ?></button><?php };
             $button('up', '↑', m2L('انقله لأعلى', 'Move up'), $i === 0);
             $button('down', '↓', m2L('انقله لأسفل', 'Move down'), $i === count($blocks) - 1);
+            if (!$fixed && opsEnabled()) {
+                if ($i > 0 && in_array($b['type'], SCREEN_BLOCKS[$blocks[$i - 1]['type']]['in'] ?? [], true)) $button('into', '⤵', m2L('أدخله في القسم الذي قبله', 'Put it in the section before it'));
+                if (in_array($b['type'], $outer, true)) $button('out', '⤴', m2L('أخرجه من هذا القسم', 'Take it out of this section'));
+            }
             if (!$fixed) {
                 $button('copy', '⧉', m2L('انسخه', 'Copy'));
                 $button($b['visible'] ? 'hide' : 'show', $b['visible'] ? '◌' : '●', $b['visible'] ? m2L('أخفه', 'Hide') : m2L('أظهره', 'Show'));
@@ -177,7 +188,7 @@ function screenListView(array $blocks, string $screen, string $place, string $op
             } ?>
             <a class="button quiet" href="<?= e(screenLink(['place' => $place, 'block' => $open === $b['id'] ? null : $b['id']])) ?>#b-<?= e($b['id']) ?>" aria-label="<?= e(($open === $b['id'] ? m2L('أغلق', 'Close') : m2L('عدّل', 'Edit')) . ': ' . $name) ?>" <?= $open === $b['id'] ? 'aria-current="true"' : '' ?>><?= e($open === $b['id'] ? m2L('أغلق', 'Close') : m2L('عدّل', 'Edit')) ?></a></div></div>
         <?php if ($open === $b['id']) $editor($b, $fixed);
-        if ((SCREEN_BLOCKS[$b['type']]['in'] ?? []) !== []) { screenListView($b['items'], $screen, $place, $open, $b['id'], $b['type'], $editor); screenAddView($place, $b['id'], SCREEN_BLOCKS[$b['type']]['in'], $name); } ?>
+        if ((SCREEN_BLOCKS[$b['type']]['in'] ?? []) !== []) { screenListView($b['items'], $screen, $place, $open, $b['id'], $b['type'], $editor, $takes); screenAddView($place, $b['id'], SCREEN_BLOCKS[$b['type']]['in'], $name); } ?>
       </li><?php endforeach; ?></ol><?php
 }
 
@@ -232,12 +243,12 @@ function screenEditorView(PDO $db, string $place, ?array $blocks, array $body, i
     };
     ?>
     <section class="panel" id="scr-canvas" aria-label="<?= e(m2L('ترتيب الشاشة', 'Arrangement of the screen')) ?>">
-      <div class="row head"><h2><bdi><?= e(screenPlaceName($place, $body)) ?></bdi></h2><?php if (screenUndoLeft($db, $place) > 0): ?><form method="post" action="<?= e($here) ?>"><?php controls('scr_undo'); $hidden(); ?><button class="quiet"><?= e(m2L('تراجع خطوة', 'Undo one step')) ?></button></form><?php endif; ?></div>
+      <div class="row head"><h2><bdi><?= e(screenPlaceName($place, $body)) ?></bdi></h2><?php if (screenUndoLeft($db, $place) > 0): ?><form method="post" action="<?= e($here) ?>"><?php controls('scr_undo'); $hidden(); ?><button class="quiet"><?= e(m2L('تراجع خطوة', 'Undo one step')) ?></button></form><?php endif; screenRedoButton($db, $place, $blocks, 'scr', $here, $revision); ?></div>
       <?php if ($blocks === null): ?>
       <p><?= e(str_starts_with($place, 'campaign:') ? m2L('الرئيسية أثناء الحملة كما هي في الأيام العادية.', 'During this campaign Home is as on ordinary days.') : m2L('الترتيب الأصلي الموجود في التطبيق. ابدأ من قالب لتعدّله.', 'The original arrangement of the app. Start from a template to change it.')) ?></p>
       <div class="pub-buttons"><?php $starts(); ?></div>
       <?php else: ?>
-      <p class="muted" id="scr-help"><?= e(m2L('اسحب القسم من علامة النقاط، أو استخدم الأسهم. كل تغيير يُحفظ في المسودة وحده.', 'Drag a section by its dots, or use the arrows. Every change is saved to the draft by itself.')) ?></p>
+      <p class="muted" id="scr-help"><?= e(m2L('اسحب القسم من علامة النقاط، أو استخدم الأسهم. كل تغيير يُحفظ في المسودة وحده.', 'Drag a section by its dots, or use the arrows. Every change is saved to the draft by itself.')) ?><?php if (opsEnabled()): ?> <span class="scr-keys"><?= e(m2L('من لوحة المفاتيح: Alt مع السهمين للنقل، وShift معهما للإدخال والإخراج، وCtrl+Z وCtrl+Y للتراجع والإعادة.', 'From the keyboard: Alt with the arrows moves, Shift as well puts in and takes out, and Ctrl+Z and Ctrl+Y undo and redo.')) ?></span><?php endif; ?></p>
       <form method="post" id="scr-edit" action="<?= e($here) ?>"><?php controls('scr_edit'); $hidden(); ?></form>
       <form method="post" id="scr-move" action="<?= e($here) ?>"><?php controls('scr_move'); $hidden(); ?><input type="hidden" name="block"><input type="hidden" name="parent"><input type="hidden" name="at"></form>
       <?php foreach (['' => 1] + array_column(array_filter(screenEach($blocks), static fn (array $b): bool => (SCREEN_BLOCKS[$b['type']]['in'] ?? []) !== []), 'id', 'id') as $parent => $_): ?><form method="post" id="scr-add-<?= e((string) $parent) ?>" action="<?= e($here) ?>"><?php controls('scr_add'); $hidden(); ?><input type="hidden" name="parent" value="<?= e((string) $parent) ?>"></form><?php endforeach; ?>
@@ -261,7 +272,7 @@ function screenTabsView(PDO $db, ?array $navigation, int $revision): void
     $start = static function (string $template, string $label) use ($here, $hidden): void { ?><form method="post" action="<?= e($here) ?>"><?php controls('scr_start'); $hidden(); ?><input type="hidden" name="template" value="<?= e($template) ?>"><button class="quiet"><?= e($label) ?></button></form><?php };
     ?>
     <section class="panel" id="scr-canvas" aria-label="<?= e(m2L('التبويبات الرئيسية', 'Main tabs')) ?>">
-      <div class="row head"><h2><?= e(m2L('التبويبات الرئيسية', 'Main tabs')) ?></h2><?php if (screenUndoLeft($db, 'navigation') > 0): ?><form method="post" action="<?= e($here) ?>"><?php controls('scr_undo'); $hidden(); ?><button class="quiet"><?= e(m2L('تراجع خطوة', 'Undo one step')) ?></button></form><?php endif; ?></div>
+      <div class="row head"><h2><?= e(m2L('التبويبات الرئيسية', 'Main tabs')) ?></h2><?php if (screenUndoLeft($db, 'navigation') > 0): ?><form method="post" action="<?= e($here) ?>"><?php controls('scr_undo'); $hidden(); ?><button class="quiet"><?= e(m2L('تراجع خطوة', 'Undo one step')) ?></button></form><?php endif; screenRedoButton($db, 'navigation', $navigation, 'scr', $here, $revision); ?></div>
       <?php if ($navigation === null): ?><p><?= e(m2L('التبويبات الأصلية الموجودة في التطبيق.', 'The original tabs of the app.')) ?></p><?php $start('ordinary', m2L('عدّلها', 'Change them')); ?>
       <?php else:
         $at = array_column($navigation['tabs'], null, 'id');
@@ -293,7 +304,7 @@ function screenKit(string $place): array
     return ['do' => 'scr', 'section' => 'screens', 'link' => 'screenLink', 'facts' => static function (string $place, ?array $value, ?array $other): void { screenFactsView($place, $value); }, 'original' => m2L('الترتيب الأصلي', 'the original arrangement'), 'back' => m2L('ارجع بالمستخدمين للترتيب الأصلي', 'Give readers the original arrangement'), 'looks' => [], 'needs' => $newer];
 }
 
-function screenPublishView(PDO $db, string $place, ?array $draft, string $target): void
+function screenPublishView(PDO $db, string $place, ?array $draft, string $target, array $user = []): void
 {
     $kit = screenKit($place);
     $now = screenLive(campaignLive($db, $target), $place);
@@ -315,12 +326,13 @@ function screenPublishView(PDO $db, string $place, ?array $draft, string $target
           <?php if ($url !== null): ?>
           <p class="pub-buttons"><?php foreach ([[m2L('اليوم', 'Today'), []], [m2L('أول رمضان', 'First day of Ramadan'), ['m3_day' => $season('ramadan')]], [m2L('يوم العيد', 'Eid'), ['m3_day' => $season('eid')]], [m2L('التاسعة مساءً', 'Nine in the evening'), ['m3_time' => '21:00']], ...$kit['looks']] as [$name, $more]): ?><a class="button quiet" href="<?= e($url($more)) ?>" target="_blank" rel="noopener noreferrer"><?= e($name) ?></a><?php endforeach; ?></p>
           <fieldset class="scr-sizes"><legend><?= e(m2L('المقاس', 'Size')) ?></legend><?php foreach (['390' => m2L('هاتف', 'Phone'), '320' => m2L('هاتف صغير', 'Small phone'), '820' => m2L('جهاز لوحي', 'Tablet')] as $size => $label): ?><label class="check"><input type="radio" name="scr_size" value="<?= $size ?>" <?= (string) $size === '390' ? 'checked' : '' ?>> <?= e($label) ?></label><?php endforeach; ?></fieldset>
-          <div class="scr-screen" tabindex="0" role="region" aria-label="<?= e(m2L('معاينة قابلة للتمرير', 'Scrollable preview')) ?>"><iframe src="<?= e($url([])) ?>" title="<?= e(m2L('معاينة التطبيق الخاصة', 'Private preview of the app')) ?>" referrerpolicy="no-referrer"></iframe></div>
+          <div class="scr-screen" tabindex="0" role="region" aria-label="<?= e(m2L('معاينة قابلة للتمرير', 'Scrollable preview')) ?>"><iframe src="<?= e($url([])) ?>"<?= opsEnabled() ? ' name="scr-preview"' : '' ?> title="<?= e(m2L('معاينة التطبيق الخاصة', 'Private preview of the app')) ?>" referrerpolicy="no-referrer"></iframe></div>
           <?php endif; ?></li>
         <li><form method="post" action="<?= e($here) ?>#confirm-action"><?php controls($kit['do'] . '_approve_preview'); $hidden(); ?><button class="primary"><?= e(m2L('راجع واعتمد', 'Review and approve')) ?></button></form></li></ol><?php endif; ?>
       <?php if ($now !== null): ?><form method="post" action="<?= e($here) ?>#confirm-action"><?php controls($kit['do'] . '_stop_preview'); $hidden(); ?><button class="quiet"><?= e($kit['back']) ?></button></form><?php endif; ?>
     </section>
     <?php
+    if (opsEnabled() && $user !== [] && $draft !== null && !$same) screenCompareView($db, $user, $kit, $place, $target);
 }
 
 /** One arrangement in words: blocks with the ones inside them, or the tabs. */
@@ -343,6 +355,7 @@ function screenConfirmView(array $p): void
       <h2><?= e($stop ? m2L('العودة للأصل', 'Back to the original') : m2L('اعتماد', 'Approve')) ?>: <?= e(m2L(...array_values($p['name']))) ?></h2>
       <p><?= e(campaignTargetName($p['target'])) ?></p>
       <div class="media-compare"><div><h3><?= e(m2L('عند المستخدمين الآن', 'Readers have now')) ?></h3><?php $kit['facts']($place, $p['before'], $p['after']); ?></div><div><h3><?= e(m2L('بعد التنفيذ', 'After')) ?></h3><?php $kit['facts']($place, $p['after'], $p['before']); ?></div></div>
+      <?php if (opsEnabled()): ?><h3><?= e(m2L('الفرق', 'Differences')) ?></h3><?php screenDiffView(screenDiff($place, $p['before'] ?? screenBase($p['live'], $place), $p['after'] ?? screenBase(['payload' => array_diff_key($p['live']['payload'] ?? [], ['layouts' => 1, 'navigation' => 1])], $place))); endif; ?>
       <p class="muted"><?= e(m2L('يخرج إصدار موقّع فيه ما عند المستخدمين الآن مع هذا التغيير وحده.', 'A signed release goes out with what readers have now and this one change.') . ' ' . $kit['needs']) ?></p>
       <?php if ($p['problems'] !== []): ?><div class="alert warn" role="alert"><strong><?= e(m2L('لا يمكن التنفيذ:', 'It cannot be done:')) ?></strong><ul><?php foreach ($p['problems'] as $why): ?><li><?= e($why) ?></li><?php endforeach; ?></ul></div>
       <?php elseif ($p['confirmation'] === null): ?><p class="alert warn" role="alert"><?= e(m2L('افتح المعاينة الخاصة لهذه النسخة أولًا، ثم ارجع واعتمدها. أي تعديل بعد المعاينة يحتاج معاينة جديدة.', 'Open the private preview of this version first, then come back and approve it. A change after the preview needs a new one.')) ?></p>
@@ -369,6 +382,11 @@ function screenAdminView(PDO $db, array $user, ?array $result = null): void
     $now = screenDraft($draft['body'], $place);
     $own = isset(SCREEN_NAMES[$place]);
     if ($place === 'navigation') screenTabsView($db, $now, $draft['revision']);
-    else screenEditorView($db, $place, $now, $draft['body'], $draft['revision'], $get('block'));
-    if ($own) screenPublishView($db, $place, $now, $target);
+    else {
+        $look = $_SESSION['scr_look'] ?? null;
+        $url = is_array($look) && $look['place'] === $place ? static fn (array $more): string => m3PreviewWebUrl($look['token'], $more) : null;
+        if (opsEnabled() && $now !== null) screenTreeView($now, $place, $get('block'), trim($get('find')), $url);
+        screenEditorView($db, $place, $now, $draft['body'], $draft['revision'], $get('block'));
+    }
+    if ($own) screenPublishView($db, $place, $now, $target, $user);
 }

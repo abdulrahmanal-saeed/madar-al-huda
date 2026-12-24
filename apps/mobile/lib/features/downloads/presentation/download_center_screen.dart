@@ -17,6 +17,7 @@ import '../../../core/widgets/madar_surfaces.dart';
 import '../../../core/widgets/responsive_content.dart';
 import '../../academy/presentation/academy_offline_card.dart';
 import '../../adhkar/data/adhkar_catalog.dart';
+import '../../books/presentation/saved_books.dart';
 import '../../hadith/presentation/hadith_book_downloads.dart';
 import '../../learning/data/learning_catalog.dart';
 import '../../learning/data/learning_files.dart';
@@ -243,6 +244,7 @@ class _DownloadCenterScreenState extends ConsumerState<DownloadCenterScreen> {
                       heading(l10n.sectionAcademyTitle),
                       const AcademyOfflineCard(),
                     ],
+                    const SavedBooks(),
                     for (final section in librarySections)
                       if (section.seasons.isNotEmpty) ...[
                         heading(

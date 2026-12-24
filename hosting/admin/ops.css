@@ -1,0 +1,69 @@
+/* M7: the monitoring pages. Colours and dark mode come from dashboard.css; tables from site.css. */
+.ops-chip { display: inline-flex; align-items: center; gap: .4rem; padding: .1rem .6rem; border-radius: 999px; font-size: .82rem; font-weight: 600; line-height: 1.6; white-space: nowrap; background: var(--line); color: var(--ink); }
+.ops-chip::before { content: ""; inline-size: .6rem; block-size: .6rem; border-radius: 50%; background: currentColor; flex: none; }
+.ops-healthy { background: var(--ok-soft); color: var(--ok-ink); }
+.ops-degraded { background: var(--warn-soft); color: var(--warn-ink); }
+.ops-down { background: var(--red-soft); color: var(--red); }
+/* Yellow like «affected», but hollow: it is about the reading, not about the part. */
+.ops-stale { background: var(--warn-soft); color: var(--warn-ink); }
+.ops-stale::before, .ops-unknown::before { background: none; border: 2px solid currentColor; }
+.ops-unknown { background: var(--surface-2); color: var(--muted); }
+.ops-sum { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 1rem; border-block-start: 4px solid var(--line); }
+.ops-sum > div { flex: 1 1 18rem; min-inline-size: 0; }
+.ops-sum h2 { margin-block-start: 0; display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; }
+.ops-sum-healthy { border-block-start-color: var(--ok-ink); }
+.ops-sum-degraded, .ops-sum-stale { border-block-start-color: var(--warning); }
+.ops-sum-down { border-block-start-color: var(--red); }
+.ops-counts { display: flex; flex-wrap: wrap; gap: .5rem 1rem; }
+.ops-cards { list-style: none; margin: 0 0 1rem; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(17rem, 100%), 1fr)); gap: 1rem; }
+.ops-card { background: var(--paper); border: 1px solid var(--line); border-inline-start: 4px solid var(--line); border-radius: 1rem; padding: 1rem; min-inline-size: 0; overflow-wrap: anywhere; }
+.ops-card h3 { margin: 0; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .5rem; font-size: 1.05rem; }
+.ops-card h3 a { display: inline-flex; align-items: center; min-block-size: 2.75rem; }
+.ops-card p { margin: .35rem 0 .6rem; }
+.ops-card dl, .ops-facts { margin: 0; display: grid; gap: .25rem; }
+.ops-card dl > div { display: flex; justify-content: space-between; gap: 1rem; font-size: .9rem; }
+.ops-card dt, .ops-facts dt { color: var(--muted); }
+.ops-card dd, .ops-facts dd { margin: 0; }
+.ops-edge-healthy { border-inline-start-color: var(--ok-ink); }
+.ops-edge-degraded, .ops-edge-stale { border-inline-start-color: var(--warning); }
+.ops-edge-down { border-inline-start-color: var(--red); }
+.ops-facts > div { display: grid; grid-template-columns: minmax(9rem, 16rem) minmax(0, 1fr); gap: .25rem 1rem; padding-block: .45rem; border-block-end: 1px solid var(--line); }
+@media (max-width: 34rem) { .ops-facts > div { grid-template-columns: minmax(0, 1fr); } }
+.site-table th { white-space: nowrap; }
+.ops-lines { margin: .5rem 0; padding-inline-start: 1.2rem; display: grid; gap: .45rem; }
+.ops-card dl dt { flex: 0 1 auto; min-inline-size: 5.5rem; overflow-wrap: normal; }
+.ops-card dl dd { flex: 0 1 auto; text-align: end; }
+/* The bell, in the dark head of every page. */
+.ops-bell { position: relative; display: inline-flex; align-items: center; justify-content: center; inline-size: 2.75rem; block-size: 2.75rem; border: 1px solid #ffffff36; border-radius: .65rem; color: #fff; }
+.ops-bell:hover { background: #ffffff21; }
+.ops-bell svg { inline-size: 1.35rem; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.ops-bell b { position: absolute; inset-block-start: -.35rem; inset-inline-end: -.35rem; min-inline-size: 1.3rem; padding-inline: .3rem; border-radius: 999px; background: #ffb4a1; color: #2a0f08; font-size: .75rem; line-height: 1.3rem; text-align: center; }
+.ops-filter { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(9.5rem, 100%), 1fr)); gap: .65rem; align-items: end; }
+.ops-inline, .ops-do { display: flex; flex-wrap: wrap; gap: .65rem 1rem; align-items: end; }
+.ops-do form { display: flex; flex-wrap: wrap; gap: .5rem; align-items: end; }
+.ops-saved { list-style: none; margin: .8rem 0; padding: 0; display: flex; flex-wrap: wrap; gap: .5rem; }
+.ops-saved li { display: flex; align-items: center; border: 1px solid var(--line); border-radius: 999px; padding-inline-start: .8rem; }
+.ops-saved a { display: inline-flex; align-items: center; min-block-size: 2.75rem; }
+.ops-saved a[aria-current] { font-weight: 700; }
+.ops-saved button { border: 0; background: none; min-inline-size: 2.75rem; min-block-size: 2.75rem; }
+.ops-events { list-style: none; margin: 0 0 1rem; padding: 0; display: grid; gap: .6rem; }
+.ops-event { display: flex; gap: .5rem; background: var(--paper); border: 1px solid var(--line); border-inline-start: 4px solid var(--line); border-radius: .9rem; padding: .7rem .9rem; overflow-wrap: anywhere; }
+.ops-event > div { min-inline-size: 0; flex: 1; }
+.ops-event h3 { margin: 0; font-size: 1.02rem; font-weight: 500; display: flex; align-items: center; }
+.ops-event-new { background: var(--surface-2); }
+.ops-event-new h3 { font-weight: 700; }
+.ops-event-new h3::before { content: ""; display: inline-block; inline-size: .55rem; block-size: .55rem; margin-inline-end: .45rem; border-radius: 50%; background: currentColor; flex: none; }
+.ops-event h3 a { display: inline-flex; align-items: center; min-block-size: 2.75rem; }
+.ops-event p { margin: .1rem 0 .4rem; }
+.ops-event.ops-edge-healthy { border-inline-start-color: var(--ok-ink); } .ops-event.ops-edge-degraded { border-inline-start-color: var(--warning); } .ops-event.ops-edge-down { border-inline-start-color: var(--red); }
+.ops-pick { display: flex; align-items: center; justify-content: center; min-inline-size: 2.75rem; min-block-size: 2.75rem; margin: 0; }
+.ops-pick input { inline-size: 1.2rem; block-size: 1.2rem; }
+.ops-meta { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .9rem; color: var(--muted); font-size: .88rem; }
+/* M7-06: the books. */
+.book-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(18rem, 100%), 1fr)); gap: .65rem; }
+.book-two textarea { inline-size: 100%; }
+.book-card { display: flex; gap: .9rem; align-items: flex-start; padding-block: .8rem; border-block-start: 1px solid var(--line); white-space: normal; }
+.book-card > div { flex: 1; min-inline-size: 0; overflow-wrap: anywhere; }
+.book-card img, .book-blank { inline-size: 5rem; aspect-ratio: 2 / 3; object-fit: cover; border-radius: .5rem; border: 1px solid var(--line); flex: none; }
+.book-blank { display: grid; place-items: center; background: var(--surface-2); color: var(--muted); font-weight: 700; }
+.book-card h4, .book-card p { margin: 0 0 .3rem; }

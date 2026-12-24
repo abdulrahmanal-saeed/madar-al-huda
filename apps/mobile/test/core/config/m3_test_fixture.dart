@@ -528,8 +528,10 @@ Map<String, Object?> m3TestEnvelope({
   Map<String, Object?>? navigation,
   Map<String, Object?>? style,
   Map<String, Object?>? words,
+  List<Object?>? looks,
 }) {
   final newer =
+      looks != null ||
       campaigns != null ||
       layouts != null ||
       navigation != null ||
@@ -554,7 +556,7 @@ Map<String, Object?> m3TestEnvelope({
   );
   if (newer) {
     payload.addAll({
-      'schemaVersion': 2,
+      'schemaVersion': looks == null ? 2 : 3,
       'campaigns': campaigns ?? const <Object?>[],
       'layouts': {
         'home': null,
@@ -566,12 +568,13 @@ Map<String, Object?> m3TestEnvelope({
       'navigation': navigation,
       'style': style,
       'words': words,
+      'looks': ?looks,
     });
   }
   if (payloadOverrides != null) payload.addAll(payloadOverrides);
   final now = issuedAt ?? DateTime.now().toUtc().millisecondsSinceEpoch ~/ 1000;
   final manifest = <String, Object?>{
-    'schemaVersion': newer ? 2 : 1,
+    'schemaVersion': payload['schemaVersion'],
     'kind': 'madar-config-manifest',
     'preview': preview,
     'generation': preview ? 0 : generation,

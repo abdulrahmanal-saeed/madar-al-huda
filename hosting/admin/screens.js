@@ -59,3 +59,43 @@
   root.addEventListener('pointercancel', stop);
   document.addEventListener('keydown', (event) => { if (event.key === 'Escape') stop(); });
 })();
+
+// M7-05: quicker ways to what the page already does. Every key presses a button that is there; with M7 off none of these buttons exist.
+(() => {
+  'use strict';
+  const canvas = document.getElementById('scr-canvas');
+  const send = (value) => { const field = document.querySelector(`input[name="action"][value="${value}"]`); if (!field) return false; field.form.requestSubmit(); return true; };
+  const tree = document.getElementById('scr-tree');
+  if (!tree && !document.querySelector('input[name="action"][value$="_redo"]')) return;
+
+  document.addEventListener('keydown', (event) => {
+    if (event.target.closest('input, textarea, select, [contenteditable]')) return;
+    const key = event.key.toLowerCase();
+    if ((event.ctrlKey || event.metaKey) && !event.altKey && (key === 'z' || key === 'y')) {
+      const again = key === 'y' || event.shiftKey;
+      if (['scr', 'dsg'].some((page) => send(page + (again ? '_redo' : '_undo')))) event.preventDefault();
+      return;
+    }
+    const block = event.altKey && canvas && event.target.closest('.scr-block');
+    if (!block || (event.key !== 'ArrowUp' && event.key !== 'ArrowDown')) return;
+    event.preventDefault();
+    const down = event.key === 'ArrowDown';
+    const button = block.querySelector(`:scope > .scr-row button[value^="${event.shiftKey ? (down ? 'into' : 'out') : (down ? 'down' : 'up')}:"]`);
+    if (button && !button.disabled) button.click();
+  });
+  // The page comes back at the block that moved: the keyboard goes on from there.
+  const moved = /^#b-/.test(location.hash) && document.getElementById(decodeURIComponent(location.hash.slice(1)));
+  if (moved) moved.querySelector(':scope > .scr-row a')?.focus({ preventScroll: true });
+  if (!tree) return;
+
+  const flat = (text) => text.toLowerCase().replace(/[\u064B-\u0652\u0640]/g, '').replace(/[أإآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه');
+  const show = (item, words) => {
+    const inside = [...item.querySelectorAll(':scope > details > ul > li')].map((child) => show(child, words)).includes(true);
+    const own = flat(item.dataset.find).includes(words);
+    if (own) item.querySelectorAll('li').forEach((child) => { child.hidden = false; });
+    item.hidden = !own && !inside;
+    return own || inside;
+  };
+  tree.querySelector('input[type="search"]').addEventListener('input', (event) => tree.querySelectorAll(':scope > details > ul > li').forEach((item) => show(item, flat(event.target.value.trim()))));
+  tree.addEventListener('click', (event) => { if (event.target.closest('.scr-goto')) document.querySelector('.scr-screen')?.scrollIntoView({ block: 'start' }); });
+})();

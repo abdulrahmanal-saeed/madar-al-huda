@@ -11,6 +11,7 @@ import '../core/config/m3_config_controller.dart';
 import '../core/config/m3_design.dart';
 import '../core/theme/brand_season.dart';
 import '../features/settings/application/settings_controller.dart';
+import 'preview_asks.dart';
 
 /// Today by this device's own clock. It changes at midnight, and when the app
 /// comes back after the date moved without it (sleep, travel, a changed clock).
@@ -163,7 +164,9 @@ final seasonViewProvider = Provider<SeasonView>((ref) {
   }
   return SeasonView.of(
     runtime: runtime,
-    artwork: config.artwork,
+    artwork: ref.watch(previewAsksProvider).pictures
+        ? config.artwork
+        : const {},
     day: day,
     decorations: decorations,
   );

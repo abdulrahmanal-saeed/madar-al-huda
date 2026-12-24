@@ -19,7 +19,7 @@ import java.io.File
  * The microphone permission is declared only in src/pilot/AndroidManifest.xml.
  * Recording stops when the activity pauses (backgrounding, incoming call).
  */
-class PilotAudioRecorder(private val activity: MainActivity) : MethodChannel.MethodCallHandler {
+class PilotAudioRecorder(private val activity: MadarActivity) : MethodChannel.MethodCallHandler {
     private var recorder: MediaRecorder? = null
     private var outputPath: String? = null
     private var state = "idle" // idle, recording, paused, stopped, error

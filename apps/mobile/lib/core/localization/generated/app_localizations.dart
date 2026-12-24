@@ -8282,6 +8282,198 @@ abstract class AppLocalizations {
   /// **'Its prayers are not counted as missed. Kept in your account, as you chose.'**
   String get logExcusedHintAccount;
 
+  /// Title of the books section.
+  ///
+  /// In en, this message translates to:
+  /// **'Books'**
+  String get booksTitle;
+
+  /// Under the books tile in the library.
+  ///
+  /// In en, this message translates to:
+  /// **'PDF books to read offline'**
+  String get booksSubtitle;
+
+  /// Hint of the books search field.
+  ///
+  /// In en, this message translates to:
+  /// **'Search by title or author'**
+  String get booksSearch;
+
+  /// Filter that shows every category of books.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get booksAll;
+
+  /// Shown when the published list is empty.
+  ///
+  /// In en, this message translates to:
+  /// **'There are no books now.'**
+  String get booksNone;
+
+  /// Shown when a search finds no book.
+  ///
+  /// In en, this message translates to:
+  /// **'No matching book.'**
+  String get booksNoMatch;
+
+  /// No list was ever received.
+  ///
+  /// In en, this message translates to:
+  /// **'The list of books could not be loaded. Connect to the internet, then try again.'**
+  String get booksUnavailable;
+
+  /// Button that repeats a failed action.
+  ///
+  /// In en, this message translates to:
+  /// **'Try again'**
+  String get booksRetry;
+
+  /// Shown on the website.
+  ///
+  /// In en, this message translates to:
+  /// **'Books are available in the phone app.'**
+  String get booksPhoneOnly;
+
+  /// The owner withdrew the book.
+  ///
+  /// In en, this message translates to:
+  /// **'This book is no longer available.'**
+  String get booksGone;
+
+  /// The file of the book is on the device.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved on this phone'**
+  String get booksSaved;
+
+  /// Opens a saved book.
+  ///
+  /// In en, this message translates to:
+  /// **'Read'**
+  String get booksRead;
+
+  /// Opens a book where it was left.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue from page {page}'**
+  String booksContinue(String page);
+
+  /// Downloads the book, then opens it.
+  ///
+  /// In en, this message translates to:
+  /// **'Download and read ({size})'**
+  String booksDownload(String size);
+
+  /// Progress of a book's download.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloading: {percent}%'**
+  String booksDownloading(String percent);
+
+  /// Stops the download.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop'**
+  String get booksStop;
+
+  /// Deletes the saved file.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove from this phone'**
+  String get booksRemove;
+
+  /// Asks before the saved file is removed.
+  ///
+  /// In en, this message translates to:
+  /// **'The file is removed. Your place in it stays saved.'**
+  String get booksRemoveBody;
+
+  /// Closes the question.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get booksCancel;
+
+  /// How long a book is.
+  ///
+  /// In en, this message translates to:
+  /// **'{pages} pages'**
+  String booksPages(String pages);
+
+  /// The book is written in Arabic.
+  ///
+  /// In en, this message translates to:
+  /// **'In Arabic'**
+  String get booksLanguageAr;
+
+  /// The book is written in English.
+  ///
+  /// In en, this message translates to:
+  /// **'In English'**
+  String get booksLanguageEn;
+
+  /// Who holds the right to the book.
+  ///
+  /// In en, this message translates to:
+  /// **'Rights: {holder}'**
+  String booksRights(String holder);
+
+  /// The page that is open.
+  ///
+  /// In en, this message translates to:
+  /// **'Page {page} of {pages}'**
+  String booksPage(String page, String pages);
+
+  /// Opens the choice of a page.
+  ///
+  /// In en, this message translates to:
+  /// **'Go to page'**
+  String get booksGoTo;
+
+  /// One page of the book failed.
+  ///
+  /// In en, this message translates to:
+  /// **'This page could not be shown.'**
+  String get booksPageFailed;
+
+  /// The saved file cannot be opened.
+  ///
+  /// In en, this message translates to:
+  /// **'The saved file is damaged. Remove it and download it again.'**
+  String get booksDamaged;
+
+  /// Replaces a damaged file.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove and download again'**
+  String get booksReload;
+
+  /// The download needs more space.
+  ///
+  /// In en, this message translates to:
+  /// **'There is not enough space on this phone.'**
+  String get booksNoSpace;
+
+  /// The digest did not match.
+  ///
+  /// In en, this message translates to:
+  /// **'The file arrived damaged and was not kept. Try again.'**
+  String get booksBadDownload;
+
+  /// The connection failed.
+  ///
+  /// In en, this message translates to:
+  /// **'The download was interrupted. Try again and it goes on from there.'**
+  String get booksNoConnection;
+
+  /// Another download is running.
+  ///
+  /// In en, this message translates to:
+  /// **'Wait for the present download to finish.'**
+  String get booksBusy;
+
   /// Settings row and page title for signing in, or making an account, with an email and a password
   ///
   /// In en, this message translates to:

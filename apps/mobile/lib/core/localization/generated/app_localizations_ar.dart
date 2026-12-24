@@ -4820,6 +4820,117 @@ class AppLocalizationsAr extends AppLocalizations {
       'لا تُحسب صلواته فائتة، ويُحفظ في حسابك كما اخترت.';
 
   @override
+  String get booksTitle => 'الكتب';
+
+  @override
+  String get booksSubtitle => 'كتب PDF للقراءة من غير نت';
+
+  @override
+  String get booksSearch => 'ابحث بالعنوان أو المؤلف';
+
+  @override
+  String get booksAll => 'الكل';
+
+  @override
+  String get booksNone => 'لا توجد كتب الآن.';
+
+  @override
+  String get booksNoMatch => 'لا يوجد كتاب مطابق.';
+
+  @override
+  String get booksUnavailable =>
+      'تعذّر تحميل قائمة الكتب. اتصل بالإنترنت ثم حاول مرة أخرى.';
+
+  @override
+  String get booksRetry => 'حاول مرة أخرى';
+
+  @override
+  String get booksPhoneOnly => 'الكتب متاحة في تطبيق الهاتف.';
+
+  @override
+  String get booksGone => 'هذا الكتاب لم يعد متاحًا.';
+
+  @override
+  String get booksSaved => 'محفوظ على الهاتف';
+
+  @override
+  String get booksRead => 'اقرأ';
+
+  @override
+  String booksContinue(String page) {
+    return 'أكمل من صفحة $page';
+  }
+
+  @override
+  String booksDownload(String size) {
+    return 'نزّل واقرأ ($size)';
+  }
+
+  @override
+  String booksDownloading(String percent) {
+    return 'جارٍ التنزيل: $percent٪';
+  }
+
+  @override
+  String get booksStop => 'إيقاف';
+
+  @override
+  String get booksRemove => 'احذف من الهاتف';
+
+  @override
+  String get booksRemoveBody => 'يُحذف الملف ويبقى مكان القراءة محفوظًا.';
+
+  @override
+  String get booksCancel => 'إلغاء';
+
+  @override
+  String booksPages(String pages) {
+    return '$pages صفحة';
+  }
+
+  @override
+  String get booksLanguageAr => 'بالعربية';
+
+  @override
+  String get booksLanguageEn => 'بالإنجليزية';
+
+  @override
+  String booksRights(String holder) {
+    return 'الحقوق: $holder';
+  }
+
+  @override
+  String booksPage(String page, String pages) {
+    return 'صفحة $page من $pages';
+  }
+
+  @override
+  String get booksGoTo => 'انتقل إلى صفحة';
+
+  @override
+  String get booksPageFailed => 'تعذّر عرض هذه الصفحة.';
+
+  @override
+  String get booksDamaged =>
+      'ملف الكتاب تالف على الهاتف. احذفه ونزّله من جديد.';
+
+  @override
+  String get booksReload => 'احذفه ونزّله من جديد';
+
+  @override
+  String get booksNoSpace => 'لا توجد مساحة كافية على الهاتف.';
+
+  @override
+  String get booksBadDownload => 'وصل الملف تالفًا ولم يُحفظ. حاول مرة أخرى.';
+
+  @override
+  String get booksNoConnection =>
+      'انقطع التنزيل. حاول مرة أخرى وسيكمل من حيث توقف.';
+
+  @override
+  String get booksBusy => 'انتظر انتهاء التنزيل الجاري.';
+
+  @override
   String get accountEmailSignIn => 'الدخول بالبريد الإلكتروني';
 
   @override

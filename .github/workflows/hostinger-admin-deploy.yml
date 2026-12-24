@@ -131,8 +131,8 @@ jobs:
           php hosting/tests/hadith_scale_test.php
           php hosting/tests/tafsir_test.php
           tar -czf "$RUNNER_TEMP/fiqh-migration.tar.gz" hosting/fiqh-production.php hosting/fiqh-stage.php hosting/admin/fiqh-model.php hosting/admin/fiqh-storage.php hosting/admin/nested-tx.php hosting/admin/fiqh-metadata.php hosting/admin/fiqh-review.php docs/content/fiqh/seed.json
-          # M6: the website's records, notifications and support, on made-up data only.
-          for name in site site_pages site_legal site_search site_identity news_campaigns support m6_acceptance; do
+          # M6: the website's records, notifications and support. M7: monitoring, recovery, books and season looks. On made-up data only.
+          for name in site site_pages site_legal site_search site_identity news_campaigns support m6_acceptance ops_health ops_recovery ops_deploys ops_inbox screen_compare books season_looks ops_acceptance; do
             php "hosting/tests/${name}_test.php"
           done
           php -l hosting/web/privacy/index.php
@@ -185,10 +185,11 @@ jobs:
           scp "${opts[@]}" -P 65002 "$RUNNER_TEMP/madar-public.tar.gz" "$target:$stage/madar-public.tar.gz"
           scp "${opts[@]}" -P 65002 "$RUNNER_TEMP/privacy-index.php" "$target:$stage/privacy-index.php"
           scp "${opts[@]}" -P 65002 "$RUNNER_TEMP/assetlinks.json" "$target:$stage/assetlinks.json"
-          ssh "${opts[@]}" -p 65002 "$target" bash -s -- "$stage" <<'REMOTE'
+          ssh "${opts[@]}" -p 65002 "$target" bash -s -- "$stage" "$GITHUB_SHA" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" <<'REMOTE'
           set -euo pipefail
           umask 077
-          stage="$1"
+          stage="$1" sha="$2" run="$3" attempt="$4"
+          [[ "$sha" =~ ^[0-9a-f]{40}$ && "$run" =~ ^[0-9]{1,20}$ && "$attempt" =~ ^[0-9]{1,4}$ ]]
           root="$HOME/domains/quran.abdulrahmanalsaeed.com"
           public="$root/public_html"
           admin="$root/public_html/admin"
@@ -249,6 +250,16 @@ jobs:
           done
           web_files+=(index.html download/index.html)
 
+          # M7: a private record of this deployment, for the owner's page. Which commit, which run, when, and the fingerprint of every
+          # file. No secrets, no addresses. A record that cannot be written never stops a deployment.
+          deploys="$private/deploys" began=$(date +%s)
+          record() {
+            {
+              test ! -L "$deploys" && mkdir -p "$deploys" &&
+              printf '{"v":1,"component":"dashboard","commit":"%s","run":%s,"attempt":%s,"started":%s,"ended":%s,"state":"%s","files":%s}\n' "$sha" "$run" "$attempt" "$began" "$2" "$1" "${#files[@]}" > "$stage/record" &&
+              mv -f "$stage/record" "$deploys/$run-$attempt.json"
+            } || echo 'Deployment record not written.'
+          }
           mkdir -p "$private/backups"
           # Storage report (sizes and limits only, no content): the snapshot below needs room for a full copy.
           echo '--- storage before the snapshot ---'
@@ -329,11 +340,13 @@ jobs:
               fi
               if (( links_created )); then rmdir "$links_dir" || failed=1; fi
               if (( failed )); then echo 'WARNING: rollback incomplete; restore code from the private backup manually.'; fi
+              if (( failed )); then record rollback_incomplete "$(date +%s)"; else record rolled_back "$(date +%s)"; fi
               echo "Backup directory: ${backup##*/}"
             fi
             exit "$rc"
           }
           trap rollback EXIT
+          record started null
           if [[ ! -d "$web_assets" ]]; then
             mkdir -m 755 "$web_assets"
             web_assets_created=1
@@ -447,6 +460,8 @@ jobs:
           check_json '?feed=library'
           echo 'Production fiqh schema and public-feed boundary verified.'
           trap - EXIT
+          # The fingerprints first: a record that says «deployed» always has them.
+          if (cd "$stage/code" && sha256sum -- "${files[@]}") > "$stage/prints" && mv -f "$stage/prints" "$deploys/$run-$attempt.sha256"; then record deployed "$(date +%s)"; else echo 'Deployment record not written.'; fi
           php "$admin/backup-retention.php" "$private" || echo 'WARNING: some old backup copies were not removed.'
           echo "DEPLOYMENT SUCCESSFUL. Backup: ${backup##*/}"
           REMOTE

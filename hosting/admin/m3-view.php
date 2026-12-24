@@ -52,7 +52,8 @@ function m3RenderSection(PDO $db, array $user, string $section): void
     $keys = m3KeyList($db);
     // The schema 2 half of a pair is shown on the row of the release it was signed with.
     $all = m3ReleaseList($db, 80);
-    $twins = array_column(array_filter($all, static fn (array $r): bool => $r['twin_of'] !== null), 'generation', 'twin_of');
+    $twins = [];
+    foreach (array_reverse($all) as $r) if ($r['twin_of'] !== null) $twins[$r['twin_of']][] = $r['generation'];
     $releases = array_slice(array_filter($all, static fn (array $r): bool => $r['twin_of'] === null), 0, 40);
     $themes = m2ThemeList($db);
     $activeKey = 0;
@@ -353,7 +354,7 @@ function m3RenderSection(PDO $db, array $user, string $section): void
           <tbody>
             <?php foreach ($releases as $release): ?>
             <tr>
-              <td><b><?= e((string) $release['generation']) ?></b><?php if (isset($twins[$release['generation']])): ?><br><small><?= e(m3L('ومعه حملات للنسخ الجديدة: ', 'with campaigns for newer builds: ') . $twins[$release['generation']]) ?></small><?php endif; ?><?php if ($release['based_on_generation'] !== null): ?><br><small><?= e(m3L('رجوع من ', 'from ') . $release['based_on_generation']) ?></small><?php endif; ?></td>
+              <td><b><?= e((string) $release['generation']) ?></b><?php if (isset($twins[$release['generation']])): ?><br><small><?= e(m3L('ومعه حملات للنسخ الجديدة: ', 'with campaigns for newer builds: ') . implode(' + ', $twins[$release['generation']])) ?></small><?php endif; ?><?php if ($release['based_on_generation'] !== null): ?><br><small><?= e(m3L('رجوع من ', 'from ') . $release['based_on_generation']) ?></small><?php endif; ?></td>
               <td><?= e($release['channel']) ?> / <?= e($release['platform']) ?><br><small><?= e($release['renderer']) ?></small></td>
               <td><?= e((string) $release['min_app_build']) ?><?= $release['max_app_build'] !== null ? ' – ' . e((string) $release['max_app_build']) : '+' ?></td>
               <td><code><?= e($release['key_id']) ?></code></td>

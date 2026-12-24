@@ -131,6 +131,16 @@ foreach (['screen:theme', 'screen:style', 'screen:words'] as $part) {
 }
 $look = $feed(2, $before);
 $lookTwin = $feed(1);
+// M7-07: the launcher icon of a season, for schema 3 only.
+putenv('MADAR_M7=1');
+$season = campaignCreate($db, $owner, m3Draft($db)['revision'], 'ramadan');
+$seasonBody = campaignFind(m3Draft($db)['body'], $season);
+$seasonBody['window'] = ['type' => 'hijri', 'from' => '09-01', 'to' => '09-30', 'year' => 1448];
+campaignSave($db, $owner, m3Draft($db)['revision'], $seasonBody, ['icon' => 'ramadan', 'widgets' => 'ramadan']);
+$approve('publish', $season);
+$season3 = $feed(3);
+$season2 = $feed(2);
+putenv('MADAR_M7');
 
 $keyRow = m3KeyRow($db, $keyId);
 $publicKeys = [[
@@ -163,6 +173,8 @@ $write('campaign_stopped.json', $stopped);
 $write('look_base.json', $lookBase);
 $write('look_delta.json', $look);
 $write('look1.json', $lookTwin);
+$write('season3.json', $season3);
+$write('season2.json', $season2);
 $write('rollback.json', $json($rollback['envelope']));
 $write('payload1_canonical.txt', m3CanonicalJson($first['envelope']['payload']));
 $vectorRaw = '{"empty":{},"flags":{"search":false,"quran":true},"arabic":"مرحبا — مدار الهدى","list":[3,1,2],"nested":{"b":1.0,"a":"x/y"}}';
@@ -174,5 +186,6 @@ $write('meta.json', $json([
     'gen3' => $gen3,
     'gen4' => $gen4,
     'campaign' => $campaign,
+    'season' => $season,
     'flagsEmptyInPayload' => str_contains($json($rollback['envelope']), '"flags":{}'),
 ]));

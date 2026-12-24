@@ -4842,6 +4842,119 @@ class AppLocalizationsEn extends AppLocalizations {
       'Its prayers are not counted as missed. Kept in your account, as you chose.';
 
   @override
+  String get booksTitle => 'Books';
+
+  @override
+  String get booksSubtitle => 'PDF books to read offline';
+
+  @override
+  String get booksSearch => 'Search by title or author';
+
+  @override
+  String get booksAll => 'All';
+
+  @override
+  String get booksNone => 'There are no books now.';
+
+  @override
+  String get booksNoMatch => 'No matching book.';
+
+  @override
+  String get booksUnavailable =>
+      'The list of books could not be loaded. Connect to the internet, then try again.';
+
+  @override
+  String get booksRetry => 'Try again';
+
+  @override
+  String get booksPhoneOnly => 'Books are available in the phone app.';
+
+  @override
+  String get booksGone => 'This book is no longer available.';
+
+  @override
+  String get booksSaved => 'Saved on this phone';
+
+  @override
+  String get booksRead => 'Read';
+
+  @override
+  String booksContinue(String page) {
+    return 'Continue from page $page';
+  }
+
+  @override
+  String booksDownload(String size) {
+    return 'Download and read ($size)';
+  }
+
+  @override
+  String booksDownloading(String percent) {
+    return 'Downloading: $percent%';
+  }
+
+  @override
+  String get booksStop => 'Stop';
+
+  @override
+  String get booksRemove => 'Remove from this phone';
+
+  @override
+  String get booksRemoveBody =>
+      'The file is removed. Your place in it stays saved.';
+
+  @override
+  String get booksCancel => 'Cancel';
+
+  @override
+  String booksPages(String pages) {
+    return '$pages pages';
+  }
+
+  @override
+  String get booksLanguageAr => 'In Arabic';
+
+  @override
+  String get booksLanguageEn => 'In English';
+
+  @override
+  String booksRights(String holder) {
+    return 'Rights: $holder';
+  }
+
+  @override
+  String booksPage(String page, String pages) {
+    return 'Page $page of $pages';
+  }
+
+  @override
+  String get booksGoTo => 'Go to page';
+
+  @override
+  String get booksPageFailed => 'This page could not be shown.';
+
+  @override
+  String get booksDamaged =>
+      'The saved file is damaged. Remove it and download it again.';
+
+  @override
+  String get booksReload => 'Remove and download again';
+
+  @override
+  String get booksNoSpace => 'There is not enough space on this phone.';
+
+  @override
+  String get booksBadDownload =>
+      'The file arrived damaged and was not kept. Try again.';
+
+  @override
+  String get booksNoConnection =>
+      'The download was interrupted. Try again and it goes on from there.';
+
+  @override
+  String get booksBusy => 'Wait for the present download to finish.';
+
+  @override
   String get accountEmailSignIn => 'Sign in with email';
 
   @override

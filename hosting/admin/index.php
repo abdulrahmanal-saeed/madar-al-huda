@@ -47,6 +47,9 @@ require_once __DIR__ . '/design-admin.php';
 require_once __DIR__ . '/site-admin.php';
 require_once __DIR__ . '/news-admin.php';
 require_once __DIR__ . '/support-admin.php';
+require_once __DIR__ . '/books-admin.php';
+require_once __DIR__ . '/books-public.php';
+require_once __DIR__ . '/ops-admin.php';
 require_once __DIR__ . '/quran-m4-admin.php';
 require_once __DIR__ . '/defaults-m4-admin.php';
 require_once __DIR__ . '/worship-m4-admin.php';
@@ -84,6 +87,7 @@ try {
     if (($_GET['feed'] ?? '') === 'tafsir-search') tafsirServeSearch($db);
     if (($_GET['feed'] ?? '') === 'fiqh') serveFiqhFeed($db);
     if (($_GET['feed'] ?? '') === 'articles') serveArticleFeed($db, null, ($_GET['reader'] ?? '') === '2' ? 2 : 1);
+    if (opsEnabled() && in_array($_GET['feed'] ?? '', BOOK_FEEDS, true)) serveBooksFeed($db, (string) $_GET['feed'], $_GET);
     if (in_array($_GET['feed'] ?? '', ['journeys', 'journey-session'], true)) serveJourneysFeed($db, (string) $_GET['feed'], $_GET);
     if (($_GET['feed'] ?? '') === 'hadith-manifest') serveHadithManifest($db);
     if (($_GET['feed'] ?? '') === 'hadith-package') serveHadithPackage($db);
@@ -245,6 +249,7 @@ $sections['app_look'] = 'شكل التطبيق';
 $sections['site'] = 'الموقع';
 $sections['notifications'] = 'الإشعارات';
 if (supportEnabled()) $sections['reports'] = 'الدعم والبلاغات';
+$sections += opsPages() + (opsEnabled() ? M7_PAGES : []);
 $sections['quran_catalog'] = 'القرآن: المصاحف والقراء والترجمات والخدمة';
 $sections['defaults_catalog'] = 'الإعدادات الافتراضية والتقويم';
 $sections['worship_catalog'] = 'الأذكار والأدعية والحصن والأسماء والزكاة';
@@ -316,6 +321,14 @@ if (($_GET['section'] ?? '') === 'media_center' && is_string($_GET['file'] ?? nu
     if (!$active || $user === null || ($user['role'] ?? null) !== 'owner') { http_response_code(403); exit; }
     m1AdminDownloadAuthorized($db, 'media_file', 'media_center');
     mediaServe($db, $_GET['file'], (int) (is_string($_GET['v'] ?? null) ? $_GET['v'] : ''), isset($_GET['download']));
+}
+// M7-07: a small drawing of an icon or a widget look, for the campaign page.
+if (is_string($_GET['look_art'] ?? null)) {
+    $png = $active && $user !== null && ($user['role'] ?? null) === 'owner' && opsEnabled() ? lookArt($_GET['look_art']) : null;
+    if ($png === null) { http_response_code(404); exit; }
+    header('Content-Type: image/png');
+    header('Cache-Control: private, max-age=86400');
+    exit($png);
 }
 // M6: a page of the website drawn from a draft, for the owner who opened the preview.
 if (is_string($_GET['site_view'] ?? null)) {
@@ -721,6 +734,24 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $_SESSION['notice'] = $supportResult['notice'];
             header('Location: ' . supportUrl($supportResult['to']) . (isset($supportResult['at']) ? '#' . $supportResult['at'] : ''), true, 303);
             exit;
+        } elseif (opsHandles($action)) {
+            // M7: monitoring. Nothing here publishes, deploys or restores; the record names the event or part, never its text.
+            if (!in_array($section, OPS_SECTIONS, true)) throw new InvalidArgumentException('افتح صفحات المراقبة أولًا.');
+            $opsResult = opsAction($db, $user, $action, $section);
+            audit($db, (string) $user['username'], $action, $section, trim(field('event') . ' ' . field('kind') . ' ' . field('component')));
+            $_SESSION['notice'] = $opsResult['notice'];
+            header('Location: ' . $opsResult['to'], true, 303);
+            exit;
+        } elseif (booksHandles($action)) {
+            // M7-06: books. Only book_publish, book_withdraw and book_rollback change what readers have, each from its own previewed confirmation.
+            if ($section !== 'books') throw new InvalidArgumentException('افتح صفحة الكتب أولًا.');
+            $bookResult = booksAction($db, $user, $action);
+            audit($db, (string) $user['username'], $action, $section, trim(field('id') . ' ' . field('version')));
+            if (isset($bookResult['notice'])) {
+                $_SESSION['notice'] = $bookResult['notice'];
+                header('Location: ' . booksLink($bookResult['to']), true, 303);
+                exit;
+            }
         } elseif (siteHandles($action)) {
             // M6: the website. Only site_publish and site_switch change what visitors have, each from its own previewed confirmation.
             if ($section !== 'site') throw new InvalidArgumentException('افتح صفحة الموقع أولًا.');
@@ -1085,11 +1116,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
             if ($m1PublishPreview !== null) unset($_SESSION['notice']);
         }
-        if (!isset($mediaResult['view']) && !isset($publicationResult['request']) && !isset($publicationResult['stop']) && !isset($campaignResult['preview']) && !isset($screenResult['preview']) && !isset($designResult['preview']) && !isset($siteResult) && !isset($notifyResult) && $confirming === null && $libraryPublishPreview === null && $action !== 'setup') {
+        if (!isset($mediaResult['view']) && !isset($publicationResult['request']) && !isset($publicationResult['stop']) && !isset($campaignResult['preview']) && !isset($screenResult['preview']) && !isset($designResult['preview']) && !isset($siteResult) && !isset($bookResult) && !isset($notifyResult) && $confirming === null && $libraryPublishPreview === null && $action !== 'setup') {
             $who = $signedIn['username'] ?? $user['username'] ?? '?';
             audit($db, $who, $action, $section, m1Enabled() ? '' : auditDetail($action));
         }
-        if (!isset($mediaResult['view']) && !isset($publicationResult['request']) && !isset($publicationResult['stop']) && !isset($campaignResult['preview']) && !isset($screenResult['preview']) && !isset($designResult['preview']) && !isset($siteResult) && !isset($notifyResult) && $confirming === null && $libraryPublishPreview === null && $m1PublishPreview === null && wantsJson() && $m2ViewData === null && $fiqhImportPreview === null && $hadithReviewBatchPreview === null && $hadithWorkspacePreview === null && $hadithRelease === null && ($articleImportPreview===null||$articleImportPreview['saved'])) {
+        if (!isset($mediaResult['view']) && !isset($publicationResult['request']) && !isset($publicationResult['stop']) && !isset($campaignResult['preview']) && !isset($screenResult['preview']) && !isset($designResult['preview']) && !isset($siteResult) && !isset($bookResult) && !isset($notifyResult) && $confirming === null && $libraryPublishPreview === null && $m1PublishPreview === null && wantsJson() && $m2ViewData === null && $fiqhImportPreview === null && $hadithReviewBatchPreview === null && $hadithWorkspacePreview === null && $hadithRelease === null && ($articleImportPreview===null||$articleImportPreview['saved'])) {
             header('Content-Type: application/json; charset=utf-8');
             $response = ['ok' => true, 'message' => $_SESSION['notice'] ?? ''];
             if ($action === 'save' && $section === 'library_sections') {
@@ -1099,7 +1130,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             unset($_SESSION['notice']);
             exit;
         }
-        if (!isset($mediaResult['view']) && !isset($publicationResult['request']) && !isset($publicationResult['stop']) && !isset($campaignResult['preview']) && !isset($screenResult['preview']) && !isset($designResult['preview']) && !isset($siteResult) && !isset($notifyResult) && $confirming === null && $libraryPublishPreview === null && $libResult === null && $m1PublishPreview === null && $m2ViewData === null && $qtjPreview === null && $jrnPreview === null && $fiqhImportPreview === null && $hadithImportPreview === null && $hadithEditorialPreview === null && $hadithReviewBatchPreview === null && $hadithWorkspacePreview === null && $hadithRelease === null && $academyPreview === null && $reviewQueuePreview === null && ($articleImportPreview===null||$articleImportPreview['saved'])) {
+        if (!isset($mediaResult['view']) && !isset($publicationResult['request']) && !isset($publicationResult['stop']) && !isset($campaignResult['preview']) && !isset($screenResult['preview']) && !isset($designResult['preview']) && !isset($siteResult) && !isset($bookResult) && !isset($notifyResult) && $confirming === null && $libraryPublishPreview === null && $libResult === null && $m1PublishPreview === null && $m2ViewData === null && $qtjPreview === null && $jrnPreview === null && $fiqhImportPreview === null && $hadithImportPreview === null && $hadithEditorialPreview === null && $hadithReviewBatchPreview === null && $hadithWorkspacePreview === null && $hadithRelease === null && $academyPreview === null && $reviewQueuePreview === null && ($articleImportPreview===null||$articleImportPreview['saved'])) {
             $keepDua = $section === 'daily_duas' && $action !== 'delete' && ($_GET['edit'] ?? '') !== 'new';
             $keep = ($section === 'library_sections' || $keepDua) && is_string($_GET['edit'] ?? null)
                 ? $_GET['edit'] : '';
@@ -1179,7 +1210,7 @@ if ($active) {
     }
     $rows = in_array($section, BOOK_SECTIONS, true)
         ? ($draft['library'][$section] ?? [])
-        : (in_array($section, ['home', 'review', 'import_wizard', 'stories', 'history', 'reciters', 'releases', 'appearance', 'library_sections', 'account', 'app_settings', 'widget_content', 'library_promo', 'story_titles', 'episode_texts', 'adhkar_groups', 'users', 'audit', 'reports', 'chatgpt', 'cloud', 'fiqh_editor', 'hadith_editor', 'academy', 'catalog', 'relationships', 'topics', 'graph', 'import_center', 'tafsir', 'tafsir_journey', 'journeys', 'design_studio', 'workspace', 'bulk_center', 'recycle_bin', 'cms_registry', 'm3_release', 'pilot', 'media_center', 'publication', 'campaigns', 'screens', 'app_look', 'site', 'notifications', 'library_catalog', 'quran_catalog', 'defaults_catalog', 'worship_catalog'], true)
+        : (in_array($section, ['home', 'review', 'import_wizard', 'stories', 'history', 'reciters', 'releases', 'appearance', 'library_sections', 'account', 'app_settings', 'widget_content', 'library_promo', 'story_titles', 'episode_texts', 'adhkar_groups', 'users', 'audit', 'reports', 'chatgpt', 'cloud', 'fiqh_editor', 'hadith_editor', 'academy', 'catalog', 'relationships', 'topics', 'graph', 'import_center', 'tafsir', 'tafsir_journey', 'journeys', 'design_studio', 'workspace', 'bulk_center', 'recycle_bin', 'cms_registry', 'm3_release', 'pilot', 'media_center', 'publication', 'campaigns', 'screens', 'app_look', 'site', 'notifications', ...OPS_SECTIONS, 'books', 'library_catalog', 'quran_catalog', 'defaults_catalog', 'worship_catalog'], true)
             ? [] : contentRows($draft, $section, $topic));
     $current = null;
     foreach ($rows as $index => $row) {
@@ -1208,12 +1239,13 @@ $adminText = static fn (string $label): string => adminTranslateLabel($label, $a
   <link rel="icon" href="/madar-web/mark.png" type="image/png">
   <link rel="stylesheet" href="/madar-web/brand.css">
   <link rel="stylesheet" href="dashboard.css?v=<?= e((string) @filemtime(__DIR__ . '/dashboard.css')) ?>">
-<?php if (in_array($section, ['publication', 'campaigns', 'screens', 'app_look', 'site', 'notifications', 'reports'], true)): ?><link rel="stylesheet" href="publication.css?v=<?= e((string) @filemtime(__DIR__ . '/publication.css')) ?>"><?php endif; ?>
+<?php if (in_array($section, ['publication', 'campaigns', 'screens', 'app_look', 'site', 'notifications', 'reports', ...OPS_SECTIONS, 'books'], true)): ?><link rel="stylesheet" href="publication.css?v=<?= e((string) @filemtime(__DIR__ . '/publication.css')) ?>"><?php endif; ?>
 <?php if ($section === 'widget_content'): ?><link rel="stylesheet" href="widget-preview.css?v=<?= e((string) @filemtime(__DIR__ . '/widget-preview.css')) ?>"><?php endif; ?>
 <?php if (in_array($section, ['campaigns', 'screens', 'app_look'], true)): ?><link rel="stylesheet" href="campaign.css?v=<?= e((string) @filemtime(__DIR__ . '/campaign.css')) ?>"><?php endif; ?>
 <?php if (in_array($section, ['screens', 'app_look'], true)): ?><link rel="stylesheet" href="screens.css?v=<?= e((string) @filemtime(__DIR__ . '/screens.css')) ?>"><?php endif; ?>
 <?php if ($section === 'app_look'): ?><link rel="stylesheet" href="design.css?v=<?= e((string) @filemtime(__DIR__ . '/design.css')) ?>"><?php endif; ?>
-<?php if (in_array($section, ['site', 'notifications', 'reports'], true)): ?><link rel="stylesheet" href="site.css?v=<?= e((string) @filemtime(__DIR__ . '/site.css')) ?>"><?php endif; ?>
+<?php if (in_array($section, ['site', 'notifications', 'reports', ...OPS_SECTIONS], true)): ?><link rel="stylesheet" href="site.css?v=<?= e((string) @filemtime(__DIR__ . '/site.css')) ?>"><?php endif; ?>
+<?php if (opsEnabled()): ?><link rel="stylesheet" href="ops.css?v=<?= e((string) @filemtime(__DIR__ . '/ops.css')) ?>"><?php endif; ?>
 <?php if ($section === 'media_center'): ?><link rel="stylesheet" href="media.css?v=<?= e((string) @filemtime(__DIR__ . '/media.css')) ?>"><?php endif; ?>
 <?php if (m2Enabled()): ?><link rel="stylesheet" href="m2-r03.css?v=<?= e((string) @filemtime(__DIR__ . '/m2-r03.css')) ?>"><?php endif; ?>
 <?php if (m2Enabled() && $section === 'design_studio'): ?><link rel="stylesheet" href="m2-design.css?v=<?= e((string) @filemtime(__DIR__ . '/m2-design.css')) ?>"><?php endif; ?>
@@ -1291,7 +1323,7 @@ $adminText = static fn (string $label): string => adminTranslateLabel($label, $a
         <a href="./?<?= e(http_build_query(['lang' => 'en'] + $_GET)) ?>" <?= $adminLang === 'en' ? 'aria-current="true"' : '' ?>>EN</a>
       </div>
       <?php endif; ?>
-      <a class="top-user" href="<?= e(adminNavHref('account')) ?>" title="<?= e($adminLang === 'en' ? 'My account' : 'حسابي') ?>"><bdi><?= e($user['username']) ?></bdi> · <?= e(adminTranslateLabel(ROLES[$user['role']] ?? $user['role'], $adminLang)) ?></a>
+      <?= opsBell($db, $user) ?><a class="top-user" href="<?= e(adminNavHref('account')) ?>" title="<?= e($adminLang === 'en' ? 'My account' : 'حسابي') ?>"><bdi><?= e($user['username']) ?></bdi> · <?= e(adminTranslateLabel(ROLES[$user['role']] ?? $user['role'], $adminLang)) ?></a>
       <a class="site-link" href="/"><?= e($adminLang === 'en' ? 'Website' : 'الموقع') ?></a>
       <form method="post"><?php controls('logout'); ?><button class="quiet"><?= e($adminLang === 'en' ? 'Log out' : 'خروج') ?></button></form>
     </div>
@@ -1342,14 +1374,14 @@ $adminText = static fn (string $label): string => adminTranslateLabel($label, $a
   <main id="admin-content" tabindex="-1">
     <header class="section-head">
       <div><h1><?= e($adminText($sections[$section])) ?></h1>
-        <?php if (!in_array($section, ['review', 'import_wizard', 'stories', 'releases', 'reports', 'chatgpt', 'cloud', 'fiqh_editor', 'hadith_editor', 'academy', 'catalog', 'relationships', 'topics', 'graph', 'import_center', 'tafsir_journey', 'journeys', 'design_studio', 'workspace', 'bulk_center', 'recycle_bin', 'cms_registry', 'm3_release', 'pilot', 'media_center', 'publication', 'campaigns', 'screens', 'app_look', 'site', 'notifications', 'library_catalog', 'quran_catalog', 'defaults_catalog', 'worship_catalog'], true)): ?>
+        <?php if (!in_array($section, ['review', 'import_wizard', 'stories', 'releases', 'reports', 'chatgpt', 'cloud', 'fiqh_editor', 'hadith_editor', 'academy', 'catalog', 'relationships', 'topics', 'graph', 'import_center', 'tafsir_journey', 'journeys', 'design_studio', 'workspace', 'bulk_center', 'recycle_bin', 'cms_registry', 'm3_release', 'pilot', 'media_center', 'publication', 'campaigns', 'screens', 'app_look', 'site', 'notifications', ...OPS_SECTIONS, 'books', 'library_catalog', 'quran_catalog', 'defaults_catalog', 'worship_catalog'], true)): ?>
           <div class="section-meta">
             <span class="badge <?= $dirty ? 'warn' : 'published' ?>"><?= $dirty ? 'مسودة غير منشورة' : 'المكتبة محدثة' ?></span>
             <span>حجم المسودة <?= e(feedSizeLabel(strlen($state['draft']))) ?></span>
           </div>
         <?php endif; ?>
       </div>
-      <?php if ($dirty && !in_array($section, ['home', 'review', 'import_wizard', 'stories', 'releases', 'reports', 'chatgpt', 'cloud', 'fiqh_editor', 'hadith_editor', 'academy', 'catalog', 'relationships', 'topics', 'graph', 'import_center', 'tafsir_journey', 'journeys', 'design_studio', 'workspace', 'bulk_center', 'recycle_bin', 'cms_registry', 'm3_release', 'pilot', 'media_center', 'publication', 'campaigns', 'screens', 'app_look', 'site', 'notifications', 'library_catalog', 'quran_catalog', 'defaults_catalog', 'worship_catalog'], true)): ?>
+      <?php if ($dirty && !in_array($section, ['home', 'review', 'import_wizard', 'stories', 'releases', 'reports', 'chatgpt', 'cloud', 'fiqh_editor', 'hadith_editor', 'academy', 'catalog', 'relationships', 'topics', 'graph', 'import_center', 'tafsir_journey', 'journeys', 'design_studio', 'workspace', 'bulk_center', 'recycle_bin', 'cms_registry', 'm3_release', 'pilot', 'media_center', 'publication', 'campaigns', 'screens', 'app_look', 'site', 'notifications', ...OPS_SECTIONS, 'books', 'library_catalog', 'quran_catalog', 'defaults_catalog', 'worship_catalog'], true)): ?>
         <?php if (allowedAction($user, 'publish', $section)): ?>
         <form method="post" action="<?= e(route($section, $topic, $edit)) ?>#confirm-action">
           <?php if (m1Enabled()): ?>
@@ -1569,6 +1601,10 @@ $adminText = static fn (string $label): string => adminTranslateLabel($label, $a
       <?php screenAdminView($db, $user, $screenResult ?? null); ?>
     <?php elseif ($section === 'app_look'): ?>
       <?php designAdminView($db, $user, $designResult ?? null); ?>
+    <?php elseif (in_array($section, OPS_SECTIONS, true)): ?>
+      <?php opsView($db, $user, $section); ?>
+    <?php elseif ($section === 'books'): ?>
+      <?php booksAdminView($db, $user, $bookResult ?? null); ?>
     <?php elseif ($section === 'notifications'): ?>
       <?php notifyAdminView($db, $user, $notifyResult ?? null); ?>
     <?php elseif ($section === 'site'): ?>

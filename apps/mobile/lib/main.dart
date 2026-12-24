@@ -10,6 +10,7 @@ import 'package:path_provider/path_provider.dart';
 
 import 'app/app.dart';
 import 'app/first_run.dart';
+import 'app/season_look_sync.dart';
 import 'core/audio/audio_handler.dart';
 import 'core/audio/audio_playback.dart';
 import 'core/auth/account_auth.dart';
@@ -31,6 +32,7 @@ import 'features/account/presentation/account_invite.dart';
 import 'features/adhkar/data/adhkar_layout.dart';
 import 'features/adhkar/data/adhkar_progress.dart';
 import 'features/articles/data/article_reading.dart';
+import 'features/books/data/books_store.dart';
 import 'features/fajr_alarm/application/fajr_alarm_controller.dart';
 import 'features/fiqh/data/fiqh_reading.dart';
 import 'features/hadith/data/hadith_app_data.dart';
@@ -116,6 +118,8 @@ Future<void> runMadar({List<Override> overrides = const []}) async {
         if (defaultTargetPlatform == TargetPlatform.android)
           prayerWidgetProvider.overrideWithValue(HomePrayerWidget()),
         if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android)
+          seasonLookTargetProvider.overrideWithValue(const PhoneSeasonLooks()),
+        if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android)
           downloadNoticesProvider.overrideWithValue(
             const AndroidDownloadNotices(),
           ),
@@ -167,6 +171,7 @@ final Set<String> storageAllowList = {
   HadithGoalPreference.key,
   HadithDownloads.excludedKey,
   FiqhReadingController.key,
+  BookPlaces.key,
   ArticleReadingController.key,
   'quran.lastRead.v1',
   LocalQuranBookmarks.key,

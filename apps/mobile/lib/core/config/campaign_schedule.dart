@@ -65,8 +65,7 @@ final class DatesWindow extends CampaignWindow {
 
   @override
   bool isOpen(DateTime date) {
-    final at =
-        '${'${date.year}'.padLeft(4, '0')}-${_two(date.month)}-${_two(date.day)}';
+    final at = dayKey(date);
     return at.compareTo(from) >= 0 && at.compareTo(to) <= 0;
   }
 }
@@ -97,5 +96,9 @@ bool _isDay(String text) {
   final day = DateTime.tryParse('${text}T00:00:00Z');
   return day != null && day.toIso8601String().startsWith(text);
 }
+
+/// `yyyy-MM-dd`, in ASCII digits whatever the language.
+String dayKey(DateTime date) =>
+    '${'${date.year}'.padLeft(4, '0')}-${_two(date.month)}-${_two(date.day)}';
 
 String _two(int n) => '$n'.padLeft(2, '0');
