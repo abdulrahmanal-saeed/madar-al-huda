@@ -2,10 +2,9 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../app/app_router.dart';
-import '../../../core/auth/google_account.dart';
+import '../../../core/auth/account_auth.dart';
 import '../../../core/routing/app_routes.dart';
 import '../application/account_sync.dart';
 
@@ -25,7 +24,10 @@ class _AccountSyncRunnerState extends ConsumerState<AccountSyncRunner> {
   static const _away = Duration(minutes: 5);
 
   late final AppLifecycleListener _lifecycle;
-  StreamSubscription<AuthState>? _signIns;
+  StreamSubscription<AccountUser?>? _signIns;
+
+  /// Whose sign-in was already answered; null for a guest.
+  String? _seen;
   DateTime? _left;
 
   void _sync() => unawaited(ref.read(accountSyncProvider.notifier).syncNow());
@@ -41,22 +43,34 @@ class _AccountSyncRunnerState extends ConsumerState<AccountSyncRunner> {
       onShow: () {
         final left = _left;
         if (left != null && DateTime.now().difference(left) > _away) _sync();
+        _askConfirmed();
       },
     );
-    _signIns = ref
-        .read(googleAuthProvider)
-        ?.onAuthStateChange
-        .listen(_onAuth, onError: (Object _) {});
+    final auth = ref.read(accountAuthProvider);
+    _seen = _ready(auth?.currentUser);
+    _signIns = auth?.changes.listen(_onAuth, onError: (Object _) {});
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _sync();
     });
   }
 
-  void _onAuth(AuthState change) {
-    final user = change.session?.user;
-    if (change.event != AuthChangeEvent.signedIn || user == null) return;
-    if (ref.read(syncServerProvider) == null) return;
-    if (ref.read(accountSyncProvider).answered(user.id)) {
+  /// They may be back from the message that confirms their address.
+  void _askConfirmed() {
+    final auth = ref.read(accountAuthProvider);
+    if (auth?.currentUser?.confirmed ?? true) return;
+    unawaited(auth!.refresh().catchError((Object _) {}));
+  }
+
+  /// Nothing is asked before the address is confirmed.
+  static String? _ready(AccountUser? user) =>
+      user != null && user.confirmed ? user.id : null;
+
+  void _onAuth(AccountUser? change) {
+    final user = _ready(change);
+    final signedIn = user != null && user != _seen;
+    _seen = user;
+    if (!signedIn || ref.read(syncServerProvider) == null) return;
+    if (ref.read(accountSyncProvider).answered(user)) {
       _sync();
     } else {
       unawaited(ref.read(appRouterProvider).push(AppRoutes.accountBackup));

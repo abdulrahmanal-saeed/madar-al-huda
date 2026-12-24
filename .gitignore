@@ -37,3 +37,8 @@ __pycache__/
 
 # Local admin data written by the PHP tests (database snapshots, media); never committed.
 .madar-admin/
+
+# Firebase tools
+.firebase/
+.firebaserc
+*-debug.log

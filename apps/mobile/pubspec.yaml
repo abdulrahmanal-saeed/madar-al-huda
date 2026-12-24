@@ -37,7 +37,13 @@ dependencies:
   material_ui: 1.11.1
   path_provider: 2.1.6
   shared_preferences: 2.5.6
-  supabase_flutter: 2.18.3
+  # Accounts. Without Firebase values in the build the app stays in guest mode.
+  firebase_core: 5.3.0
+  firebase_auth: 7.2.0
+  # Only the Android part of google_sign_in: the package itself would load
+  # Google's script on every visit to the website.
+  google_sign_in_android: 7.2.20
+  google_sign_in_platform_interface: 3.1.0
   flutter_local_notifications: 23.0.4
   home_widget: 0.10.0
   connectivity_plus: 7.3.1

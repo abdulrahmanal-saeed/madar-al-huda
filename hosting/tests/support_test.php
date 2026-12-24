@@ -157,9 +157,9 @@ sqRefused(fn () => privacySendCode($db, $owner, $p['ref'], $rev($p), 'person@exa
 // Their other reports: one fails, the others go, and trying again takes the rest.
 $r1 = $open('بلاغ سابق', 'problem', 'Person@example.com ', true); $r2 = $open('بلاغ آخر', 'suggestion', 'person@example.com');
 sq(privacyReports($db, 'person@example.com', $p['id']) === [$r1['id'], $r2['id']], 'their reports are found by the address');
-sqRefused(fn () => $step($p, 'progress'), 'مع الحساب', 'progress goes with the account');
+sqRefused(fn () => $step($p, 'progress'), 'بعد الحساب', 'progress is deleted after the account');
 sqRefused(fn () => $step($p, 'account', 'failed'), 'سبب', 'a failure says why');
-$step($p, 'account', 'failed', 'Supabase لم يرد');
+$step($p, 'account', 'failed', 'Firebase لم يرد');
 sqRefused(fn () => privacyFinish($db, $owner, $p['ref'], $rev($p)), 'بقيت خطوات', 'a failed step holds it open');
 $half = $step($p, 'reports', 'done', '', 'person@example.com', static function (PDO $db, int $id) use ($r2): void { $db->exec("DELETE FROM reports WHERE id = $id"); if ($id === $r2['id']) throw new RuntimeException('disk'); supportErase($db, $id); });
 sq($half['state'] === 'failed' && $half['count'] === 1 && $db->query("SELECT COUNT(*) FROM reports WHERE id = {$r1['id']}")->fetchColumn() == 0 && $db->query("SELECT message FROM reports WHERE id = {$r2['id']}")->fetchColumn() === 'بلاغ آخر', 'one gone, one whole');
@@ -172,7 +172,7 @@ $b4 = $step($p, 'backups');
 sq($b4['state'] === 'later' && $b4['count'] === 1 && is_dir(storage() . '/backups/admin-ci.test'), 'copies are counted and left, never called deleted');
 $proof = privacyFinish($db, $owner, $p['ref'], $rev($p));
 $kept = encode([$proof, $db->query("SELECT * FROM reports WHERE id = {$p['id']}")->fetch(PDO::FETCH_ASSOC), $row($p['id']), privacyCase($db, $p['id']), supportEvents($db, $p['id'])]);
-foreach (['person@example.com', 'MARKDETAIL', 'Supabase'] as $private) sq(!str_contains($kept, $private), "$private is gone from what is kept");
+foreach (['person@example.com', 'MARKDETAIL', 'Firebase'] as $private) sq(!str_contains($kept, $private), "$private is gone from what is kept");
 $body = $proof; unset($body['sha256']);
 sq($proof['sha256'] === hash('sha256', encode($body)) && $proof['steps']['backups']['state'] === 'later', 'a proof that can be checked, and says that copies remain');
 $last = $follow(['ref' => $p['ref'], 'code' => $p['code']])[1]['ticket'];

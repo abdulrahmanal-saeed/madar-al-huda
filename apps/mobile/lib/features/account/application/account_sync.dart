@@ -5,24 +5,29 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:sqflite/sqflite.dart' as sqflite;
-import 'package:supabase_flutter/supabase_flutter.dart';
 
-import '../../../core/auth/google_account.dart';
+import '../../../core/auth/account_auth.dart';
+import '../../../core/auth/firebase_account_auth.dart';
 import '../../../core/storage/storage_providers.dart';
+import '../../../core/sync/firestore_sync_server.dart';
 import '../../../core/sync/sync_engine.dart';
 import '../../../core/sync/sync_server.dart';
 import '../../../core/sync/sync_shadow.dart';
 import 'account_name.dart';
 import 'sync_sources.dart';
 
+/// An account from before the move to Firebase. Its number changed with the
+/// move, so another number does not mean another person.
+bool isOldAccount(String id) => _oldAccount.hasMatch(id);
+
+final _oldAccount = RegExp(r'^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$');
+
 /// The account's copy, or null in a build without accounts.
 final syncServerProvider = Provider<SyncServer?>((ref) {
-  if (ref.watch(googleAuthProvider) == null) return null;
-  try {
-    return SupabaseSyncServer(Supabase.instance.client);
-  } on Object {
-    return null;
-  }
+  final auth = ref.watch(accountAuthProvider);
+  return auth is FirebaseAccountAuth
+      ? FirestoreSyncServer(project: auth.project, auth: auth)
+      : null;
 });
 
 final syncShadowProvider = FutureProvider<SyncShadow?>((ref) async {
@@ -125,7 +130,13 @@ class AccountSyncController extends Notifier<AccountSyncState> {
     }
   }
 
-  User? get _user => ref.read(googleAuthProvider)?.currentUser;
+  /// Who may keep progress in their account: not someone whose address was
+  /// never confirmed.
+  AccountUser? get _user =>
+      switch (ref.read(accountAuthProvider)?.currentUser) {
+        final user? when user.confirmed => user,
+        _ => null,
+      };
 
   Future<void> _save(AccountSyncState next) async {
     state = next;
@@ -146,7 +157,7 @@ class AccountSyncController extends Notifier<AccountSyncState> {
   Future<bool> usedByAnother() async {
     final shadow = await ref.read(syncShadowProvider.future);
     final owner = await shadow?.meta(SyncEngine.ownerKey);
-    return owner != null && owner != _user?.id;
+    return owner != null && owner != _user?.id && !isOldAccount(owner);
   }
 
   /// The user agreed. Nothing leaves the phone before this.
@@ -155,11 +166,11 @@ class AccountSyncController extends Notifier<AccountSyncState> {
     if (user == null) return;
     // Google's name to begin with. One chosen earlier in this account arrives
     // with the first sync and replaces it.
-    final someoneElse = state.user != null && state.user != user.id;
+    final before = state.user;
+    final someoneElse =
+        before != null && before != user.id && !isOldAccount(before);
     if (someoneElse || ref.read(accountNameProvider) == null) {
-      final meta = user.userMetadata;
-      final name = meta?['full_name'] ?? meta?['name'];
-      if (name is String) {
+      if (user.name case final name?) {
         await ref.read(accountNameProvider.notifier).save(name);
       }
     }
@@ -235,15 +246,23 @@ class AccountSyncController extends Notifier<AccountSyncState> {
   /// Deletes the account and all it holds. The phone keeps its progress.
   Future<void> deleteAccount() async {
     final server = ref.read(syncServerProvider);
-    final auth = ref.read(googleAuthProvider);
+    final auth = ref.read(accountAuthProvider);
     if (server == null || auth == null) throw StateError('No account');
     await _running;
-    await server.deleteAccount();
+    try {
+      await server.deleteAccount();
+    } on Object {
+      // Part of it may be gone already. Nothing more is sent to an account
+      // that is being deleted, unless they ask for it again.
+      await (await ref.read(syncShadowProvider.future))?.clear();
+      await turnOff();
+      rethrow;
+    }
     await (await ref.read(syncShadowProvider.future))?.clear();
     await _save(const AccountSyncState());
     try {
-      await auth.signOut(scope: SignOutScope.local);
-    } on AuthException {
+      await auth.signOut();
+    } on Object {
       // The session is gone from the phone; the account no longer exists.
     }
   }

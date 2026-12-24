@@ -4,7 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../core/auth/google_account.dart';
+import '../core/auth/account_auth.dart';
 import '../core/localization/l10n_extension.dart';
 import '../core/platform/web_app.dart';
 import '../core/storage/key_value_store.dart';
@@ -94,7 +94,7 @@ final List<_ReminderSwitch> _reminders = [
 
 class _FirstRunFlowState extends ConsumerState<FirstRunFlow> {
   late _Step _step =
-      phoneOnlyFeatures && ref.read(googleAuthProvider)?.currentUser == null
+      phoneOnlyFeatures && ref.read(accountAuthProvider)?.currentUser == null
       ? _Step.account
       : _Step.look;
   bool _busy = false;
