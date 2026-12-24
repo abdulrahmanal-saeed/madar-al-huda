@@ -152,7 +152,7 @@ function academyV3Outline(PDO $db): array
     while ($row = $rows->fetch(PDO::FETCH_ASSOC)) {
         $body = json_decode((string) $row['body'], true, 512, JSON_THROW_ON_ERROR);
         $title = $body['title'] ?? null;
-        if (is_array($title)) $title = array_intersect_key($title, ['ar' => true, 'en' => true]);
+        if (is_array($title)) $title = academyCleanTitle(array_intersect_key($title, ['ar' => true, 'en' => true]));
         $manifest['outline'][] = [
             'id' => $row['id'], 'level' => $row['level'], 'track' => $row['track'],
             'revision' => (int) $row['published_revision'], 'title' => $title, 'quizId' => $row['quiz'],
@@ -179,7 +179,7 @@ function academyV3Track(PDO $db, string $level, string $track, int $page, int $s
     foreach ($slice as $row) {
         $id = (string) $row['id'];
         $body = academyRevisionBody($db, 'lesson', $id, (int) $row['published_revision']);
-        $title = $body === null ? null : ($body['title'] ?? null);
+        $title = $body === null ? null : academyCleanTitle($body['title'] ?? null);
         $rows[] = array_filter(['id' => $id, 'revision' => (int) $row['published_revision'], 'title' => $title,
             'updatedAt' => (int) $row['updated_at'], 'sortOrder' => (int) $row['sort_order'],
             'cards' => $parts['flashcard'][$id] ?? 0, 'activities' => $parts['activity'][$id] ?? 0,

@@ -44,6 +44,23 @@ foreach (['lesson' => ['FND-AQD-01', 'FND-AQD-02', 'FND-PUR-01', 'INT-AQD-01', '
     foreach ($ids as $id) $publish($db, $owner, $kind, $id);
 }
 
+// ---- 0. Authoring codes leave on the way out; the stored revision keeps them.
+$coded = $lesson('FND-AQD-02', 'FND', 'AQD');
+$coded['title'] = ['ar' => 'FND-AQD-02 — عنوان', 'en' => 'FND-AQD-02 — Title'];
+$coded['blocks'] = [['type' => 'paragraph', 'text' => ['ar' => 'نص [مسلم، 8a، E01].', 'en' => 'Text (E01).']],
+    ['type' => 'paragraph', 'text' => ['ar' => 'المصدر: E01–E02', 'en' => 'Source: E01–E02']]];
+academySave($db, 'lesson', $coded, (int) academyItem($db, 'lesson', 'FND-AQD-02')['revision'], 'user:9');
+$publish($db, $owner, 'lesson', 'FND-AQD-02');
+$sent = academyV3Lesson($db, 'FND-AQD-02');
+afv($sent['lesson']['blocks'] === [['type' => 'paragraph', 'text' => ['ar' => 'نص [مسلم، ٨].', 'en' => 'Text.']]], 'lesson text is sent clean');
+afv($sent['lesson']['title'] === ['ar' => 'عنوان', 'en' => 'Title'], 'lesson title is sent without its code');
+$item = academyItem($db, 'lesson', 'FND-AQD-02');
+$stored = academyRevisionBody($db, 'lesson', 'FND-AQD-02', (int) $item['published_revision']);
+afv($stored['blocks'][0]['text']['en'] === 'Text (E01).' && count($stored['blocks']) === 2, 'stored revision is untouched');
+foreach ([academyV3Outline($db)['outline'], academyV3Track($db, 'FND', 'AQD', 0, 25)['items']] as $rows) {
+    afv(array_column($rows, 'title', 'id')['FND-AQD-02'] === ['ar' => 'عنوان', 'en' => 'Title'], 'listed titles are clean');
+}
+
 // ---- 1. The manifest is an index, not the content.
 $manifest = academyV3Manifest($db);
 afv($manifest['schema'] === 3 && $manifest['protocol'] === 3, 'protocol 3');

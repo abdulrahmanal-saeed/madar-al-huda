@@ -5,6 +5,7 @@ require_once __DIR__ . '/library-sync.php';
 require_once __DIR__ . '/academy-media.php';
 require_once __DIR__ . '/academy-relations.php';
 require_once __DIR__ . '/academy-exam-runtime.php';
+require_once __DIR__ . '/academy-text-clean.php';
 
 /*
  * Published Academy feed. Only records with a published revision appear, at
@@ -33,9 +34,9 @@ function academyPublishedBody(PDO $db, string $kind, string $id): ?array
 function academyPublicQuestion(array $body, int $revision): array
 {
     $options = array_map(static fn (array $o): array => ['id' => $o['id'], 'text' => $o['text']], (array) ($body['options'] ?? []));
-    return array_filter(['id' => $body['id'], 'revision' => $revision, 'type' => $body['type'] ?? null,
+    return academyCleanTree(array_filter(['id' => $body['id'], 'revision' => $revision, 'type' => $body['type'] ?? null,
         'skill' => $body['skill'] ?? null, 'objective' => $body['objective'] ?? null,
-        'prompt' => $body['prompt'] ?? null, 'options' => $options], static fn (mixed $v): bool => $v !== null);
+        'prompt' => $body['prompt'] ?? null, 'options' => $options], static fn (mixed $v): bool => $v !== null), []);
 }
 
 function academyQuestionKey(array $body): array
@@ -70,7 +71,7 @@ function academyFeedVersion(PDO $db): array
     foreach ($db->query("SELECT kind, COUNT(*) AS n, COALESCE(SUM(revision), 0) AS r FROM academy_items WHERE published_revision IS NOT NULL GROUP BY kind ORDER BY kind")->fetchAll(PDO::FETCH_ASSOC) as $group) {
         $counts[(string) $group['kind']] = [(int) $group['n'], (int) $group['r']];
     }
-    $seed = 'academy-v3|' . implode('|', [(int) $row['n'], (int) $row['u'], (int) $row['r'], (int) $row['p'], (int) $row['s']]) . '|' . libraryV2Json($counts);
+    $seed = 'academy-v3|t' . ACADEMY_TEXT_CLEAN_VERSION . '|' . implode('|', [(int) $row['n'], (int) $row['u'], (int) $row['r'], (int) $row['p'], (int) $row['s']]) . '|' . libraryV2Json($counts);
     return ['version' => substr(hash('sha256', $seed), 0, 32), 'updatedAt' => (int) $row['u'], 'counts' => $counts];
 }
 
@@ -116,7 +117,9 @@ function academyFeedLessonEntry(PDO $db, array $item): array
         }
         $entry['quiz'] = ['id' => $quiz['id'], 'passMark' => $quiz['passMark'] ?? null, 'questions' => $questions];
     }
-    return [$entry, $keys];
+    // Authoring codes leave the text here, on the way out; the stored revisions keep them.
+    $ambiguous = academyAmbiguousNumbers($entry);
+    return [academyCleanTree($entry, $ambiguous), academyCleanTree($keys, $ambiguous)];
 }
 
 /**
