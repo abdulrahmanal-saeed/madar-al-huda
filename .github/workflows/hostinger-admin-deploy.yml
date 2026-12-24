@@ -130,8 +130,8 @@ jobs:
           php hosting/tests/hadith_scale_test.php
           php hosting/tests/tafsir_test.php
           tar -czf "$RUNNER_TEMP/fiqh-migration.tar.gz" hosting/fiqh-production.php hosting/fiqh-stage.php hosting/admin/fiqh-model.php hosting/admin/fiqh-storage.php hosting/admin/nested-tx.php hosting/admin/fiqh-metadata.php hosting/admin/fiqh-review.php docs/content/fiqh/seed.json
-          # M6: the website's records, notifications and support, on made-up data only.
-          for name in site site_pages site_legal site_search site_identity news_campaigns support m6_acceptance; do
+          # M6: the website's records, notifications and support. M7: monitoring, recovery, books and season looks. On made-up data only.
+          for name in site site_pages site_legal site_search site_identity news_campaigns support m6_acceptance ops_health ops_recovery ops_deploys ops_inbox screen_compare books season_looks ops_acceptance; do
             php "hosting/tests/${name}_test.php"
           done
           php -l hosting/web/privacy/index.php

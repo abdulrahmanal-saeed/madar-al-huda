@@ -91,7 +91,7 @@ if (searchForm && searchInput && searchList) {
     if (!shown.length) {
       const empty = document.createElement('li');
       empty.className = 'empty';
-      empty.textContent = 'لا يوجد قسم بهذا الاسم.';
+      empty.textContent = document.documentElement.lang === 'en' ? 'No section has this name.' : 'لا يوجد قسم بهذا الاسم.';
       searchList.append(empty);
     }
     shown.forEach((page, i) => {

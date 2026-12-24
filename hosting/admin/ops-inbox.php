@@ -5,7 +5,7 @@ require_once __DIR__ . '/ops-health.php';
 require_once __DIR__ . '/ops-deploys.php';
 
 /*
- * M7-04 (REQ-070): what needs a person, in one list. An event is one problem, not one message: when it happens again its count grows, and when it comes
+ * M7-04 (REQ-209): what needs a person, in one list. An event is one problem, not one message: when it happens again its count grows, and when it comes
  * back after it was closed it opens again. Reading is not solving. Nothing here sends anything to anybody, and nothing is copied out of support messages
  * or logs: an event holds a kind, a place and a name the dashboard itself gave. It has nothing to do with the notifications of M6.
  */

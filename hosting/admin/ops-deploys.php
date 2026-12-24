@@ -4,7 +4,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/ops.php';
 
 /*
- * M7-03 (REQ-069): what was built, what was uploaded, what is really running, and what people can really get. Four different facts, each with its own
+ * M7-03 (REQ-078): what was built, what was uploaded, what is really running, and what people can really get. Four different facts, each with its own
  * source, and «not known» when no source says so. A green run on GitHub is not a deployment, and a file in Play is not a version people have.
  *
  * Read-only: nothing here starts a run, publishes, or holds a key. Sources:

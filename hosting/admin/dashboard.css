@@ -399,6 +399,8 @@ kbd { font: .75rem/1.4 ui-monospace, Consolas, monospace; direction: ltr; paddin
 .admin-search input[type="search"]::placeholder { color: #cbbfdc; }
 .admin-search input[type="search"]:focus-visible { outline-color: var(--coral); background: #ffffff1c; }
 .admin-search > kbd { position: absolute; inset-inline-end: .55rem; color: #d9cfea; background: transparent; border-color: #ffffff36; pointer-events: none; }
+/* The key names read left to right, so in Arabic their own «end» is the side where the words begin. */
+[dir="rtl"] .admin-search > kbd { inset-inline: .55rem auto; }
 .admin-search-results { position: absolute; z-index: 20; inset-block-start: calc(100% + .35rem); inset-inline: 0; margin: 0; padding: .3rem; list-style: none; max-block-size: min(24rem, 70dvh); overflow: auto; background: var(--paper); color: var(--ink); border: 1px solid var(--line); border-radius: .8rem; box-shadow: 0 14px 34px #0004; }
 .admin-search-results [role="option"] { display: grid; gap: .05rem; padding: .5rem .7rem; border-radius: .55rem; cursor: pointer; }
 .admin-search-results [role="option"] span { color: var(--muted); font-size: .8rem; }
