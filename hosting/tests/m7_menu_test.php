@@ -29,6 +29,8 @@ foreach ($areas as $name => $section) m7j(array_filter($menu, static fn (string 
 $closed = [];
 foreach ($menu as $h) { $page = $site->get($h); if ($site->status !== 200 || !str_contains($page, 'admin-search-index')) $closed[] = "$h {$site->status}"; }
 m7j($closed === [], $say('every link of the menu opens, not: ' . implode(', ', $closed)));
+$cards = static fn (string $page): int => substr_count(substr($page, (int) strpos($page, 'home-library-title')), 'href="./?section=');
+m7j($cards($site->get('section=home')) > 5 && $cards($site->get('section=home&lang=en')) === $cards($site->get('section=home&lang=ar')), $say('the shortcuts of the home page are there in both languages'));
 m7j($site->complaints() === '', $say('and none of them complains'));
 
 $db = null; $site->close();

@@ -23,6 +23,10 @@ try {
     if (supportEnabled()) { supportTables($db); $kept = supportRetention($db); $run['expired'] = $kept['private'] + $kept['text']; }
     // The heartbeat is written before the checks, so that a slow check is never taken for a worker that died.
     opsWorkerEnd($db, 'publication', $run['failed'] === 0);
+    // Backup copies past their 90 days. Its own faults are logged and do not make the publication's result a failure.
+    require_once __DIR__ . '/cloud-admin.php';
+    require_once __DIR__ . '/backup-retention.php';
+    $run['backups'] = backupRetention($db);
     opsWorkerChecks($db);
     echo json_encode(['ok' => $run['failed'] === 0] + $run) . "\n";
     exit($run['failed'] === 0 ? 0 : 1);

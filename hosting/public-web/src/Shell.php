@@ -5,7 +5,7 @@ namespace Madar\PublicWeb;
 
 /**
  * M6-02: the owner's identity inside the web app's first page and its install file, before any script runs. The build's own files are never written:
- * each answer starts from them, and a build this class does not recognise is refused whole, so that shell.php sends it untouched.
+ * each answer starts from them, and a build this class does not recognise is refused whole, so that app-page.php sends it untouched.
  */
 final class Shell
 {

@@ -15,7 +15,7 @@ Status: BLOCKED on actual production recovery evidence. Owner: ChatGPT (engineer
 | Mechanism | Source behavior | Missing evidence |
 |---|---|---|
 | Academy snapshot | hosting/admin/academy-backup.php: consistent whole SQLite snapshot, VACUUM INTO / online fallback, private permissions and limited retention | Recent verified recovery point and isolated real restore |
-| Deployment snapshot | .github/workflows/hostinger-admin-deploy.yml: code/web copies and VACUUM INTO DB, automatic historical prune disabled | Current retention, exact inventory, verified remote copy, restore |
+| Deployment snapshot | .github/workflows/hostinger-admin-deploy.yml: code/web copies and VACUUM INTO DB, copies older than 90 days removed, the newest kept (`backup-retention.php`) | Current retention, exact inventory, verified remote copy, restore |
 | Standalone database tool | hosting/tools/library-backup.php: integrity_check, table counts before/after, flags concurrent writes | Actual authorized offline run |
 | Cloud DB | hosting/admin/cloud-backup.php: encryption, upload, download/decrypt/hash verification, scheduler at most every six hours when worker runs | Actual recent verified manifest, worker schedule, independent recovery-key availability |
 | Cloud historical migration | hosting/admin/cloud-admin.php and cloud-backup.php: scans backups, academy-backups and stories-archive | Coverage reconciliation; active Academy/library media are not included in this historical scan |

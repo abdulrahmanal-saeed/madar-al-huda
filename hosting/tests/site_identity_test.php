@@ -76,7 +76,7 @@ mkdir(ROOT . '/madar-public/src/Catalog', 0700, true);
 file_put_contents(ROOT . '/web-app/index.html', $index);
 file_put_contents(ROOT . '/web-app/manifest.json', $manifest);
 $public = dirname(__DIR__) . '/public-web';
-foreach (['index.php', 'shell.php', 'site.css', ...array_map(static fn (string $f): string => substr($f, strlen($public) + 1), [...glob("$public/src/*.php"), ...glob("$public/src/Catalog/*.php")])] as $f) file_put_contents(ROOT . "/madar-public/$f", $lf("$public/$f"));
+foreach (['index.php', 'app-page.php', 'site.css', ...array_map(static fn (string $f): string => substr($f, strlen($public) + 1), [...glob("$public/src/*.php"), ...glob("$public/src/Catalog/*.php")])] as $f) file_put_contents(ROOT . "/madar-public/$f", $lf("$public/$f"));
 si($why() === '', 'the colours alone can be published, before Home: ' . $why());
 $rev = static fn (): int => siteRecord($db, 'identity')['revision'];
 $edit = static fn (array $change): array => siteEdit($db, $owner, 'identity', $rev(), static fn (array $d): array => $change + $d);
@@ -102,9 +102,9 @@ si(is_file(siteIdentityFile()) && siteServedRight($db) && siteServed()['identity
 $loader = siteViewHtml($db, $owner, sitePreview($db, $owner, 'identity')['views']['after'], '/home', null, true);
 si($loader !== null && !str_contains($loader, '<script') && !str_contains($loader, '<noscript') && str_contains($loader, 'noindex') && str_contains($loader, '@media all {') && str_contains($loader, 'madar-loading'), 'the preview is the app’s own first page, and runs nothing');
 
-// ---- shell.php as the server runs it
+// ---- app-page.php as the server runs it
 $ask = static function (string $path, string $tag = '') : array {
-    $code = '$_SERVER["REQUEST_URI"] = ' . var_export($path, true) . '; $_SERVER["REQUEST_METHOD"] = "GET"; $_SERVER["HTTP_IF_NONE_MATCH"] = ' . var_export($tag, true) . '; register_shutdown_function(static function (): void { fwrite(STDERR, "STATUS " . (http_response_code() ?: 200)); }); require ' . var_export(ROOT . '/madar-public/shell.php', true) . ';';
+    $code = '$_SERVER["REQUEST_URI"] = ' . var_export($path, true) . '; $_SERVER["REQUEST_METHOD"] = "GET"; $_SERVER["HTTP_IF_NONE_MATCH"] = ' . var_export($tag, true) . '; register_shutdown_function(static function (): void { fwrite(STDERR, "STATUS " . (http_response_code() ?: 200)); }); require ' . var_export(ROOT . '/madar-public/app-page.php', true) . ';';
     $run = proc_open([PHP_BINARY, '-d', 'log_errors=0', '-d', 'display_errors=0', '-r', $code], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
     $out = [stream_get_contents($pipes[1]), stream_get_contents($pipes[2])];
     proc_close($run);

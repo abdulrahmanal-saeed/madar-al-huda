@@ -10,6 +10,7 @@ $site->enrol();
 $say = static fn (string $m) => $m . ': ' . $site->status . ' ' . $site->complaints();
 $page = $site->get('section=ops_recovery');
 oh($site->status === 200 && substr_count($page, '<li class="ops-card') === 8 && str_contains($page, 'لا شيء مؤكد') && str_contains($page, 'لم تُجرَ أي تجربة'), $say('nothing is copied and nothing was tried'));
+oh(str_contains($page, 'النسخة تُحذف بعد 90 يومًا'), 'the page says how long a copy is kept');
 oh(preg_match_all('/name="action" value="(ops_[a-z_]+)"/', $page, $m) === 1 && $m[1] === ['ops_drill'], 'the only button is the drill');
 $library = $site->db()->query('SELECT * FROM library')->fetchAll();
 $page = $site->submit('section=ops_recovery', ['value="ops_drill"']);

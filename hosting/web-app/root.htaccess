@@ -29,7 +29,7 @@ RewriteRule ^(admin|app|Prophet\sStories|privacy|\.well-known|madar-web|download
 # M6: the owner's icons and colours in the app's first page and install file.
 # Without a published identity these two are the built files, untouched.
 RewriteCond %{DOCUMENT_ROOT}/.madar-identity-on -f
-RewriteRule ^(?:index\.html|manifest\.json)$ /madar-public/shell.php [L]
+RewriteRule ^(?:index\.html|manifest\.json)$ /madar-public/app-page.php [L]
 # The app's own files (main.dart.js, assets/, canvaskit/, icons/ …).
 RewriteCond %{DOCUMENT_ROOT}/web-app/$1 -f
 RewriteRule ^(.+)$ /web-app/$1 [L]
@@ -39,7 +39,7 @@ RewriteCond %{REQUEST_FILENAME} -d
 RewriteRule ^.+$ - [L]
 # Every other address (/, /home, /quran, /library/fiqh …) is a page of the app.
 RewriteCond %{DOCUMENT_ROOT}/.madar-identity-on -f
-RewriteRule ^ /madar-public/shell.php [L]
+RewriteRule ^ /madar-public/app-page.php [L]
 RewriteRule ^ /web-app/index.html [L]
 </IfModule>
 # END Madar web app
