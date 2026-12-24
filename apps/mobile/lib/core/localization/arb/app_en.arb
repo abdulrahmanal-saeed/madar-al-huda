@@ -1870,8 +1870,6 @@
   "@firstRunContinueAsGuest": {"description":"First run: proceed without signing in."},
   "firstRunGoogleOpening": "Opening Google sign-in…",
   "@firstRunGoogleOpening": {"description":"First run: shown while opening the Google sign-in browser."},
-  "firstRunGoogleOpened": "Finish signing in in your browser, then return to the app.",
-  "@firstRunGoogleOpened": {"description":"First run: shown after the Google sign-in browser opens."},
   "firstRunLookTitle": "Choose your language and look",
   "@firstRunLookTitle": {"description":"First run: language and theme."},
   "firstRunNext": "Next",
@@ -3814,5 +3812,129 @@
   "booksNoConnection": "The download was interrupted. Try again and it goes on from there.",
   "@booksNoConnection": {"description": "The connection failed."},
   "booksBusy": "Wait for the present download to finish.",
-  "@booksBusy": {"description": "Another download is running."}
+  "@booksBusy": {"description": "Another download is running."},
+  "accountEmailSignIn": "Sign in with email",
+  "@accountEmailSignIn": {
+    "description": "Settings row and page title for signing in, or making an account, with an email and a password"
+  },
+  "accountEmailAccount": "Email account",
+  "@accountEmailAccount": {
+    "description": "Row that shows the address of an account made with an email and a password"
+  },
+  "accountEmail": "Email",
+  "@accountEmail": {
+    "description": "Label of the email field"
+  },
+  "accountPassword": "Password",
+  "@accountPassword": {
+    "description": "Label of the password field"
+  },
+  "accountPasswordHint": "At least 8 characters.",
+  "@accountPasswordHint": {
+    "description": "Under the password field while making an account"
+  },
+  "accountPasswordMissing": "Enter your password.",
+  "@accountPasswordMissing": {
+    "description": "Shown when signing in without a password"
+  },
+  "accountPasswordShow": "Show password",
+  "@accountPasswordShow": {
+    "description": "Button that shows the typed password"
+  },
+  "accountPasswordHide": "Hide password",
+  "@accountPasswordHide": {
+    "description": "Button that hides the typed password"
+  },
+  "accountEnter": "Sign in",
+  "@accountEnter": {
+    "description": "Button that signs in with the email and password"
+  },
+  "accountCreate": "Create account",
+  "@accountCreate": {
+    "description": "Button that makes an account with the email and password"
+  },
+  "accountHaveOne": "I have an account",
+  "@accountHaveOne": {
+    "description": "Switches the form to signing in"
+  },
+  "accountNeedOne": "I don’t have an account",
+  "@accountNeedOne": {
+    "description": "Switches the form to making an account"
+  },
+  "accountForgot": "Forgot your password?",
+  "@accountForgot": {
+    "description": "Sends a message that sets a new password"
+  },
+  "accountResetSent": "If this email has an account, you will get a message to choose a new password. Check your spam folder too.",
+  "@accountResetSent": {
+    "description": "After asking for a new password; it does not say whether the account exists"
+  },
+  "accountWrongDetails": "The email or password is not right. If you sign in with Google, use the Google button.",
+  "@accountWrongDetails": {
+    "description": "Sign-in was refused"
+  },
+  "accountEmailTaken": "This email already has an account. Sign in with it.",
+  "@accountEmailTaken": {
+    "description": "Making an account with an address that has one"
+  },
+  "accountBadEmail": "Enter a valid email.",
+  "@accountBadEmail": {
+    "description": "The address is not written like an email address"
+  },
+  "accountWeakPassword": "Choose a password of at least 8 characters that is hard to guess.",
+  "@accountWeakPassword": {
+    "description": "The new password is too short or too easy"
+  },
+  "accountOffline": "You are offline. Try again.",
+  "@accountOffline": {
+    "description": "An account request could not reach the server"
+  },
+  "accountTooManyTries": "Too many tries. Wait a little and try again.",
+  "@accountTooManyTries": {
+    "description": "The server asks to wait"
+  },
+  "accountProblem": "That did not work. Try again.",
+  "@accountProblem": {
+    "description": "Any other failed account request"
+  },
+  "accountConfirmTitle": "Confirm your email",
+  "@accountConfirmTitle": {
+    "description": "Row shown until the address of a new account is confirmed"
+  },
+  "accountConfirmBody": "We sent you a message with a link. Open it, then come back to the app. Nothing is kept in your account before that.",
+  "@accountConfirmBody": {
+    "description": "Explains the confirmation message"
+  },
+  "accountConfirmDone": "I confirmed it",
+  "@accountConfirmDone": {
+    "description": "Button that checks whether the address was confirmed"
+  },
+  "accountConfirmAgain": "Send the message again",
+  "@accountConfirmAgain": {
+    "description": "Button that sends the confirmation message again"
+  },
+  "accountConfirmSent": "The message was sent. Check your spam folder too.",
+  "@accountConfirmSent": {
+    "description": "After sending the confirmation message again"
+  },
+  "accountNotConfirmed": "Your email is not confirmed yet. Open the link in the message first.",
+  "@accountNotConfirmed": {
+    "description": "The user says it is confirmed, but it is not"
+  },
+  "accountDeletePassword": "Enter your password to confirm.",
+  "@accountDeletePassword": {
+    "description": "Above the password field in the delete account dialog"
+  },
+  "accountDeleteGoogle": "Google will ask you to choose your account again first.",
+  "@accountDeleteGoogle": {
+    "description": "In the delete account dialog for a Google account"
+  },
+  "firstRunWithEmail": "Continue with email",
+  "@firstRunWithEmail": {
+    "description": "Welcome page: opens the email and password form"
+  },
+  "firstRunOtherWays": "Other ways",
+  "@firstRunOtherWays": {
+    "description": "Welcome page: closes the email and password form"
+  }
 }

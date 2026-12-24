@@ -1,0 +1,96 @@
+rules_version = '2';
+
+// What a signed-in user chose to keep in their account. Everything belongs to
+// one user; nobody else, signed in or not, can read or change it.
+//
+// users/{uid}                 the account's counter
+//   rev       int             the last number given to a change
+//   closed    timestamp?      set when the user deletes the account
+//
+// users/{uid}/progress/{id}   one document per item; id = kind + "." + item
+//   kind      string          ^[a-z_]{1,32}$, never changes
+//   item      string          1–200 characters, never changes
+//   data      string | null   the item as JSON; null once the user removed it
+//   changedAt timestamp       when the user changed it; the later change stays
+//   rev       int             order of arrival, taken from the counter
+//
+// The client is apps/mobile/lib/core/sync/firestore_sync_server.dart and the
+// tests of both are in apps/mobile/test/core/sync/firestore_rules_test.dart.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /users/{uid} {
+      function mine() {
+        return request.auth != null && request.auth.uid == uid;
+      }
+
+      // An address typed wrong must not start to collect someone's progress.
+      function confirmed() {
+        return mine() && request.auth.token.email_verified == true;
+      }
+
+      // Another phone keeps a valid sign-in for up to an hour after the
+      // account was deleted. Only a sign-in made after that opens it again.
+      function notClosed() {
+        return resource == null
+          || !('closed' in resource.data)
+          || timestamp.value(request.auth.token.auth_time * 1000) > resource.data.closed;
+      }
+
+      // One step holds at most 500 writes, so the count never jumps further.
+      function counts(data) {
+        return data.keys().hasOnly(['rev'])
+          && data.rev is int
+          && data.rev > (resource == null ? 0 : resource.data.rev)
+          && data.rev <= (resource == null ? 0 : resource.data.rev) + 500;
+      }
+
+      function closes(data) {
+        return data.keys().hasOnly(['rev', 'closed'])
+          && data.keys().hasAll(['rev', 'closed'])
+          && data.rev is int
+          && data.rev == (resource == null ? 0 : resource.data.rev)
+          && data.closed == request.time;
+      }
+
+      allow get: if mine();
+      allow create, update: if (confirmed() && notClosed() && counts(request.resource.data))
+        || (mine() && closes(request.resource.data));
+
+      match /progress/{id} {
+        function account() {
+          return /databases/$(database)/documents/users/$(uid);
+        }
+
+        // Numbered in the same step as the counter, so no phone skips one.
+        function numbered(data) {
+          return data.rev is int
+            && (!exists(account()) || data.rev > get(account()).data.rev)
+            && data.rev <= getAfter(account()).data.rev;
+        }
+
+        function valid(data) {
+          return data.keys().hasOnly(['kind', 'item', 'data', 'changedAt', 'rev'])
+            && data.keys().hasAll(['kind', 'item', 'data', 'changedAt', 'rev'])
+            && data.kind is string && data.kind.matches('^[a-z_]{1,32}$')
+            && data.item is string && data.item.size() >= 1 && data.item.size() <= 200
+            && id.size() <= 1100
+            && id.matches('^[a-z_]{1,32}[.][A-Za-z0-9_-]+$')
+            && id.split('[.]')[0] == data.kind
+            && (data.data == null || (data.data is string && data.data.size() <= 65536))
+            // A phone with a wrong clock must not win over every later change.
+            && data.changedAt is timestamp
+            && data.changedAt <= request.time + duration.value(6, 'm');
+        }
+
+        allow read, delete: if mine();
+        allow create: if confirmed() && valid(request.resource.data)
+          && numbered(request.resource.data);
+        allow update: if confirmed() && valid(request.resource.data)
+          && numbered(request.resource.data)
+          && request.resource.data.kind == resource.data.kind
+          && request.resource.data.item == resource.data.item
+          && request.resource.data.changedAt >= resource.data.changedAt;
+      }
+    }
+  }
+}

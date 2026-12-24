@@ -29,7 +29,8 @@ ImageProvider? _cover(JourneyEntry entry) => switch (entry.cover) {
 };
 
 AssetImage? _bundledCover(String id) => switch (id) {
-  tafsirJourneyId => const AssetImage('assets/brand/tafsir-journey-hero.webp'),
+  tafsirJourneyId ||
+  quranJourneyId => const AssetImage('assets/brand/tafsir-journey-hero.webp'),
   _ramadanJourneyId => const AssetImage(
     'assets/brand/ramadan-journey-hero.webp',
   ),
@@ -249,7 +250,7 @@ class JourneysHomeSection extends ConsumerWidget {
     // Keep the two familiar covers in stable reading order after ranking.
     if (shown.length == 2 &&
         shown.first.entry.id == _ramadanJourneyId &&
-        shown.last.entry.id == tafsirJourneyId) {
+        isQuranJourney(shown.last.entry.id)) {
       shown.insert(0, shown.removeLast());
     }
     return DecoratedBox(
@@ -435,7 +436,7 @@ class JourneyHomeCard extends StatelessWidget {
         ? journeyProgressLabel(context, summary)
         : journeyCountLabel(context, summary.total, definition.category);
     if (_cover(summary.entry) case final image?) {
-      final tafsir = definition.id == tafsirJourneyId;
+      final tafsir = isQuranJourney(definition.id);
       final title = tafsir
           ? journeyCopy(context, 'رحلة مع القرآن', 'Quran Journey')
           : definition.title.of(language);

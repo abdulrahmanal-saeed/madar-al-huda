@@ -2218,10 +2218,6 @@ class AppLocalizationsAr extends AppLocalizations {
   String get firstRunGoogleOpening => 'جارٍ فتح تسجيل الدخول باستخدام Google…';
 
   @override
-  String get firstRunGoogleOpened =>
-      'أكمل تسجيل الدخول في المتصفح، ثم عُد إلى التطبيق.';
-
-  @override
   String get firstRunLookTitle => 'اختر اللغة والمظهر';
 
   @override
@@ -4933,4 +4929,105 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get booksBusy => 'انتظر انتهاء التنزيل الجاري.';
+
+  @override
+  String get accountEmailSignIn => 'الدخول بالبريد الإلكتروني';
+
+  @override
+  String get accountEmailAccount => 'حساب بالبريد الإلكتروني';
+
+  @override
+  String get accountEmail => 'البريد الإلكتروني';
+
+  @override
+  String get accountPassword => 'كلمة المرور';
+
+  @override
+  String get accountPasswordHint => '8 أحرف على الأقل.';
+
+  @override
+  String get accountPasswordMissing => 'اكتب كلمة المرور.';
+
+  @override
+  String get accountPasswordShow => 'إظهار كلمة المرور';
+
+  @override
+  String get accountPasswordHide => 'إخفاء كلمة المرور';
+
+  @override
+  String get accountEnter => 'تسجيل الدخول';
+
+  @override
+  String get accountCreate => 'إنشاء الحساب';
+
+  @override
+  String get accountHaveOne => 'لدي حساب';
+
+  @override
+  String get accountNeedOne => 'ليس لدي حساب';
+
+  @override
+  String get accountForgot => 'نسيت كلمة المرور؟';
+
+  @override
+  String get accountResetSent =>
+      'إذا كان لهذا البريد حساب، فستصلك رسالة لاختيار كلمة مرور جديدة. راجع البريد غير المرغوب فيه أيضًا.';
+
+  @override
+  String get accountWrongDetails =>
+      'البريد أو كلمة المرور غير صحيحة. إذا كنت تدخل بحساب Google فاستخدم زر Google.';
+
+  @override
+  String get accountEmailTaken => 'لهذا البريد حساب بالفعل. سجّل الدخول به.';
+
+  @override
+  String get accountBadEmail => 'اكتب بريدًا إلكترونيًا صحيحًا.';
+
+  @override
+  String get accountWeakPassword =>
+      'اختر كلمة مرور من 8 أحرف على الأقل يصعب تخمينها.';
+
+  @override
+  String get accountOffline => 'لا يوجد اتصال الآن. حاول مرة أخرى.';
+
+  @override
+  String get accountTooManyTries =>
+      'محاولات كثيرة. انتظر قليلًا ثم حاول مرة أخرى.';
+
+  @override
+  String get accountProblem => 'لم يكتمل الطلب. حاول مرة أخرى.';
+
+  @override
+  String get accountConfirmTitle => 'أكّد بريدك الإلكتروني';
+
+  @override
+  String get accountConfirmBody =>
+      'أرسلنا إليك رسالة فيها رابط. افتحه ثم عُد إلى التطبيق. لا يُحفظ شيء في حسابك قبل ذلك.';
+
+  @override
+  String get accountConfirmDone => 'أكّدته';
+
+  @override
+  String get accountConfirmAgain => 'إرسال الرسالة مرة أخرى';
+
+  @override
+  String get accountConfirmSent =>
+      'أُرسلت الرسالة. راجع البريد غير المرغوب فيه أيضًا.';
+
+  @override
+  String get accountNotConfirmed =>
+      'لم يُؤكَّد بريدك بعد. افتح الرابط الذي في الرسالة أولًا.';
+
+  @override
+  String get accountDeletePassword => 'اكتب كلمة المرور لتأكيد الحذف.';
+
+  @override
+  String get accountDeleteGoogle =>
+      'سيطلب منك Google اختيار حسابك مرة أخرى قبل الحذف.';
+
+  @override
+  String get firstRunWithEmail => 'المتابعة بالبريد الإلكتروني';
+
+  @override
+  String get firstRunOtherWays => 'طرق أخرى';
 }

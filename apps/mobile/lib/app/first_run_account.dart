@@ -3,13 +3,14 @@ import 'dart:math' as math;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../core/auth/google_account.dart';
+import '../core/auth/account_auth.dart';
 import '../core/localization/l10n_extension.dart';
 import '../core/theme/app_look.dart';
 import '../core/theme/app_theme.dart';
 import '../core/theme/app_tokens.dart';
 import '../core/widgets/app_style.dart';
 import '../core/widgets/madar_loader.dart';
+import '../features/account/presentation/account_email_form.dart';
 import '../features/settings/application/settings_controller.dart';
 import 'startup_splash.dart';
 
@@ -22,39 +23,31 @@ class FirstRunAccount extends ConsumerStatefulWidget {
   ConsumerState<FirstRunAccount> createState() => _FirstRunAccountState();
 }
 
-enum _BrowserStatus { idle, opening, opened, failed }
+enum _Status { idle, working, failed }
 
 class _FirstRunAccountState extends ConsumerState<FirstRunAccount> {
-  _BrowserStatus _status = _BrowserStatus.idle;
+  _Status _status = _Status.idle;
 
-  Future<void> _signIn(Future<bool> Function() launch) async {
-    if (_status == _BrowserStatus.opening) return;
-    setState(() => _status = _BrowserStatus.opening);
+  /// The email form takes the place of the buttons.
+  bool _email = false;
+
+  Future<void> _signIn(AccountAuth auth) async {
+    if (_status == _Status.working) return;
+    setState(() => _status = _Status.working);
     try {
-      final opened = await launch();
-      if (mounted && _status == _BrowserStatus.opening) {
-        setState(
-          () =>
-              _status = opened ? _BrowserStatus.opened : _BrowserStatus.failed,
-        );
-      }
-    } catch (_) {
-      if (mounted) setState(() => _status = _BrowserStatus.failed);
+      await auth.signInWithGoogle();
+      if (mounted) setState(() => _status = _Status.idle);
+    } on Object {
+      if (mounted) setState(() => _status = _Status.failed);
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final auth = ref.watch(googleAuthProvider);
+    final auth = ref.watch(accountAuthProvider);
     if (auth != null) {
-      ref.listen(googleAccountUserProvider, (_, next) {
-        if (next.value != null) {
-          widget.onContinue();
-        } else if (next.hasError &&
-            (_status == _BrowserStatus.opening ||
-                _status == _BrowserStatus.opened)) {
-          setState(() => _status = _BrowserStatus.failed);
-        }
+      ref.listen(signedInUserProvider, (_, user) {
+        if (user != null) widget.onContinue();
       });
     }
 
@@ -62,12 +55,10 @@ class _FirstRunAccountState extends ConsumerState<FirstRunAccount> {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final arabic = Localizations.localeOf(context).languageCode == 'ar';
-    final opening = _status == _BrowserStatus.opening;
-    final browserMessage = switch (_status) {
-      _BrowserStatus.idle => null,
-      _BrowserStatus.opening => l10n.firstRunGoogleOpening,
-      _BrowserStatus.opened => l10n.firstRunGoogleOpened,
-      _BrowserStatus.failed => l10n.settingsGoogleSignInError,
+    final message = switch (_status) {
+      _Status.idle => null,
+      _Status.working => l10n.firstRunGoogleOpening,
+      _Status.failed => l10n.settingsGoogleSignInError,
     };
     final googleLabel = arabic
         ? 'المتابعة بحساب Google'
@@ -130,17 +121,47 @@ class _FirstRunAccountState extends ConsumerState<FirstRunAccount> {
                     const _PrivacyNote(),
                     const Spacer(),
                     const SizedBox(height: AppSpacing.xl),
-                    if (auth != null) ...[
+                    if (auth != null && _email) ...[
+                      AccountEmailForm(
+                        // The page goes on once the account is known.
+                        onDone: () {},
+                      ),
+                      TextButton(
+                        key: const Key('first-run-other-ways'),
+                        onPressed: () => setState(() => _email = false),
+                        child: Text(
+                          l10n.firstRunOtherWays,
+                          textAlign: TextAlign.center,
+                        ),
+                      ),
+                    ] else if (auth != null) ...[
                       FilledButton.icon(
                         key: const Key('first-run-google'),
                         style: FilledButton.styleFrom(
                           minimumSize: const Size(0, 52),
                         ),
-                        onPressed: opening
+                        onPressed: _status == _Status.working
                             ? null
-                            : () => _signIn(() => signInWithGoogle(auth)),
+                            : () => _signIn(auth),
                         icon: const _GoogleMark(),
                         label: Text(googleLabel, textAlign: TextAlign.center),
+                      ),
+                      const SizedBox(height: AppSpacing.sm),
+                      OutlinedButton.icon(
+                        key: const Key('first-run-email'),
+                        style: OutlinedButton.styleFrom(
+                          minimumSize: const Size(0, 52),
+                          side: BorderSide(color: colors.outline),
+                        ),
+                        onPressed: () => setState(() {
+                          _email = true;
+                          _status = _Status.idle;
+                        }),
+                        icon: const Icon(Icons.alternate_email),
+                        label: Text(
+                          l10n.firstRunWithEmail,
+                          textAlign: TextAlign.center,
+                        ),
                       ),
                       const SizedBox(height: AppSpacing.sm),
                     ],
@@ -156,16 +177,16 @@ class _FirstRunAccountState extends ConsumerState<FirstRunAccount> {
                         textAlign: TextAlign.center,
                       ),
                     ),
-                    if (browserMessage != null)
+                    if (message != null)
                       Padding(
                         padding: const EdgeInsets.only(top: AppSpacing.sm),
                         child: Semantics(
                           liveRegion: true,
                           child: Text(
-                            browserMessage,
+                            message,
                             textAlign: TextAlign.center,
                             style: theme.textTheme.bodySmall?.copyWith(
-                              color: _status == _BrowserStatus.failed
+                              color: _status == _Status.failed
                                   ? colors.error
                                   : colors.onSurfaceVariant,
                             ),

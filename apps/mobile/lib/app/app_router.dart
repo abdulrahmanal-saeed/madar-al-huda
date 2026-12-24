@@ -16,6 +16,7 @@ import '../features/academy/presentation/academy_quiz_screen.dart';
 import '../features/academy/presentation/academy_screen.dart';
 import '../features/academy/presentation/academy_track_screen.dart';
 import '../features/account/presentation/account_backup_screen.dart';
+import '../features/account/presentation/account_email_form.dart';
 import '../features/adhkar/presentation/adhkar_screen.dart';
 import '../features/articles/presentation/articles_screen.dart';
 import '../features/books/presentation/book_screen.dart';
@@ -248,7 +249,18 @@ GoRouter buildAppRouter({
               if (journeyPreviewEnabled || journeyReleaseEnabled)
                 GoRoute(
                   path: AppRoutes.tafsirJourney,
-                  builder: (_, _) => const TafsirJourneyScreen(),
+                  // The released lessons take the place of the built-in
+                  // units, for links and the reader's menu as well.
+                  builder: (_, _) => Consumer(
+                    builder: (_, ref, _) =>
+                        ref.watch(
+                          journeyCatalogProvider.select(
+                            (all) => all.any((e) => e.id == quranJourneyId),
+                          ),
+                        )
+                        ? const JourneyPlanScreen(journeyId: quranJourneyId)
+                        : const TafsirJourneyScreen(),
+                  ),
                 ),
             ],
           ),
@@ -452,6 +464,11 @@ GoRouter buildAppRouter({
         path: AppRoutes.accountBackup,
         parentNavigatorKey: rootNavigatorKey,
         builder: (_, _) => const AccountBackupScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.accountEmail,
+        parentNavigatorKey: rootNavigatorKey,
+        builder: (_, _) => const AccountEmailScreen(),
       ),
       GoRoute(
         path: AppRoutes.fajrAlarm,

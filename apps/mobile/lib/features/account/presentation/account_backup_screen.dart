@@ -4,7 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import '../../../core/auth/google_account.dart';
+import '../../../core/auth/account_auth.dart';
 import '../../../core/localization/l10n_extension.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/madar_surfaces.dart';
@@ -139,7 +139,7 @@ class _AccountBackupScreenState extends ConsumerState<AccountBackupScreen> {
                       style: FilledButton.styleFrom(
                         minimumSize: const Size(0, 52),
                       ),
-                      onPressed: user == null
+                      onPressed: user == null || !user.confirmed
                           ? null
                           : () => _answer(agree: true),
                       child: Text(

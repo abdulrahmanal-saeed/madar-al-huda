@@ -2227,10 +2227,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get firstRunGoogleOpening => 'Opening Google sign-in…';
 
   @override
-  String get firstRunGoogleOpened =>
-      'Finish signing in in your browser, then return to the app.';
-
-  @override
   String get firstRunLookTitle => 'Choose your language and look';
 
   @override
@@ -4957,4 +4953,106 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get booksBusy => 'Wait for the present download to finish.';
+
+  @override
+  String get accountEmailSignIn => 'Sign in with email';
+
+  @override
+  String get accountEmailAccount => 'Email account';
+
+  @override
+  String get accountEmail => 'Email';
+
+  @override
+  String get accountPassword => 'Password';
+
+  @override
+  String get accountPasswordHint => 'At least 8 characters.';
+
+  @override
+  String get accountPasswordMissing => 'Enter your password.';
+
+  @override
+  String get accountPasswordShow => 'Show password';
+
+  @override
+  String get accountPasswordHide => 'Hide password';
+
+  @override
+  String get accountEnter => 'Sign in';
+
+  @override
+  String get accountCreate => 'Create account';
+
+  @override
+  String get accountHaveOne => 'I have an account';
+
+  @override
+  String get accountNeedOne => 'I don’t have an account';
+
+  @override
+  String get accountForgot => 'Forgot your password?';
+
+  @override
+  String get accountResetSent =>
+      'If this email has an account, you will get a message to choose a new password. Check your spam folder too.';
+
+  @override
+  String get accountWrongDetails =>
+      'The email or password is not right. If you sign in with Google, use the Google button.';
+
+  @override
+  String get accountEmailTaken =>
+      'This email already has an account. Sign in with it.';
+
+  @override
+  String get accountBadEmail => 'Enter a valid email.';
+
+  @override
+  String get accountWeakPassword =>
+      'Choose a password of at least 8 characters that is hard to guess.';
+
+  @override
+  String get accountOffline => 'You are offline. Try again.';
+
+  @override
+  String get accountTooManyTries =>
+      'Too many tries. Wait a little and try again.';
+
+  @override
+  String get accountProblem => 'That did not work. Try again.';
+
+  @override
+  String get accountConfirmTitle => 'Confirm your email';
+
+  @override
+  String get accountConfirmBody =>
+      'We sent you a message with a link. Open it, then come back to the app. Nothing is kept in your account before that.';
+
+  @override
+  String get accountConfirmDone => 'I confirmed it';
+
+  @override
+  String get accountConfirmAgain => 'Send the message again';
+
+  @override
+  String get accountConfirmSent =>
+      'The message was sent. Check your spam folder too.';
+
+  @override
+  String get accountNotConfirmed =>
+      'Your email is not confirmed yet. Open the link in the message first.';
+
+  @override
+  String get accountDeletePassword => 'Enter your password to confirm.';
+
+  @override
+  String get accountDeleteGoogle =>
+      'Google will ask you to choose your account again first.';
+
+  @override
+  String get firstRunWithEmail => 'Continue with email';
+
+  @override
+  String get firstRunOtherWays => 'Other ways';
 }

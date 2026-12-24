@@ -4,7 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../core/auth/google_account.dart';
+import '../../../core/auth/account_auth.dart';
 import '../../../core/localization/l10n_extension.dart';
 import '../../../core/routing/app_routes.dart';
 import '../../../core/storage/storage_providers.dart';
@@ -40,13 +40,9 @@ class AccountInvite extends ConsumerWidget {
     }
     final l10n = context.l10n;
     final messenger = ScaffoldMessenger.of(context);
-    var opened = false;
     try {
-      opened = await signInWithGoogle(ref.read(googleAuthProvider)!);
+      await ref.read(accountAuthProvider)!.signInWithGoogle();
     } on Object {
-      // Said below.
-    }
-    if (!opened) {
       messenger.showSnackBar(
         SnackBar(content: Text(l10n.settingsGoogleSignInError)),
       );

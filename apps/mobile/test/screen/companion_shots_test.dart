@@ -6,7 +6,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:madar_al_huda/core/auth/google_account.dart';
+import 'package:madar_al_huda/core/auth/account_auth.dart';
 import 'package:madar_al_huda/core/content/app_settings.dart';
 import 'package:madar_al_huda/core/routing/app_routes.dart';
 import 'package:madar_al_huda/core/storage/key_value_store.dart';
@@ -84,7 +84,7 @@ class _Kept extends AccountSyncController {
 }
 
 List<Override> _signedIn({required bool kept}) => [
-  googleAuthProvider.overrideWithValue(FakeAuth()..returnFromGoogle()),
+  accountAuthProvider.overrideWithValue(FakeAuth()..returnFromGoogle()),
   syncServerProvider.overrideWithValue(MemorySyncServer()),
   syncShadowProvider.overrideWith((_) => null),
   if (kept) accountSyncProvider.overrideWith(_Kept.new),

@@ -126,7 +126,7 @@ $press('section=ops_inbox', 'ops_inbox_look');
 m7j(str_contains($open('section=ops_inbox'), 'مهمة تخزين سحابي فشلت'), $say('the failed copy is named'));
 foreach ($db->query("SELECT id FROM ops_events")->fetchAll(PDO::FETCH_COLUMN) as $one) $open("section=ops_inbox&event=$one");
 foreach (['ops_health', 'ops_recovery', 'ops_deploys', 'ops_inbox&state=all', 'home'] as $s) { $open("section=$s"); $open("section=$s&lang=en"); $open("section=$s&lang=ar"); }
-foreach (['site', 'hostinger', 'database', 'supabase', 'quran', 'mushaf', 'academy', 'sync', 'storage', 'jobs', 'backups', 'files', 'links'] as $s) $open("section=ops_health&part=$s");
+foreach (['site', 'hostinger', 'database', 'accounts', 'supabase', 'quran', 'mushaf', 'academy', 'sync', 'storage', 'jobs', 'backups', 'files', 'links'] as $s) $open("section=ops_health&part=$s");
 
 // ---- 8. Monitoring publishes nothing
 $buttons = [];

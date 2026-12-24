@@ -13,7 +13,8 @@ import 'app/first_run.dart';
 import 'app/season_look_sync.dart';
 import 'core/audio/audio_handler.dart';
 import 'core/audio/audio_playback.dart';
-import 'core/auth/google_account.dart';
+import 'core/auth/account_auth.dart';
+import 'core/auth/firebase_account_auth.dart';
 import 'core/config/m3_config_controller.dart';
 import 'core/content/content_news.dart';
 import 'core/content/download_notice.dart';
@@ -100,13 +101,13 @@ Future<void> runMadar({List<Override> overrides = const []}) async {
     }
   }
   final store = await _openPreferences();
-  final googleAuth = await initializeGoogleAccount();
+  final accounts = await initializeAccounts();
 
   runApp(
     ProviderScope(
       overrides: [
         keyValueStoreProvider.overrideWithValue(store),
-        googleAuthProvider.overrideWithValue(googleAuth),
+        accountAuthProvider.overrideWithValue(accounts),
         errorLogProvider.overrideWithValue(errorLog),
         audioPlayerProvider.overrideWithValue(player),
         audioHandlerProvider.overrideWithValue(audioHandler),

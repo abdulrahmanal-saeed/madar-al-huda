@@ -1,10 +1,13 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import '../../../core/auth/google_account.dart';
+import '../../../core/auth/account_auth.dart';
 import '../../../core/localization/l10n_extension.dart';
+import '../../../core/routing/app_routes.dart';
 import '../../../core/widgets/madar_surfaces.dart';
 import '../../account/application/account_sync.dart';
 import '../../account/presentation/account_rows.dart';
@@ -39,20 +42,19 @@ class _SettingsAccountState extends ConsumerState<SettingsAccount> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final auth = ref.watch(googleAuthProvider);
+    final auth = ref.watch(accountAuthProvider);
     final user = ref.watch(signedInUserProvider);
-    ref.listen(googleAccountUserProvider, (_, next) {
-      if (next.hasError && auth?.currentUser == null) {
-        _showError(l10n.settingsGoogleSignInError);
-      }
-    });
 
     if (auth != null && user != null) {
       return Column(
         children: [
           ListTile(
             leading: const MadarRowIcon(Icons.account_circle_outlined),
-            title: Text(l10n.settingsGoogleAccount),
+            title: Text(
+              user.hasPassword
+                  ? l10n.accountEmailAccount
+                  : l10n.settingsGoogleAccount,
+            ),
             subtitle: switch (user.email) {
               final email? => Text(email, textDirection: TextDirection.ltr),
               null => null,
@@ -67,10 +69,7 @@ class _SettingsAccountState extends ConsumerState<SettingsAccount> {
             leading: const MadarRowIcon(Icons.logout),
             title: Text(l10n.settingsGoogleSignOut),
             enabled: !_working,
-            onTap: () => _run(
-              () => auth.signOut(scope: SignOutScope.local),
-              l10n.settingsGoogleSignOutError,
-            ),
+            onTap: () => _run(auth.signOut, l10n.settingsGoogleSignOutError),
           ),
         ],
       );
@@ -83,17 +82,22 @@ class _SettingsAccountState extends ConsumerState<SettingsAccount> {
           title: Text(l10n.settingsGuestMode),
           subtitle: Text(l10n.settingsGuestModeBody),
         ),
-        if (auth != null)
+        if (auth != null) ...[
           ListTile(
             leading: const MadarRowIcon(Icons.login),
             title: Text(l10n.settingsGoogleSignIn),
             enabled: !_working,
-            onTap: () => _run(() async {
-              if (!await signInWithGoogle(auth)) {
-                throw StateError('Could not open the OAuth browser');
-              }
-            }, l10n.settingsGoogleSignInError),
+            onTap: () =>
+                _run(auth.signInWithGoogle, l10n.settingsGoogleSignInError),
           ),
+          ListTile(
+            key: const Key('settings-email-sign-in'),
+            leading: const MadarRowIcon(Icons.alternate_email),
+            title: Text(l10n.accountEmailSignIn),
+            enabled: !_working,
+            onTap: () => unawaited(context.push(AppRoutes.accountEmail)),
+          ),
+        ],
       ],
     );
   }

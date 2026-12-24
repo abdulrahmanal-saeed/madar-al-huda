@@ -88,14 +88,8 @@
               android:name="io.flutter.embedding.android.NormalTheme"
               android:resource="@style/NormalTheme"
               />
-            <!-- Supabase's app_links plugin receives the OAuth callback. -->
+            <!-- The app_links plugin receives the links, not Flutter itself. -->
             <meta-data android:name="flutter_deeplinking_enabled" android:value="false" />
-            <intent-filter>
-                <action android:name="android.intent.action.VIEW" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="madar-al-huda" android:host="auth" android:path="/callback" />
-            </intent-filter>
             <!-- Shared links (quran.abdulrahmanalsaeed.com/app/…) open the app;
                  verified by /.well-known/assetlinks.json on the site. -->
             <intent-filter android:autoVerify="true">

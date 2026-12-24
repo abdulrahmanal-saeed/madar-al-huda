@@ -12,9 +12,9 @@ Add repository Actions secrets MADAR_PLAY_KEYSTORE_BASE64 (base64 of the entire 
 [Convert]::ToBase64String([IO.File]::ReadAllBytes("$HOME\madar-play-upload.p12")) | Set-Clipboard
 ```
 
-Clear the clipboard after saving. Do not paste secrets in chat or repository files. Existing public configuration variables MADAR_QURAN_API_URL and MADAR_SUPABASE_ANON_KEY must be set.
+Clear the clipboard after saving. Do not paste secrets in chat or repository files. Existing public configuration variables MADAR_QURAN_API_URL and MADAR_SUPABASE_ANON_KEY must be set, and so must the five public Firebase values (MADAR_FIREBASE_APP_ID, _API_KEY, _SENDER_ID, _PROJECT_ID, _WEB_CLIENT_ID). They turn on accounts and instant notifications together, so set them only after the new privacy policy is in force; see [accounts](accounts/FIREBASE.md).
 
-On main, Actions > Play Store AAB > Run workflow. First unused version code 1, increase for every subsequent upload. Download artifact madar-play-aab-1 and extract the .aab, verify SHA256SUMS, then manually upload to Internal testing. Choose Google-generated app signing key at first release. No publishing occurs in the workflow. Confirm the Play app-signing certificate for Android App Links. Test guest and Google sign-in, audio, reminders, location, feedback and privacy requests on the actual Play-distributed build, including a 16 KB device. Content rights, scholarly review, children policy and final Data Safety review remain separate gates; not approved for public release by this workflow.
+On main, Actions > Play Store AAB > Run workflow. First unused version code 1, increase for every subsequent upload. Download artifact madar-play-aab-1 and extract the .aab, verify SHA256SUMS, then manually upload to Internal testing. Choose Google-generated app signing key at first release. No publishing occurs in the workflow. Confirm the Play app-signing certificate for Android App Links. Test guest use, Google and email sign-in, audio, reminders, location, feedback and privacy requests on the actual Play-distributed build, including a 16 KB device. Content rights, scholarly review, children policy and final Data Safety review remain separate gates; not approved for public release by this workflow.
 
 ## F1 remote-configuration keys (public only)
 

@@ -5,7 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart' show DateFormat;
 import 'package:material_ui/material_ui.dart';
 
-import '../../../core/auth/google_account.dart';
+import '../../../core/auth/account_auth.dart';
 import '../../../core/localization/l10n_extension.dart';
 import '../../../core/localization/numbers.dart';
 import '../../../core/routing/app_routes.dart';
@@ -13,10 +13,11 @@ import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/madar_surfaces.dart';
 import '../application/account_name.dart';
 import '../application/account_sync.dart';
+import 'account_email_form.dart';
 
-void _say(BuildContext context, String message) =>
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(message)));
+void _say(BuildContext context, String message) => ScaffoldMessenger.of(context)
+  ..clearSnackBars()
+  ..showSnackBar(SnackBar(content: Text(message)));
 
 /// The user's name and the account copy, in Settings under their account.
 class AccountRows extends ConsumerWidget {
@@ -25,6 +26,9 @@ class AccountRows extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     if (ref.watch(syncServerProvider) == null) return const SizedBox.shrink();
+    if (ref.watch(signedInUserProvider)?.confirmed == false) {
+      return const _ConfirmEmailRow();
+    }
     final l10n = context.l10n;
     final sync = ref.watch(accountSyncProvider);
     final on = sync.onFor(ref.watch(signedInUserProvider)?.id);
@@ -111,6 +115,86 @@ class AccountRows extends ConsumerWidget {
   }
 }
 
+/// Shown until the address of a new account is confirmed.
+class _ConfirmEmailRow extends ConsumerStatefulWidget {
+  const _ConfirmEmailRow();
+
+  @override
+  ConsumerState<_ConfirmEmailRow> createState() => _ConfirmEmailRowState();
+}
+
+class _ConfirmEmailRowState extends ConsumerState<_ConfirmEmailRow> {
+  bool _working = false;
+
+  /// Runs [action] and says what it returns, if anything.
+  Future<void> _run(Future<String?> Function(AccountAuth auth) action) async {
+    final auth = ref.read(accountAuthProvider);
+    if (_working || auth == null) return;
+    final l10n = context.l10n;
+    setState(() => _working = true);
+    String? message;
+    try {
+      message = await action(auth);
+    } on Object catch (error) {
+      message = accountProblemText(l10n, error);
+    }
+    if (!mounted) return;
+    setState(() => _working = false);
+    if (message != null) _say(context, message);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final language = Localizations.localeOf(context).languageCode;
+    return Column(
+      key: const Key('account-confirm'),
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        ListTile(
+          leading: const MadarRowIcon(Icons.mark_email_unread_outlined),
+          title: Text(l10n.accountConfirmTitle),
+          subtitle: Text(l10n.accountConfirmBody),
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+          child: Wrap(
+            spacing: AppSpacing.sm,
+            children: [
+              FilledButton.tonal(
+                key: const Key('account-confirm-done'),
+                onPressed: _working
+                    ? null
+                    : () => unawaited(
+                        _run((auth) async {
+                          await auth.refresh();
+                          return auth.currentUser?.confirmed ?? true
+                              ? null
+                              : l10n.accountNotConfirmed;
+                        }),
+                      ),
+                child: Text(l10n.accountConfirmDone),
+              ),
+              TextButton(
+                key: const Key('account-confirm-again'),
+                onPressed: _working
+                    ? null
+                    : () => unawaited(
+                        _run((auth) async {
+                          await auth.sendConfirmation(language: language);
+                          return l10n.accountConfirmSent;
+                        }),
+                      ),
+                child: Text(l10n.accountConfirmAgain),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 class _NameDialog extends StatefulWidget {
   const _NameDialog({required this.name});
 
@@ -169,47 +253,28 @@ class _DeleteAccountRowState extends ConsumerState<DeleteAccountRow> {
   Future<void> _delete() async {
     final l10n = context.l10n;
     final messenger = ScaffoldMessenger.of(context);
-    final sure = await showDialog<bool>(
+    final auth = ref.read(accountAuthProvider);
+    final hasPassword = auth?.currentUser?.hasPassword ?? false;
+    final answer = await showDialog<({String? password})>(
       context: context,
-      builder: (context) {
-        final colors = Theme.of(context).colorScheme;
-        return AlertDialog(
-          title: Text(l10n.accountDeleteTitle),
-          content: Text(l10n.accountDeleteBody),
-          scrollable: true,
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context, false),
-              child: Text(l10n.accountCancel),
-            ),
-            FilledButton(
-              key: const Key('account-delete-confirm'),
-              style: FilledButton.styleFrom(
-                backgroundColor: colors.error,
-                foregroundColor: colors.onError,
-              ),
-              onPressed: () => Navigator.pop(context, true),
-              child: Text(l10n.accountDeleteConfirm),
-            ),
-          ],
-        );
-      },
+      builder: (_) => _DeleteDialog(hasPassword: hasPassword),
     );
-    if (sure != true || !mounted) return;
+    if (answer == null || auth == null || !mounted) return;
     setState(() => _working = true);
-    var done = false;
+    String? message;
     try {
-      await ref.read(accountSyncProvider.notifier).deleteAccount();
-      done = true;
-    } on Object {
-      // Said below.
+      if (await auth.confirmIdentity(password: answer.password)) {
+        message = l10n.accountDeleteFailed;
+        await ref.read(accountSyncProvider.notifier).deleteAccount();
+        message = l10n.accountDeleteDone;
+      }
+    } on Object catch (error) {
+      message ??= accountProblemText(l10n, error);
     }
     // This row goes away with the account, so the page speaks for it.
-    messenger.showSnackBar(
-      SnackBar(
-        content: Text(done ? l10n.accountDeleteDone : l10n.accountDeleteFailed),
-      ),
-    );
+    if (message != null) {
+      messenger.showSnackBar(SnackBar(content: Text(message)));
+    }
     if (mounted) setState(() => _working = false);
   }
 
@@ -227,4 +292,79 @@ class _DeleteAccountRowState extends ConsumerState<DeleteAccountRow> {
         : null,
     onTap: _delete,
   );
+}
+
+/// Says what deleting means. An account with a password asks for it here;
+/// one from Google is asked by Google afterwards.
+class _DeleteDialog extends StatefulWidget {
+  const _DeleteDialog({required this.hasPassword});
+
+  final bool hasPassword;
+
+  @override
+  State<_DeleteDialog> createState() => _DeleteDialogState();
+}
+
+class _DeleteDialogState extends State<_DeleteDialog> {
+  final _password = TextEditingController();
+
+  @override
+  void dispose() {
+    _password.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final colors = Theme.of(context).colorScheme;
+    return AlertDialog(
+      title: Text(l10n.accountDeleteTitle),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(l10n.accountDeleteBody),
+          const SizedBox(height: AppSpacing.md),
+          Text(
+            widget.hasPassword
+                ? l10n.accountDeletePassword
+                : l10n.accountDeleteGoogle,
+          ),
+          if (widget.hasPassword)
+            TextField(
+              key: const Key('account-delete-password'),
+              controller: _password,
+              obscureText: true,
+              enableSuggestions: false,
+              autocorrect: false,
+              textDirection: TextDirection.ltr,
+              autofillHints: const [AutofillHints.password],
+              decoration: InputDecoration(labelText: l10n.accountPassword),
+              onChanged: (_) => setState(() {}),
+            ),
+        ],
+      ),
+      scrollable: true,
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: Text(l10n.accountCancel),
+        ),
+        FilledButton(
+          key: const Key('account-delete-confirm'),
+          style: FilledButton.styleFrom(
+            backgroundColor: colors.error,
+            foregroundColor: colors.onError,
+          ),
+          onPressed: widget.hasPassword && _password.text.isEmpty
+              ? null
+              : () => Navigator.pop(context, (
+                  password: widget.hasPassword ? _password.text : null,
+                )),
+          child: Text(l10n.accountDeleteConfirm),
+        ),
+      ],
+    );
+  }
 }

@@ -45,6 +45,12 @@ android {
         }
     }
 
+    // The Firebase values below become resources; without this the build stops
+    // as soon as they are set.
+    buildFeatures {
+        resValues = true
+    }
+
     defaultConfig {
         // Candidate ID from docs/BRAND.md (decision O-08): confirm before the
         // first store release; it can never change once published.
@@ -65,6 +71,8 @@ android {
             "google_api_key" to System.getenv("MADAR_FIREBASE_API_KEY"),
             "gcm_defaultSenderId" to System.getenv("MADAR_FIREBASE_SENDER_ID"),
             "project_id" to System.getenv("MADAR_FIREBASE_PROJECT_ID"),
+            // What Google sign-in says the account is for (the web client).
+            "default_web_client_id" to System.getenv("MADAR_FIREBASE_WEB_CLIENT_ID"),
         )
         if (firebase.values.all { !it.isNullOrBlank() }) {
             firebase.forEach { (name, value) -> resValue("string", name, value!!) }

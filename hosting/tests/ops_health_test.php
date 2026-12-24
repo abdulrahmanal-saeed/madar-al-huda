@@ -21,6 +21,7 @@ $break = []; $asked = [];
 $fetch = static function (string $url, array $headers = []) use (&$break, &$asked, $manifest): array {
     $asked[] = $url;
     foreach ($break as $part => $answer) if (str_contains($url, $part)) return $answer instanceof Closure ? $answer() : $answer;
+    if (str_starts_with($url, 'https://firestore.googleapis.com/')) return [403, '{"error":{"code":403,"status":"PERMISSION_DENIED"}}', 120, ''];
     return [200, str_contains($url, 'library-manifest') ? $manifest : '<title>مدار الهدى</title>', 120, ''];
 };
 $probe = static fn (string $url): int => 200;
@@ -30,12 +31,12 @@ $tick = static fn (int $now, bool $all = false): array => opsHealthTick($db, $no
 // ---- Before anything was measured
 foreach (array_keys(OPS_SOURCES) as $s) mcheck($state($s, $t0) === 'unknown', "$s is not known before its first reading");
 mcheck(opsOverall(opsCards($db, $t0)) === 'unknown', 'and the whole is not called healthy');
-mcheck(array_keys(OPS_SOURCES) === array_keys(OPS_SOURCE_NAMES) && count(OPS_SOURCES) === 13, 'thirteen parts, each with its words');
+mcheck(array_keys(OPS_SOURCES) === array_keys(OPS_SOURCE_NAMES) && count(OPS_SOURCES) === 14, 'fourteen parts, each with its words');
 
 // ---- A site that works beside a mushaf download that does not
 $break = ['mushaf' => [503, '', 90, '']];
 $run = $tick($t0);
-mcheck($run['broken'] === [] && count($run['taken']) === 12, 'every part is read: ' . json_encode($run));
+mcheck($run['broken'] === [] && count($run['taken']) === 13, 'every part is read: ' . json_encode($run));
 mcheck($state('site', $t0) === 'healthy' && $state('quran', $t0) === 'healthy' && $state('mushaf', $t0) === 'down', 'the mushaf alone is down: ' . json_encode(opsCard($db, 'mushaf', $t0)));
 mcheck(opsCard($db, 'mushaf', $t0)['code'] === 'server_error' && opsCard($db, 'mushaf', $t0)['ms'] === 90 && opsCard($db, 'quran', $t0)['ms'] === 120, 'each with its own reason and time');
 mcheck(opsOverall(opsCards($db, $t0)) === 'down' && array_key_first(opsCards($db, $t0)) === 'mushaf', 'and it comes first');
@@ -56,6 +57,11 @@ mcheck($one('site', [200, 'مدار الهدى', OPS_SLOW_MS + 1, '']) === ['deg
 mcheck($one('site', [403, '', 9, ''])[1] === 'refused' && $one('site', [429, '', 9, ''])[1] === 'limited' && $one('site', [302, '', 9, ''])[1] === 'unexpected', 'refused, limited, unexpected');
 mcheck($one('sync', [200, '<html>', 9, '']) === ['down', 'unreadable', 9] && $one('sync', [200, '{"schema":2}', 9, '']) === ['degraded', 'mismatch', 9], 'a list phones cannot read, and one that is not the published one');
 mcheck($one('sync', [200, $manifest, 9, ''])[0] === 'healthy', 'and the right one');
+$acc = static function (array $answer) use ($db, $t0, &$break, $fetch): array { $break = ['firestore.googleapis.com' => $answer]; $r = opsRead($db, 'accounts', $t0, $fetch); $break = []; return [$r['state'], $r['code']]; };
+$no = '{"error":{"code":403,"status":"PERMISSION_DENIED"}}'; $asked = [];
+mcheck($acc([403, $no, 9, '']) === ['healthy', ''] && $asked === [OPS_ACCOUNTS_URL] && !str_contains(OPS_ACCOUNTS_URL, 'key='), 'the accounts store refuses a stranger: healthy, asked once and without a key');
+mcheck($acc([200, '{"name":"projects/x/users/a","fields":{}}', 9, '']) === ['down', 'strangers'] && $acc([404, '{"error":{"message":"Document \\"users/a\\" not found."}}', 9, '']) === ['down', 'strangers'], 'a store that answers strangers is an alarm, even about what is not there');
+mcheck($acc([200, '<html>', 9, '']) === ['degraded', 'unexpected'] && $acc([404, 'no database', 9, ''])[0] === 'degraded' && $acc([403, 'proxy', 9, '']) === ['degraded', 'refused'] && $acc([403, $no, OPS_SLOW_MS + 1, ''])[1] === 'slow' && $acc([503, '', 9, '']) === ['down', 'server_error'] && $acc([0, '', 8000, 'timeout']) === ['down', 'timeout'], 'any other answer is not health');
 mcheck(opsRead($db, 'supabase', $t0, $fetch)['code'] === 'not_connected', 'a source without its settings is unknown, not healthy');
 putenv('MADAR_SUPABASE_HEALTH_URL=https://abcd.supabase.co/auth/v1/health'); putenv('MADAR_SUPABASE_HEALTH_KEY=SECRET-SUPABASE');
 mcheck(opsRead($db, 'supabase', $t0, $fetch)['state'] === 'healthy', 'connected and answering');
@@ -67,7 +73,7 @@ foreach (OPS_OUTSIDE as $s) mcheck(opsRead($db, $s, $t0)['code'] === 'not_produc
 $break = ['library-manifest' => static fn (): array => throw new RuntimeException('SECRET-PATH C:/private/x.php person@example.com')];
 $was = ini_set('error_log', "$mediaTmp/php-errors.log");
 $run = $tick($t0 + 4000, true);
-mcheck($run['broken'] === ['sync'] && count($run['taken']) === 11 && $state('sync', $t0 + 4000) === 'unknown' && $state('site', $t0 + 4000) === 'healthy', 'one failure, eleven readings');
+mcheck($run['broken'] === ['sync'] && count($run['taken']) === 12 && $state('sync', $t0 + 4000) === 'unknown' && $state('site', $t0 + 4000) === 'healthy', 'one failure, twelve readings');
 mcheck(!str_contains((string) @file_get_contents("$mediaTmp/php-errors.log"), 'SECRET-PATH'), 'the log names the place, not the text');
 ini_set('error_log', (string) $was);
 $break = [];
@@ -160,7 +166,7 @@ $owner = ['id' => 1, 'role' => 'owner', 'username' => 'owner'];
 $draw = static function (array $get, int $now) use ($db, $owner): string { $_GET = $get; $_SESSION['csrf'] = 'x'; ob_start(); opsHealthView($db, $owner, $now); return (string) ob_get_clean(); };
 $tick($real, true);
 $page = $draw([], $real);
-mcheck(substr_count($page, '<li class="ops-card') === 13 && !str_contains($page, 'style=') && !str_contains($page, 'SECRET'), 'thirteen cards, no inline style, no secret');
+mcheck(substr_count($page, '<li class="ops-card') === 14 && !str_contains($page, 'style=') && !str_contains($page, 'SECRET'), 'fourteen cards, no inline style, no secret');
 foreach (array_keys(OPS_SOURCES) as $s) { $part = $draw(['part' => $s], $real); mcheck(str_contains($part, 'الدليل') && !str_contains($part, 'السبب غير مسجل') && !str_contains($part, 'SECRET'), "the page of $s"); }
 mcheck(str_contains($draw(['part' => '../x'], $real), 'ops-cards'), 'an unknown part shows all of them');
 foreach (glob("$mediaTmp/site/admin/ops-health.php") as $f) { preg_match_all("/'(?:healthy|degraded|down|unknown)', '([a-z_]+)'(?!\s*=>)/", (string) file_get_contents($f), $m); foreach (array_diff($m[1], array_keys(OPS_STATE_NAMES)) as $code) mcheck(isset(OPS_REASONS[$code]), "the reason $code has words"); }

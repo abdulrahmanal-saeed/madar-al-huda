@@ -90,6 +90,9 @@ abstract final class AppRoutes {
 
   /// Asks before any progress is kept in the user's account.
   static const String accountBackup = '$settings/account';
+
+  /// Signs in, or makes an account, with an email and a password.
+  static const String accountEmail = '$settings/account/email';
   static const String search = '/search';
   static const String memorize = '/memorize';
   static const String stats = '/stats';

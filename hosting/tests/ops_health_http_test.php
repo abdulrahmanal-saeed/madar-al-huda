@@ -11,7 +11,7 @@ $worker = static function () use (&$site): array { exec(escapeshellarg(PHP_BINAR
 $say = static fn (string $m) => $m . ': ' . $site->status . ' ' . $site->complaints();
 
 $page = $site->get('section=ops_health');
-oh($site->status === 200 && substr_count($page, '<li class="ops-card') === 13 && str_contains($page, 'لم تصل أي نبضة'), $say('thirteen cards before the first run'));
+oh($site->status === 200 && substr_count($page, '<li class="ops-card') === 14 && str_contains($page, 'لم تصل أي نبضة'), $say('fourteen cards before the first run'));
 oh(!str_contains($page, 'ops-edge-healthy'), 'nothing is called healthy before it was measured');
 oh(str_contains($page, 'href="ops.css?v=') && str_contains($page, 'المراقبة') && preg_match('/<ul id="admin-search-index".*صحة المشروع/su', $page) === 1, 'it is in the menu and in the search');
 
@@ -21,7 +21,7 @@ oh($code === 0 && ($run['ok'] ?? false) === true, "the worker does its own work:
 $beat = $site->db()->query("SELECT * FROM ops_beats WHERE worker = 'publication'")->fetch();
 oh($beat !== false && (int) $beat['ok'] === 1 && (int) $beat['finished_at'] >= (int) $beat['started_at'], 'and leaves its heartbeat');
 $states = $site->db()->query('SELECT source, state, code FROM ops_samples')->fetchAll(PDO::FETCH_UNIQUE | PDO::FETCH_ASSOC);
-oh(count($states) === 12 && $states['database']['state'] === 'healthy' && $states['site']['code'] === 'not_production', 'its checks are kept, and a copy asks nobody outside: ' . json_encode($states));
+oh(count($states) === 13 && $states['database']['state'] === 'healthy' && $states['site']['code'] === 'not_production', 'its checks are kept, and a copy asks nobody outside: ' . json_encode($states));
 $page = $site->get('section=ops_health');
 oh(str_contains($page, 'ops-edge-healthy') && !str_contains($page, 'لم تصل أي نبضة'), 'the cards follow');
 foreach (array_keys($states + ['jobs' => 1]) as $part) { $one = $site->get('section=ops_health&part=' . $part); oh($site->status === 200 && str_contains($one, 'الدليل'), $say("the part $part")); }

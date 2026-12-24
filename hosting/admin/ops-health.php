@@ -20,7 +20,7 @@ const OPS_QURAN = ['quran' => ['catalog', 'recitation', 'translation', 'timing']
 /** What is measured: how often, and after how long a reading no longer says anything about now. */
 const OPS_SOURCES = [
     'site' => ['every' => 600, 'fresh' => 1800], 'hostinger' => ['every' => 600, 'fresh' => 1800], 'database' => ['every' => 600, 'fresh' => 1800],
-    'supabase' => ['every' => 3600, 'fresh' => 10800], 'quran' => ['every' => 3600, 'fresh' => 10800], 'mushaf' => ['every' => 3600, 'fresh' => 10800],
+    'accounts' => ['every' => 3600, 'fresh' => 10800], 'supabase' => ['every' => 3600, 'fresh' => 10800], 'quran' => ['every' => 3600, 'fresh' => 10800], 'mushaf' => ['every' => 3600, 'fresh' => 10800],
     'academy' => ['every' => 3600, 'fresh' => 10800], 'sync' => ['every' => 900, 'fresh' => 2700], 'storage' => ['every' => 3600, 'fresh' => 10800],
     'jobs' => ['every' => 0, 'fresh' => 0], 'backups' => ['every' => 900, 'fresh' => 2700], 'files' => ['every' => 3600, 'fresh' => 10800], 'links' => ['every' => 3600, 'fresh' => 10800],
 ];
@@ -79,7 +79,24 @@ function opsCheckDatabase(PDO $db, int $now): array
     return opsReading($state, $code, $ms, ['bytes' => $bytes, 'walBytes' => $wal === false ? null : $wal, 'integrity' => $ok, 'integrityAt' => $at]);
 }
 
-/** Accounts and saved progress live in Supabase. Its own health address is asked with the public key, only where the host was given both. */
+/** An address that belongs to nobody, in the store where the app keeps accounts' progress. The project's name is public: it is inside every copy of the app. */
+const OPS_ACCOUNTS_URL = 'https://firestore.googleapis.com/v1/projects/madar-alhuda/databases/(default)/documents/users/dashboard-check';
+
+/**
+ * Accounts live in Firebase. The store is asked as a stranger, without a key and for an account that does not exist, so nobody's data can come back:
+ * «permission denied» is the healthy answer. Any answer that shows what is or is not there means the store no longer refuses strangers.
+ */
+function opsCheckAccounts(PDO $db, int $now, callable $fetch): array
+{
+    $r = $fetch(OPS_ACCOUNTS_URL, []);
+    [$state, $code] = opsAnswer($r);
+    if ($r[0] === 403 && str_contains($r[1], 'PERMISSION_DENIED')) [$state, $code] = $r[2] > OPS_SLOW_MS ? ['degraded', 'slow'] : ['healthy', ''];
+    elseif (($r[0] === 200 && str_contains($r[1], '"name"')) || ($r[0] === 404 && str_contains($r[1], 'Document '))) [$state, $code] = ['down', 'strangers'];
+    elseif ($r[0] === 200) [$state, $code] = ['degraded', 'unexpected'];
+    return opsReading($state, $code, $r[0] === 0 ? null : $r[2], ['status' => $r[0] ?: null]);
+}
+
+/** Supabase runs the Quran function, and still holds the accounts from before Firebase. Its own health address is asked with the public key, only where the host was given both. */
 function opsCheckSupabase(PDO $db, int $now, callable $fetch): array
 {
     $url = (string) getenv('MADAR_SUPABASE_HEALTH_URL'); $key = (string) getenv('MADAR_SUPABASE_HEALTH_KEY');
@@ -229,7 +246,7 @@ function opsCheckLinks(PDO $db, int $now, ?callable $probe, float $seconds = 12.
 // ---- Taking and keeping readings --------------------------------------------------------------------------------------------------------------
 
 /** Readings that ask something outside this server. */
-const OPS_OUTSIDE = ['site', 'hostinger', 'supabase', 'quran', 'mushaf', 'sync'];
+const OPS_OUTSIDE = ['site', 'hostinger', 'accounts', 'supabase', 'quran', 'mushaf', 'sync'];
 
 /** @param ?callable $fetch as opsFetch(); without one, a copy of the dashboard that is not production asks nobody */
 function opsRead(PDO $db, string $source, int $now, ?callable $fetch = null, ?callable $probe = null): array
@@ -238,7 +255,8 @@ function opsRead(PDO $db, string $source, int $now, ?callable $fetch = null, ?ca
     if ($probe === null && opsProduction()) $probe = 'mediaProbe';
     if ($fetch === null && in_array($source, OPS_OUTSIDE, true)) return opsReading('unknown', 'not_production');
     return match ($source) {
-        'site' => opsCheckSite($db, $now, $fetch), 'hostinger' => opsCheckHostinger($db, $now, $fetch), 'database' => opsCheckDatabase($db, $now), 'supabase' => opsCheckSupabase($db, $now, $fetch),
+        'site' => opsCheckSite($db, $now, $fetch), 'hostinger' => opsCheckHostinger($db, $now, $fetch), 'database' => opsCheckDatabase($db, $now),
+        'accounts' => opsCheckAccounts($db, $now, $fetch), 'supabase' => opsCheckSupabase($db, $now, $fetch),
         'quran' => opsQuranReading($db, $now, OPS_QURAN['quran']), 'mushaf' => opsQuranReading($db, $now, OPS_QURAN['mushaf']),
         'academy' => opsCheckAcademy($db, $now), 'sync' => opsCheckSync($db, $now, $fetch), 'storage' => opsCheckStorage($db, $now), 'jobs' => opsCheckJobs($db, $now),
         'backups' => opsCheckBackups($db, $now), 'files' => opsCheckFiles($db, $now), 'links' => opsCheckLinks($db, $now, $probe),
