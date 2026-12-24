@@ -197,7 +197,7 @@ jobs:
           fi
           echo 'Website health check passed.'
           # Preserve historical builds until an explicit, verified-cloud retention policy exists.
-          echo 'Old web snapshots are removed after 90 days by the dashboard (backup-retention.php).'
+          echo 'Old web snapshots (past 90 days or the newest five) are removed by the dashboard (backup-retention.php).'
           trap - EXIT
           echo "DEPLOYMENT SUCCESSFUL. Backup: ${backup##*/}"
           REMOTE
