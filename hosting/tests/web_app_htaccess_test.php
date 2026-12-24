@@ -26,8 +26,8 @@ whCheck(strpos($block, 'RewriteRule ^tafsir-journey-(data|media)') < strpos($blo
 whCheck(substr_count($block, 'RewriteCond %{DOCUMENT_ROOT}/.madar-site-on -f') === 2 && substr_count($block, '/madar-public/index.php [L]') === 2, 'both website rules wait for the switch');
 whCheck(str_contains($block, "RewriteCond %{QUERY_STRING} ^$\nRewriteRule ^(?:index\\.html)?$ /madar-public/index.php [L]"), 'the main address with a query stays the app\'s');
 whCheck(strpos($block, 'RewriteRule ^madar-public(?:/|$) - [L]') < strpos($block, '.madar-site-on'), 'the website\'s own folder is not rewritten again');
-whCheck(substr_count($block, "RewriteCond %{DOCUMENT_ROOT}/.madar-identity-on -f\nRewriteRule") === 2 && substr_count($block, '/madar-public/shell.php [L]') === 2, 'the identity waits for its file, and the built page is the last rule without it');
-whCheck(strpos($block, 'RewriteRule ^(admin|app|') < strpos($block, 'shell.php') && str_ends_with(trim(substr($block, 0, (int) strpos($block, '</IfModule>', (int) strpos($block, 'RewriteEngine')))), 'RewriteRule ^ /web-app/index.html [L]'), 'and never touches a server folder');
+whCheck(substr_count($block, "RewriteCond %{DOCUMENT_ROOT}/.madar-identity-on -f\nRewriteRule") === 2 && substr_count($block, '/madar-public/app-page.php [L]') === 2, 'the identity waits for its file, and the built page is the last rule without it');
+whCheck(strpos($block, 'RewriteRule ^(admin|app|') < strpos($block, 'app-page.php') && str_ends_with(trim(substr($block, 0, (int) strpos($block, '</IfModule>', (int) strpos($block, 'RewriteEngine')))), 'RewriteRule ^ /web-app/index.html [L]'), 'and never touches a server folder');
 
 foreach (['admin', 'app', 'Prophet\sStories', 'privacy', '\.well-known', 'madar-web', 'download'] as $kept) {
     whCheck(str_contains($block, $kept), "excludes $kept");

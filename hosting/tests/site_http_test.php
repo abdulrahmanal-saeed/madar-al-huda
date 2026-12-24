@@ -13,7 +13,7 @@ $public = dirname(__DIR__) . '/public-web';
 mkdir("$web/madar-public/src/Catalog", 0700, true);
 // Line ends as the repository keeps them and as the server gets them, whatever this checkout has.
 $deploy = static fn (string $from, string $to): int|false => file_put_contents($to, str_replace("\r\n", "\n", (string) file_get_contents($from)));
-foreach (['index.php', 'shell.php', 'site.css', ...array_map(static fn (string $f): string => substr($f, strlen($public) + 1), [...glob("$public/src/*.php"), ...glob("$public/src/Catalog/*.php")])] as $f) $deploy("$public/$f", "$web/madar-public/$f");
+foreach (['index.php', 'app-page.php', 'site.css', ...array_map(static fn (string $f): string => substr($f, strlen($public) + 1), [...glob("$public/src/*.php"), ...glob("$public/src/Catalog/*.php")])] as $f) $deploy("$public/$f", "$web/madar-public/$f");
 
 $socket = stream_socket_server('tcp://127.0.0.1:0');
 $port = (int) substr(strrchr(stream_socket_get_name($socket, false), ':'), 1);
@@ -155,7 +155,7 @@ $before = $visit('/en/')[1];
 $stage = "{$site->tmp}/again";
 exec('python3 ' . escapeshellarg("$public/stage.py") . ' ' . escapeshellarg($stage) . ' 2>&1', $out, $code);
 sh($code === 0 && !is_file("$stage/.madar-site-on"), 'preparing the site does not turn it on or off: ' . implode("\n", $out));
-foreach (['index.php', 'shell.php', 'site.css', ...array_map(static fn (string $f): string => substr($f, strlen("$stage/madar-public/")), [...glob("$stage/madar-public/src/*.php"), ...glob("$stage/madar-public/src/Catalog/*.php")])] as $f) $deploy("$stage/madar-public/$f", "$web/madar-public/$f");
+foreach (['index.php', 'app-page.php', 'site.css', ...array_map(static fn (string $f): string => substr($f, strlen("$stage/madar-public/")), [...glob("$stage/madar-public/src/*.php"), ...glob("$stage/madar-public/src/Catalog/*.php")])] as $f) $deploy("$stage/madar-public/$f", "$web/madar-public/$f");
 foreach (glob("$stage/madar-web/*") ?: [] as $f) { @mkdir("$web/madar-web"); copy($f, "$web/madar-web/" . basename($f)); }
 sh($visit('/en/')[1] === $before && is_file("$web/.madar-site-on"), 'prepared twice, the same page');
 

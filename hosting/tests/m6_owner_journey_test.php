@@ -18,11 +18,11 @@ $db = $site->db();
 $web = "{$site->tmp}/site";
 $source = dirname(__DIR__) . '/public-web';
 mkdir("$web/madar-public/src/Catalog", 0700, true);
-foreach (['index.php', 'shell.php', 'site.css', ...array_map(static fn (string $f): string => substr($f, strlen($source) + 1), [...glob("$source/src/*.php"), ...glob("$source/src/Catalog/*.php")])] as $f) file_put_contents("$web/madar-public/$f", str_replace("\r\n", "\n", (string) file_get_contents("$source/$f")));
+foreach (['index.php', 'app-page.php', 'site.css', ...array_map(static fn (string $f): string => substr($f, strlen($source) + 1), [...glob("$source/src/*.php"), ...glob("$source/src/Catalog/*.php")])] as $f) file_put_contents("$web/madar-public/$f", str_replace("\r\n", "\n", (string) file_get_contents("$source/$f")));
 mkdir("$web/web-app");
 foreach (['index.html', 'manifest.json'] as $f) file_put_contents("$web/web-app/$f", (string) file_get_contents(dirname(__DIR__, 2) . "/apps/mobile/web/$f"));
 // The one rule of root.htaccess this server lacks: the app's own addresses. The rules themselves are tested by web_app_htaccess_test and on Apache.
-file_put_contents("{$site->tmp}/router.php", '<?php $w = ' . var_export($web, true) . '; clearstatcache(); if (parse_url($_SERVER["REQUEST_URI"], PHP_URL_PATH) === "/home") { if (is_file("$w/.madar-identity-on")) require "$w/madar-public/shell.php"; else readfile("$w/web-app/index.html"); return; } require "$w/madar-public/index.php";');
+file_put_contents("{$site->tmp}/router.php", '<?php $w = ' . var_export($web, true) . '; clearstatcache(); if (parse_url($_SERVER["REQUEST_URI"], PHP_URL_PATH) === "/home") { if (is_file("$w/.madar-identity-on")) require "$w/madar-public/app-page.php"; else readfile("$w/web-app/index.html"); return; } require "$w/madar-public/index.php";');
 $socket = stream_socket_server('tcp://127.0.0.1:0');
 $port = (int) substr(strrchr(stream_socket_get_name($socket, false), ':'), 1);
 fclose($socket);

@@ -24,7 +24,7 @@ def main() -> None:
     package = root / "madar-public"
     package.mkdir()
     shutil.copytree(HERE / "src", package / "src")
-    for name in ("index.php", "shell.php", "site.css"):
+    for name in ("index.php", "app-page.php", "site.css"):
         shutil.copyfile(HERE / name, package / name)
     shutil.copyfile(HERE / "package.htaccess", package / ".htaccess")
     if args.enable:
