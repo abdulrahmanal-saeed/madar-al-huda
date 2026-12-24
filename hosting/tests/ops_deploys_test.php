@@ -144,7 +144,7 @@ opsPlaySave($db, $owner, ['state' => 'halted', 'version' => '1.1.0', 'build' => 
 mcheck(opsPlayChannels($db)['closed']['available'] === null, 'a halted build is not available any more');
 
 // ---- Every monitoring page belongs to the owner, and is in the menu's list
-mcheck(array_diff(OPS_SECTIONS, OWNER_SECTIONS) === [] && array_keys(OPS_PAGES) === OPS_SECTIONS, 'a monitoring page that other roles could open: ' . implode(', ', array_diff(OPS_SECTIONS, OWNER_SECTIONS)));
+mcheck(array_values(array_diff(OPS_SECTIONS, OWNER_SECTIONS)) === ['ops_inbox'] && array_keys(OPS_PAGES) === OPS_SECTIONS, 'a monitoring page that other roles could open: ' . implode(', ', array_diff(OPS_SECTIONS, OWNER_SECTIONS)));
 
 // ---- Names, both languages, and the web app's own version
 mcheck(array_keys(OPS_COMPONENT_NAMES) === OPS_COMPONENTS && array_keys(OPS_CHANNEL_NAMES) === OPS_CHANNELS && array_keys(OPS_PLAY_NAMES) === OPS_PLAY_STATES && array_diff([...OPS_DEPLOY_DONE, ...OPS_DEPLOY_OPEN], array_keys(OPS_DEPLOY_NAMES)) === [], 'everything has a name');

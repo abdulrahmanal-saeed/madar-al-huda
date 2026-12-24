@@ -19,9 +19,9 @@ function opsWorkerEnd(PDO $db, string $worker, bool $ok): void { opsWorkerQuietl
 function opsWorkerChecks(PDO $db): void
 {
     opsWorkerQuietly(static function () use ($db): void {
-        foreach (['cloud-admin', 'media-admin', 'academy-errors', 'academy-media', 'academy-media-variants', 'library-sync', 'quran-resources', 'publication-admin', 'news-campaigns', 'releases', 'ops-health', 'ops-deploys'] as $file) require_once __DIR__ . "/$file.php";
+        foreach (['cloud-admin', 'media-admin', 'academy-errors', 'academy-media', 'academy-media-variants', 'library-sync', 'quran-resources', 'publication-admin', 'news-campaigns', 'releases', 'fiqh-admin', 'ops-health', 'ops-deploys', 'ops-inbox'] as $file) require_once __DIR__ . "/$file.php";
         $lock = @fopen(storage() . '/ops-checks.lock', 'c');
         if ($lock === false || !flock($lock, LOCK_EX | LOCK_NB)) return;
-        try { opsHealthTick($db); opsDeployTick($db); } finally { flock($lock, LOCK_UN); fclose($lock); }
+        try { opsHealthTick($db); opsDeployTick($db); opsInboxTick($db); } finally { flock($lock, LOCK_UN); fclose($lock); }
     });
 }

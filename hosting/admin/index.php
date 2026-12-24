@@ -1302,7 +1302,7 @@ $adminText = static fn (string $label): string => adminTranslateLabel($label, $a
         <a href="./?<?= e(http_build_query(['lang' => 'en'] + $_GET)) ?>" <?= $adminLang === 'en' ? 'aria-current="true"' : '' ?>>EN</a>
       </div>
       <?php endif; ?>
-      <a class="top-user" href="<?= e(adminNavHref('account')) ?>" title="<?= e($adminLang === 'en' ? 'My account' : 'حسابي') ?>"><bdi><?= e($user['username']) ?></bdi> · <?= e(adminTranslateLabel(ROLES[$user['role']] ?? $user['role'], $adminLang)) ?></a>
+      <?= opsBell($db, $user) ?><a class="top-user" href="<?= e(adminNavHref('account')) ?>" title="<?= e($adminLang === 'en' ? 'My account' : 'حسابي') ?>"><bdi><?= e($user['username']) ?></bdi> · <?= e(adminTranslateLabel(ROLES[$user['role']] ?? $user['role'], $adminLang)) ?></a>
       <a class="site-link" href="/"><?= e($adminLang === 'en' ? 'Website' : 'الموقع') ?></a>
       <form method="post"><?php controls('logout'); ?><button class="quiet"><?= e($adminLang === 'en' ? 'Log out' : 'خروج') ?></button></form>
     </div>
