@@ -1,18 +1,22 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/content/managed_library.dart';
 import '../../core/localization/l10n_extension.dart';
+import '../../core/localization/numbers.dart';
 import '../../core/localization/search_text.dart';
-import '../../core/theme/app_look.dart';
+import '../../core/routing/app_routes.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/app_tokens.dart';
 import '../../core/widgets/madar_loader.dart';
 import '../../core/widgets/madar_panel.dart';
-import '../../core/widgets/orbit_motif.dart';
+import '../../core/widgets/madar_surfaces.dart';
 import '../../core/widgets/responsive_content.dart';
 import '../../core/widgets/text_room.dart';
+import '../quran/data/mushaf_edition.dart';
 
 /// A text written on the dashboard in Arabic and, optionally, English.
 typedef NameText = ({String ar, String en});
@@ -319,10 +323,75 @@ class _NameCard extends StatelessWidget {
   }
 }
 
-class NameDetailScreen extends StatelessWidget {
+/// The verse a name's evidence cites, as in «… (الحشر: 23)», or null when it
+/// cites no verse of the Mushaf (a narration names its book instead).
+({int surah, int ayah, bool only})? citedVerse(
+  String evidence,
+  List<MushafSurah> surahs,
+) {
+  for (final match in RegExp(
+    r'\(([^()]+?):\s*([0-9٠-٩]+)[^()]*\)',
+  ).allMatches(evidence)) {
+    final name = normalizeSearch(match[1]!);
+    final surah = surahs
+        .where((surah) => normalizeSearch(surah.arabicName) == name)
+        .firstOrNull;
+    final ayah = int.parse(
+      match[2]!.replaceAllMapped(
+        RegExp('[٠-٩]'),
+        (digit) => '${'٠١٢٣٤٥٦٧٨٩'.indexOf(digit[0]!)}',
+      ),
+    );
+    if (surah == null || ayah < 1 || ayah > surah.verses.length) continue;
+    // Only the verse's words and where they are: nothing explains them.
+    final after = evidence.substring(match.end).replaceAll('.', '').trim();
+    final only =
+        after.isEmpty && !evidence.substring(0, match.start).contains(':');
+    return (surah: surah.id, ayah: ayah, only: only);
+  }
+  return null;
+}
+
+class NameDetailScreen extends ConsumerStatefulWidget {
   const NameDetailScreen({required this.name, super.key});
 
   final DivineName name;
+
+  @override
+  ConsumerState<NameDetailScreen> createState() => _NameDetailScreenState();
+}
+
+class _NameDetailScreenState extends ConsumerState<NameDetailScreen> {
+  late DivineName _name = widget.name;
+  final _scroll = ScrollController();
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  void _show(DivineName name) {
+    setState(() => _name = name);
+    if (_scroll.hasClients) _scroll.jumpTo(0);
+  }
+
+  Future<void> _copy(String text) async {
+    final copied = context.l10n.namesCopied;
+    await Clipboard.setData(ClipboardData(text: text));
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(copied)));
+  }
+
+  Future<void> _share(String text) async {
+    try {
+      await const MethodChannel('madar/share')
+          .invokeMethod<void>('shareText', text);
+    } on Object {
+      // No share sheet here: the text is copied instead.
+      if (mounted) await _copy(text);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -330,125 +399,221 @@ class NameDetailScreen extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final language = Localizations.localeOf(context).languageCode;
-    Widget block(
-      String title,
-      List<({String text, TextDirection direction})> body,
-    ) => Card(
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.lg),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: AppSpacing.sm,
-          children: [
-            Text(
-              title,
-              style: theme.textTheme.titleSmall?.copyWith(
-                color: scheme.primary,
-              ),
-            ),
-            for (final line in body)
-              SelectableText(
-                line.text,
-                textAlign: TextAlign.start,
-                textDirection: line.direction,
-                style: theme.textTheme.bodyLarge?.copyWith(height: 1.8),
-              ),
-          ],
-        ),
+    final isEnglish = language == 'en';
+    final name = _name;
+    final names =
+        ref.watch(divineNamesProvider).asData?.value ?? const <DivineName>[];
+    final index = names.indexWhere((other) => other.id == name.id);
+    final surahs = ref.watch(mushafEditionProvider).asData?.value.surahs;
+
+    /// The Arabic, the English or both, as the reader's language asks.
+    List<({String text, TextDirection direction})> lines(
+      NameText text, {
+      bool keepArabic = false,
+    }) => [
+      if (text.ar.isNotEmpty && (!isEnglish || text.en.isEmpty || keepArabic))
+        (text: text.ar, direction: TextDirection.rtl),
+      if (text.en.isNotEmpty && (isEnglish || text.ar.isEmpty))
+        (text: text.en, direction: TextDirection.ltr),
+    ];
+    Widget heading(String title) => Text(
+      title,
+      style: theme.textTheme.titleSmall?.copyWith(color: scheme.primary),
+    );
+    Widget line(
+      ({String text, TextDirection direction}) line, {
+      TextStyle? style,
+      TextAlign align = TextAlign.start,
+    }) => SelectableText(
+      line.text,
+      textAlign: align,
+      textDirection: line.direction,
+      style: style ?? theme.textTheme.bodyLarge?.copyWith(height: 1.8),
+    );
+    Widget card(List<Widget> children, {Color? color}) => MadarCard(
+      color: color,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: AppSpacing.sm,
+        children: children,
       ),
     );
-    final isEnglish = language == 'en';
+
+    final hero = madarHeroColors(context);
+    final meaning = lines((ar: name.meaningAr, en: name.meaningEn));
+    final evidence = name.evidence.ar;
+    final verse = surahs == null ? null : citedVerse(evidence, surahs);
+    final explanation = lines(name.description);
+    final impact = lines(name.impact);
+    final dua = lines(name.dua, keepArabic: true);
+    final duaText = [for (final item in dua) item.text].join('\n');
+
     return Scaffold(
       appBar: AppBar(title: Text(l10n.namesTitle)),
       body: ListView(
+        controller: _scroll,
         padding: const EdgeInsets.all(AppSpacing.gutter),
         children: [
           ResponsiveContent(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: AppSpacing.lg,
+              spacing: AppSpacing.md,
               children: [
-                ClipRRect(
-                  borderRadius: context.corners(AppRadii.xl),
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        colors: [
-                          scheme.primaryContainer,
-                          scheme.surfaceContainerHigh,
-                        ],
+                MadarHero(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    spacing: AppSpacing.xs,
+                    children: [
+                      if (index >= 0)
+                        Text(
+                          l10n.namesPosition(
+                            _digits(name.number, language),
+                            _digits(names.length, language),
+                          ),
+                          textAlign: TextAlign.center,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: hero.ink.withValues(alpha: .8),
+                          ),
+                        ),
+                      Text(
+                        name.display,
+                        key: const Key('name-detail-title'),
+                        textAlign: TextAlign.center,
+                        textDirection: TextDirection.rtl,
+                        style: TextStyle(
+                          fontFamily: AppTheme.quranFontFamily,
+                          fontSize: 46,
+                          height: 1.7,
+                          color: hero.ink,
+                        ),
+                      ),
+                      if (language != 'ar' && name.transliteration.isNotEmpty)
+                        Text(
+                          name.transliteration,
+                          textDirection: TextDirection.ltr,
+                          textAlign: TextAlign.center,
+                          style: TextStyle(color: hero.ink, letterSpacing: 1),
+                        ),
+                      for (final item in meaning)
+                        line(
+                          item,
+                          align: TextAlign.center,
+                          style: theme.textTheme.bodyLarge?.copyWith(
+                            color: hero.ink,
+                            height: 1.7,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                if (evidence.isNotEmpty || name.evidence.en.isNotEmpty)
+                  card([
+                    heading(l10n.namesEvidence),
+                    if (verse != null && verse.only) ...[
+                      line(
+                        (
+                          text: evidence
+                              .substring(0, evidence.lastIndexOf('('))
+                              .trim(),
+                          direction: TextDirection.rtl,
+                        ),
+                        style: TextStyle(
+                          fontFamily: AppTheme.quranFontFamily,
+                          fontSize: 24,
+                          height: 2,
+                          color: scheme.onSurface,
+                        ),
+                        align: TextAlign.center,
+                      ),
+                      Text(
+                        localizedDigits(
+                          '${surahs![verse.surah - 1].name(language)}: '
+                          '${verse.ayah}',
+                          language,
+                        ),
+                        textAlign: TextAlign.center,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ] else if (evidence.isNotEmpty)
+                      line((
+                        text: localizedDigits(evidence, 'ar'),
+                        direction: TextDirection.rtl,
+                      )),
+                    if (name.evidence.en.isNotEmpty &&
+                        (isEnglish || evidence.isEmpty))
+                      line((
+                        text: name.evidence.en,
+                        direction: TextDirection.ltr,
+                      )),
+                    if (verse != null)
+                      Align(
+                        child: FilledButton.tonalIcon(
+                          key: const Key('name-open-verse'),
+                          onPressed: () => context.push(
+                            AppRoutes.verse(verse.surah, verse.ayah),
+                          ),
+                          icon: const Icon(Icons.menu_book_outlined, size: 18),
+                          label: Text(l10n.duaOpenVerse),
+                        ),
+                      ),
+                  ]),
+                if (explanation.isNotEmpty || impact.isNotEmpty)
+                  card([
+                    if (explanation.isNotEmpty) ...[
+                      heading(l10n.namesDescription),
+                      for (final item in explanation) line(item),
+                    ],
+                    if (explanation.isNotEmpty && impact.isNotEmpty)
+                      const Divider(height: AppSpacing.xl),
+                    if (impact.isNotEmpty) ...[
+                      heading(l10n.namesImpact),
+                      for (final item in impact) line(item),
+                    ],
+                  ]),
+                if (dua.isNotEmpty)
+                  card(color: scheme.primaryContainer, [
+                    Text(
+                      l10n.namesDua,
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        color: scheme.onPrimaryContainer,
                       ),
                     ),
-                    child: Stack(
-                      children: [
-                        Positioned.fill(
-                          child: OrbitMotif(color: scheme.secondary),
+                    for (final item in dua)
+                      line(
+                        item,
+                        align: TextAlign.center,
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          color: scheme.onPrimaryContainer,
+                          height: 1.9,
                         ),
-                        Container(
-                          width: double.infinity,
-                          padding: const EdgeInsets.symmetric(
-                            vertical: 40,
-                            horizontal: AppSpacing.lg,
+                      ),
+                    Wrap(
+                      alignment: WrapAlignment.center,
+                      spacing: AppSpacing.sm,
+                      children: [
+                        TextButton.icon(
+                          key: const Key('name-copy-dua'),
+                          onPressed: () => _copy(duaText),
+                          style: TextButton.styleFrom(
+                            foregroundColor: scheme.onPrimaryContainer,
                           ),
-                          child: Column(
-                            children: [
-                              Text(
-                                _digits(name.number, language),
-                                style: TextStyle(color: scheme.primary),
-                              ),
-                              Text(
-                                name.display,
-                                key: const Key('name-detail-title'),
-                                textAlign: TextAlign.center,
-                                textDirection: TextDirection.rtl,
-                                style: TextStyle(
-                                  fontFamily: AppTheme.quranFontFamily,
-                                  fontSize: 52,
-                                  height: 1.5,
-                                  color: scheme.onPrimaryContainer,
-                                ),
-                              ),
-                              if (language != 'ar' &&
-                                  name.transliteration.isNotEmpty) ...[
-                                const SizedBox(height: AppSpacing.md),
-                                Text(
-                                  name.transliteration,
-                                  textDirection: TextDirection.ltr,
-                                  style: TextStyle(
-                                    color: scheme.onPrimaryContainer,
-                                    letterSpacing: 1,
-                                  ),
-                                ),
-                              ],
-                            ],
+                          icon: const Icon(Icons.copy, size: 18),
+                          label: Text(l10n.hadithCopy),
+                        ),
+                        TextButton.icon(
+                          onPressed: () => _share(duaText),
+                          style: TextButton.styleFrom(
+                            foregroundColor: scheme.onPrimaryContainer,
                           ),
+                          icon: const Icon(Icons.share_outlined, size: 18),
+                          label: Text(l10n.hadithShare),
                         ),
                       ],
                     ),
-                  ),
-                ),
-                block(l10n.namesMeaning, [
-                  if (isEnglish && name.meaningEn.isNotEmpty)
-                    (text: name.meaningEn, direction: TextDirection.ltr),
-                  if (name.meaningAr.isNotEmpty)
-                    (text: name.meaningAr, direction: TextDirection.rtl)
-                  else if (!isEnglish && name.meaningEn.isNotEmpty)
-                    (text: name.meaningEn, direction: TextDirection.ltr),
-                ]),
-                for (final (title, text, keepArabic) in [
-                  (l10n.namesDescription, name.description, false),
-                  (l10n.namesEvidence, name.evidence, true),
-                  (l10n.namesImpact, name.impact, false),
-                  (l10n.namesDua, name.dua, true),
-                ])
-                  if (text.ar.isNotEmpty || text.en.isNotEmpty)
-                    block(title, [
-                      if (text.ar.isNotEmpty &&
-                          (!isEnglish || text.en.isEmpty || keepArabic))
-                        (text: text.ar, direction: TextDirection.rtl),
-                      if (text.en.isNotEmpty && (isEnglish || text.ar.isEmpty))
-                        (text: text.en, direction: TextDirection.ltr),
-                    ]),
+                  ]),
                 if (name.source case final source?)
                   Align(
                     alignment: AlignmentDirectional.centerStart,
@@ -458,6 +623,37 @@ class NameDetailScreen extends StatelessWidget {
                       icon: const Icon(Icons.menu_book_outlined, size: 18),
                       label: Text(l10n.namesSource),
                     ),
+                  ),
+                if (index >= 0 && names.length > 1)
+                  Row(
+                    spacing: AppSpacing.sm,
+                    children: [
+                      for (final (key, label, other) in [
+                        (
+                          'name-previous',
+                          l10n.adhkarPrevious,
+                          index > 0 ? names[index - 1] : null,
+                        ),
+                        (
+                          'name-next',
+                          l10n.adhkarNext,
+                          index < names.length - 1 ? names[index + 1] : null,
+                        ),
+                      ])
+                        Expanded(
+                          child: other == null
+                              ? const SizedBox.shrink()
+                              : OutlinedButton(
+                                  key: Key(key),
+                                  onPressed: () => _show(other),
+                                  child: Text(
+                                    '$label: ${isEnglish && other.transliteration.isNotEmpty ? other.transliteration : other.name}',
+                                    textAlign: TextAlign.center,
+                                    maxLines: 2,
+                                  ),
+                                ),
+                        ),
+                    ],
                   ),
               ],
             ),

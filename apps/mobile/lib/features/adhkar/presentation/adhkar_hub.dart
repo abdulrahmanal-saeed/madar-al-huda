@@ -144,13 +144,15 @@ class AdhkarHub extends ConsumerWidget {
                           category: category,
                           onTap: () => openAdhkarPage(context, screen),
                         ),
-                      _HubCard(
-                        title: l10n.listeningDuasTitle,
-                        icon: Icons.headphones_outlined,
-                        category: MadarCategory.adhkar,
-                        onTap: () => context.push(AppRoutes.listeningDuas),
-                      ),
                     ],
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  _RowCard(
+                    key: const Key('adhkar-listening'),
+                    icon: Icons.headphones_outlined,
+                    title: l10n.listeningDuasTitle,
+                    subtitle: l10n.listeningDuasSubtitle,
+                    onTap: () => context.push(AppRoutes.listeningDuas),
                   ),
                   if (ref
                       .watch(appSettingsProvider)
@@ -358,17 +360,43 @@ class _TasbihCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
-    final theme = Theme.of(context);
     final number = decimalFormat(context.adhkarLanguage).format;
     final today = ref.watch(tasbihProvider.select((s) => s.today));
+    return _RowCard(
+      key: const Key('adhkar-tasbih'),
+      icon: Icons.touch_app_outlined,
+      title: l10n.tasbihTitle,
+      subtitle: l10n.tasbihToday(number(today)),
+      onTap: () => context.push(AppRoutes.tasbih),
+    );
+  }
+}
+
+/// A section that has a whole row to itself: its icon beside its name.
+class _RowCard extends StatelessWidget {
+  const _RowCard({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+    super.key,
+  });
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     final tint = MadarCategory.adhkar.colors(theme.brightness);
     return MadarCard(
-      key: const Key('adhkar-tasbih'),
-      onTap: () => context.push(AppRoutes.tasbih),
+      onTap: onTap,
       child: Row(
         children: [
           MadarBadge(
-            icon: Icons.touch_app_outlined,
+            icon: icon,
             size: 40,
             background: tint.background,
             foreground: tint.foreground,
@@ -378,9 +406,9 @@ class _TasbihCard extends ConsumerWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(l10n.tasbihTitle, style: theme.textTheme.titleSmall),
+                Text(title, style: theme.textTheme.titleSmall),
                 Text(
-                  l10n.tasbihToday(number(today)),
+                  subtitle,
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: theme.colorScheme.onSurfaceVariant,
                   ),

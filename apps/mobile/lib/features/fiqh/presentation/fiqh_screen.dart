@@ -420,16 +420,28 @@ class _IssueCard extends StatelessWidget {
 
 /// The rulings of a summary written as «school: ruling; …», by school, or
 /// null when it is written any other way and so is shown as it is.
+///
+/// A ruling may hold semicolons of its own, so only one that is followed by a
+/// school's name starts the next school.
 List<(String school, String ruling)>? _rulingsIn(String summary, bool ar) {
+  // What a school is called in a summary: its name, or its id.
+  final names = {
+    for (final id in fiqhSchools) ...{
+      _schoolName(id, ar).toLowerCase(): id,
+      id: id,
+    },
+  };
+  final next = RegExp(
+    '[؛;](?=\\s*(?:${names.keys.map(RegExp.escape).join('|')})\\s*:)',
+    caseSensitive: false,
+  );
   final found = <(String, String)>[];
-  for (final part in summary.split(RegExp('[؛;]'))) {
+  for (final part in summary.split(next)) {
     final colon = part.indexOf(':');
     if (colon < 0) return null;
-    final name = part.substring(0, colon).trim();
+    final name = part.substring(0, colon).trim().toLowerCase();
     final ruling = part.substring(colon + 1).trim();
-    final school = fiqhSchools
-        .where((id) => _schoolName(id, ar) == name)
-        .firstOrNull;
+    final school = names[name];
     if (school == null || ruling.isEmpty) return null;
     found.add((school, ruling));
   }

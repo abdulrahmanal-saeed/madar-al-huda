@@ -1,9 +1,11 @@
 import 'dart:ui' as ui;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart' show DateFormat;
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/localization/l10n_extension.dart';
+import '../../../core/localization/numbers.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/madar_loader.dart';
 import '../../account/application/account_name.dart';
@@ -265,7 +267,9 @@ class _IssuedCertificateState extends ConsumerState<_IssuedCertificate> {
     final title = l10n.localeName == 'ar' ? content.scopeAr : content.scopeEn;
     return _CertificateCard(
       title: title,
-      date: l10n.academyCertificateIssuedOn(content.dateText),
+      date: l10n.academyCertificateIssuedOn(
+        _issuedDate(content, l10n.localeName),
+      ),
       actions: [
         FilledButton.tonalIcon(
           key: AcademyCertificates.previewKey,
@@ -350,6 +354,7 @@ class _CertificatePreviewState extends State<_CertificatePreview> {
             if (image == null) return const Center(child: MadarLoader());
             final content = widget.content;
             final localNote = context.l10n.academyCertificateLocalNote;
+            final date = _issuedDate(content, context.l10n.localeName);
             return InteractiveViewer(
               maxScale: 5,
               child: SizedBox.expand(
@@ -357,7 +362,7 @@ class _CertificatePreviewState extends State<_CertificatePreview> {
                   image: true,
                   label:
                       '${widget.title}. ${content.learnerName ?? ''} '
-                      '${content.dateText}. $localNote',
+                      '$date. $localNote',
                   child: RotatedBox(
                     quarterTurns: turned ? 1 : 0,
                     child: RawImage(image: image, fit: BoxFit.contain),
@@ -371,3 +376,12 @@ class _CertificatePreviewState extends State<_CertificatePreview> {
     );
   }
 }
+
+/// The day a certificate was issued, as an Arabic reader writes a date.
+String _issuedDate(CertificateContent content, String language) =>
+    language == 'ar'
+    ? localizedDigits(
+        DateFormat.yMMMMd('ar').format(content.issuedOn),
+        language,
+      )
+    : content.dateText;

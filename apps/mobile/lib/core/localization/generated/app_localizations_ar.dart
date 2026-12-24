@@ -966,6 +966,9 @@ class AppLocalizationsAr extends AppLocalizations {
   String get listeningDuasTitle => 'أدعية مسموعة';
 
   @override
+  String get listeningDuasSubtitle => 'أدعية القرآن بصوت القارئ';
+
+  @override
   String get homeDuaOfDay => 'دعاء اليوم';
 
   @override
@@ -2326,6 +2329,14 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get namesDua => 'الدعاء';
+
+  @override
+  String namesPosition(String number, String total) {
+    return 'الاسم $number من $total';
+  }
+
+  @override
+  String get namesCopied => 'تم النسخ';
 
   @override
   String recitationResumeVerse(String surah, String ayah) {

@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/audio/devotional_recording.dart';
 import '../../../core/content/managed_library.dart';
+import '../../../core/localization/numbers.dart';
 
 typedef DailyDua = ({
   String id,
@@ -113,7 +114,8 @@ List<DailyDua> decodeDailyDuas(Object? raw) {
         id: (data['id'] as String).trim(),
         ar: (wording['ar'] as String).trim(),
         en: (wording['en'] as String).trim(),
-        sourceAr: (source['ar'] as String).trim(),
+        // Written on the dashboard with either kind of figure.
+        sourceAr: localizedDigits((source['ar'] as String).trim(), 'ar'),
         sourceEn: (source['en'] as String).trim(),
       );
       if (dua.id.isEmpty ||
