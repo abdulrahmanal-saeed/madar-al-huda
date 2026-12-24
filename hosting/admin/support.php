@@ -456,7 +456,7 @@ function privacyReports(PDO $db, string $email, int $except): array
     return array_map('intval', $q->fetchAll(PDO::FETCH_COLUMN));
 }
 
-/** Backup copies on the server, by kind: how many and how old. Read only: nothing here removes one. */
+/** Backup copies on the server, by kind: how many and how old. Read only: backup-retention.php removes them after 90 days. */
 function privacyBackups(PDO $db): array
 {
     $out = [];

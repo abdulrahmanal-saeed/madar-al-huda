@@ -167,7 +167,7 @@ function siteIdentityProblems(array $doc): array
     }
     $app = siteAppFiles();
     try {
-        if ($app['index'] === null || $app['manifest'] === null || !is_file(ROOT . '/madar-public/shell.php')) throw new UnexpectedValueException('missing');
+        if ($app['index'] === null || $app['manifest'] === null || !is_file(ROOT . '/madar-public/app-page.php')) throw new UnexpectedValueException('missing');
         Shell::html($app['index'], siteIdentityShown($doc));
         Shell::manifest($app['manifest'], siteIdentityShown($doc));
     } catch (UnexpectedValueException | JsonException) {
