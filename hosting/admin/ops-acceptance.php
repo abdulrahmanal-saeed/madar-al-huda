@@ -69,7 +69,7 @@ function opsAcceptanceActivation(): array
     $row = static fn (string $ability, string $needs, string $cost): array => ['ability' => $ability, 'now' => 'مقفول', 'needs' => $needs, 'cost' => $cost];
     return [
         $row('كل M7', 'مراجعة، ثم رفع الفرع ودمجه، ثم MADAR_M7=1', 'لا تكلفة'),
-        $row('القياس والتنبيه تلقائيًا', 'مهمة Cron في Hostinger تشغل publication-worker.php كل 5 دقائق. بدونها تعمل «افحص الآن» فقط', 'لا تكلفة'),
+        $row('القياس والتنبيه تلقائيًا', 'إضافة MADAR_M7=1 إلى سطر Cron الشغال. بدونها يعمل زر «افحص الآن» فقط', 'لا تكلفة'),
         $row('قراءة GitHub', 'MADAR_M7_GITHUB=1', 'لا تكلفة ولا مفتاح: المستودع عام'),
         $row('سجل النشر على الخادم', 'أول نشر بعد دمج تعديل ملف النشر', 'لا تكلفة'),
         $row('فحص الموقع من خارج الخادم', 'اختيار خدمة أو تشغيل GitHub مجدول', 'قد تكون له تكلفة'),
@@ -106,7 +106,7 @@ function opsPlatformReview(): array
 
 /**
  * The count by the plan's own method. `controlled`: some control exists in the code. `accepted`: the requirement passed its local acceptance.
- * `served`: control that works on the server today: the code of M6 is there with its switch closed, and M7 is only here. None of them says that people have it: that takes a deployment, a switch and often a version of the app.
+ * `served`: control that is on the server on 2026-12-24 with its switch on, without M7. None of them says that people have it: that takes a deployment, a switch and often a version of the app.
  */
 function opsPlatformCoverage(): array
 {
@@ -118,7 +118,7 @@ function opsPlatformCoverage(): array
     return [
         'families' => count($review), 'eligible' => count($eligible), 'boundaries' => count(OPS_BOUNDARIES),
         'controlled' => $n(static fn (array $r, string $req): bool => $made($req, $r)),
-        'served' => $n(static fn (array $r, string $req): bool => $made($req, $r) && !(in_array($req, $then, true) && in_array($r[0], ['M6', 'M7'], true))),
+        'served' => $n(static fn (array $r, string $req): bool => $made($req, $r) && !(in_array($req, $then, true) && $r[0] === 'M7')),
         'accepted' => $n(static fn (array $r): bool => $r[1] !== 'DEFERRED'),
         'verdicts' => array_count_values(array_column($review, 1)),
         'deferred' => array_keys(array_filter($review, static fn (array $r): bool => $r[1] === 'DEFERRED')),
@@ -140,7 +140,6 @@ function opsOpenGaps(): array
         $row('M3', 'تسعة أدلة من نسخة Play المثبتة، وقرارا DEC-03 وDEC-04', 'هاتف وقرار المالك'),
         $row('M4', 'تجارب الهاتف المؤجلة بقرار المالك وقت الإغلاق', 'هاتف'),
         $row('M5', 'REQ-121 حدود الأداء', 'قرار DEC-04'),
-        $row('M5', 'مهمة Cron لم تُسجل على الخادم، فالمواعيد لا تُنفذ وحدها', 'موافقة المالك'),
-        $row('M6', 'الكود على الخادم ومقفول: MADAR_M6 والموقع والإشعارات', 'خطوات التفعيل، كل واحدة بموافقة'),
+        $row('M6', 'مفتاح M6 مفتوح منذ 24 ديسمبر 2026. الموقع العام والإشعارات والحسابات على Firebase لم تُفتح', 'خطوات التفعيل، كل واحدة بموافقة'),
     ];
 }

@@ -40,7 +40,7 @@ $review = opsPlatformReview(); $c = opsPlatformCoverage();
 av($c['families'] === 127 && $c['boundaries'] === 12 && $c['eligible'] === 115 && array_diff(OPS_BOUNDARIES, array_keys($review)) === [], 'the plan\'s own arithmetic: 127 less 12 is 115');
 av(array_count_values(array_column($review, 0)) == ['M1' => 28, 'M2' => 8, 'M3' => 24, 'M4' => 29, 'M5' => 22, 'M6' => 9, 'M7' => 7], 'as many families in each phase as the plan has');
 av($c['deferred'] === ['REQ-070', 'REQ-121', 'REQ-204'] && array_sum($c['verdicts']) === 127, 'three wait for a decision: ' . implode(' ', $c['deferred']));
-av([$c['controlled'], $c['served'], $c['accepted']] === [114, 106, 112], 'the counts: ' . json_encode($c));
+av([$c['controlled'], $c['served'], $c['accepted']] === [114, 111, 112], 'the counts: ' . json_encode($c));
 av(str_contains(OPS_TARGET, 'هدف مشروط'), 'a target is not a result');
 foreach (opsOpenGaps() as $g) av(preg_match('/^M[1-6]$/', $g['phase']) === 1 && $g['gap'] !== '' && $g['needs'] !== '', 'a gap has a phase and what it needs');
 

@@ -20,7 +20,8 @@ $upload = static function (string $name, string $bytes) use ($site): string {
 };
 $good = $pdf(8); $sha = hash('sha256', $good);
 $asset = $upload('good.pdf', $good);
-$i = imagecreatetruecolor(40, 60); ob_start(); imagepng($i); $art = (string) ob_get_clean();
+$chunk = static fn (string $t, string $d): string => pack('N', strlen($d)) . $t . $d . pack('N', crc32($t . $d));
+$art = "\x89PNG\r\n\x1a\n" . $chunk('IHDR', pack('NNCCCCC', 40, 60, 8, 0, 0, 0, 0)) . $chunk('IDAT', gzcompress(str_repeat("\0" . str_repeat(chr(90), 40), 60))) . $chunk('IEND', '');
 $cover = $upload('cover.png', $art);
 $script = $upload('script.pdf', $pdf(2, "5 0 obj\n<< /S /JavaScript /JS (x) >>\nendobj\n"));
 
