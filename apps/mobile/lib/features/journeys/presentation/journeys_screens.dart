@@ -244,9 +244,6 @@ class JourneysHomeSection extends ConsumerWidget {
     if (summaries.isEmpty) return const SizedBox.shrink();
     final theme = Theme.of(context);
     final shown = summaries.take(limit).toList();
-    final today = summaries
-        .where((s) => s.dueToday > 0 && !s.doneToday)
-        .firstOrNull;
     // Keep the two familiar covers in stable reading order after ranking.
     if (shown.length == 2 &&
         shown.first.entry.id == _ramadanJourneyId &&
@@ -326,10 +323,6 @@ class JourneysHomeSection extends ConsumerWidget {
                 );
               },
             ),
-            if (today != null) ...[
-              const SizedBox(height: AppSpacing.sm),
-              JourneyTodayBar(summary: today),
-            ],
           ],
         ),
       ),
@@ -638,86 +631,6 @@ class JourneyHomeCard extends StatelessWidget {
                   ),
                 ),
               ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// The bar under the Home cards when today's session is waiting: how much
-/// today asks for, and a tap that opens it.
-class JourneyTodayBar extends StatelessWidget {
-  const JourneyTodayBar({required this.summary, super.key});
-
-  final JourneySummary summary;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final definition = summary.definition;
-    final tint = journeyTint(context, definition.category);
-    final title = definition.title.of(_language(context));
-    final amount = journeyCountLabel(
-      context,
-      summary.dueToday,
-      definition.category,
-    );
-    return Material(
-      key: const ValueKey('journey-today-bar'),
-      color: Color.alphaBlend(
-        tint.withValues(alpha: .08),
-        theme.colorScheme.surface,
-      ),
-      borderRadius: context.corners(18),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: () => context.push(summary.entry.route),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.md,
-            vertical: AppSpacing.sm,
-          ),
-          child: Row(
-            children: [
-              DecoratedBox(
-                decoration: BoxDecoration(
-                  color: tint.withValues(alpha: .14),
-                  shape: BoxShape.circle,
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.all(9),
-                  child: Icon(journeyIcon(definition), color: tint, size: 20),
-                ),
-              ),
-              const SizedBox(width: AppSpacing.md),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      journeyCopy(
-                        context,
-                        'جلسة اليوم جاهزة',
-                        'Today’s session is ready',
-                      ),
-                      style: theme.textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                    Text(
-                      journeyCopy(
-                        context,
-                        '$amount في $title',
-                        '$amount in $title',
-                      ),
-                      style: theme.textTheme.bodySmall,
-                    ),
-                  ],
-                ),
-              ),
-              Icon(Icons.chevron_right, color: tint),
             ],
           ),
         ),

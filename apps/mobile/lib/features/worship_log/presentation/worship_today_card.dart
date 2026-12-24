@@ -271,11 +271,9 @@ class _SunnahRow extends ConsumerWidget {
                       ),
                     ),
                   ),
-                  if (merit.source case final source?)
+                  if (sunnah != null)
                     Text(
-                      source.inLanguage(language),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+                      sunnah.hint(l10n),
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: theme.colorScheme.onSurfaceVariant,
                       ),
@@ -283,6 +281,30 @@ class _SunnahRow extends ConsumerWidget {
                 ],
               ),
             ),
+            if (merit.source case final source?)
+              IconButton(
+                key: ValueKey('sunnah-source-${hint.merit}'),
+                tooltip: l10n.sunnahSourceTitle,
+                visualDensity: VisualDensity.compact,
+                icon: const Icon(Icons.info_outline, size: 20),
+                onPressed: () => showDialog<void>(
+                  context: context,
+                  builder: (dialog) => AlertDialog(
+                    title: Text(l10n.sunnahSourceTitle),
+                    content: SelectableText(
+                      l10n.digits(source.inLanguage(language)),
+                    ),
+                    actions: [
+                      TextButton(
+                        onPressed: () => Navigator.of(dialog).pop(),
+                        child: Text(
+                          MaterialLocalizations.of(dialog).closeButtonLabel,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
             if (sunnah != null && log != null)
               FilterChip(
                 key: ValueKey('sunnah-done-${sunnah.name}'),

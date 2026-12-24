@@ -136,7 +136,7 @@ class LibraryHubScreen extends ConsumerWidget {
                   maxCrossAxisExtent: 220,
                   mainAxisSpacing: 10,
                   crossAxisSpacing: 10,
-                  mainAxisExtent: textRoom(context, 144),
+                  mainAxisExtent: textRoom(context, 164),
                 ),
                 itemCount: tiles.length,
                 itemBuilder: (context, index) => tiles[index],
@@ -185,7 +185,7 @@ Widget? _tile(
       route: AppRoutes.quranDuas,
       icon: Icons.volunteer_activism_outlined,
       title: l10n.duaTitle,
-      subtitle: l10n.sectionAdhkarTitle,
+      subtitle: l10n.duaSubtitle,
       tone: 0,
     ),
     // Shown once the dashboard publishes the names.
@@ -383,7 +383,7 @@ class _LibraryTile extends StatelessWidget {
           const SizedBox(height: 2),
           Text(
             subtitle,
-            maxLines: 2,
+            maxLines: 3,
             overflow: TextOverflow.ellipsis,
             style: theme.textTheme.bodySmall?.copyWith(
               color: scheme.onSurfaceVariant,

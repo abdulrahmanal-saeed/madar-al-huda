@@ -264,11 +264,21 @@ class _Grid extends StatelessWidget {
       const gap = 10.0;
       final columns = size.maxWidth < 300 ? 2 : 3;
       final width = (size.maxWidth - gap * (columns - 1)) / columns;
+      // A last row that is short shares the whole width, so no card is
+      // left alone beside two holes.
+      final rest = children.length % columns;
+      final restWidth = rest == 0
+          ? width
+          : (size.maxWidth - gap * (rest - 1)) / rest;
       return Wrap(
         spacing: gap,
         runSpacing: gap,
         children: [
-          for (final child in children) SizedBox(width: width, child: child),
+          for (final (index, child) in children.indexed)
+            SizedBox(
+              width: index >= children.length - rest ? restWidth : width,
+              child: child,
+            ),
         ],
       );
     },

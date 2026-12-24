@@ -120,19 +120,9 @@ class DhikrContent extends ConsumerWidget {
               padding: const EdgeInsets.symmetric(vertical: 8),
               child: Text(entry!.meaning!),
             ),
-          if (arabic == null)
-            ...[]
-          else if (verses.isNotEmpty || quotation != null)
-            ExpansionTile(
-              tilePadding: EdgeInsets.zero,
-              title: Text(l10n.adhkarHadithSource),
-              children: [
-                _narration(context, arabic, ref, 'ar', reading),
-                if (translation != null)
-                  _narration(context, translation, ref, 'en', reading),
-              ],
-            )
-          else ...[
+          // Where the narration is all the dhikr has for words it is read
+          // here; otherwise it waits, with the takhrij, behind a tap.
+          if (arabic != null && verses.isEmpty && quotation == null) ...[
             if (period == 'morning' || period == 'evening')
               if (hadith == 5490 || hadith == 3008)
                 Padding(
@@ -143,34 +133,53 @@ class DhikrContent extends ConsumerWidget {
             if (translation != null)
               _narration(context, translation, ref, 'en', reading),
           ],
-          if (source != null)
-            Padding(
-              padding: const EdgeInsets.only(top: 4),
-              child: Text(
-                source.inLanguage(context.adhkarLanguage),
-                style: Theme.of(context).textTheme.bodySmall,
+          if (source != null || hadith != null)
+            ExpansionTile(
+              key: const Key('dhikr-source'),
+              tilePadding: EdgeInsets.zero,
+              childrenPadding: const EdgeInsets.only(bottom: 8),
+              expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
+              shape: const Border(),
+              collapsedShape: const Border(),
+              title: Text(
+                l10n.adhkarHadithSource,
+                style: Theme.of(context).textTheme.titleSmall,
               ),
-            ),
-          if (hadith != null)
-            Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: TextButton.icon(
-                key: const Key('dhikr-open-hadith'),
-                onPressed: () =>
-                    openHadithById(context, ref, 'hadeethenc:$hadith'),
-                icon: const Icon(Icons.menu_book_outlined),
-                label: Text(l10n.hadithOpenFull),
-              ),
-            ),
-          // The book reference stays (part of the narration); the publisher
-          // is credited under its translation and on the licences page.
-          if (hadith == 65913)
-            Padding(
-              padding: const EdgeInsets.only(top: 4),
-              child: Text(
-                l10n.adhkarBukhari6324,
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
+              children: [
+                if (arabic != null &&
+                    (verses.isNotEmpty || quotation != null)) ...[
+                  _narration(context, arabic, ref, 'ar', reading),
+                  if (translation != null)
+                    _narration(context, translation, ref, 'en', reading),
+                ],
+                if (source != null)
+                  Text(
+                    source.inLanguage(context.adhkarLanguage),
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                // The book reference stays (part of the narration); the
+                // publisher is credited under its translation and on the
+                // sources page.
+                if (hadith == 65913)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Text(
+                      l10n.adhkarBukhari6324,
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ),
+                if (hadith != null)
+                  Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: TextButton.icon(
+                      key: const Key('dhikr-open-hadith'),
+                      onPressed: () =>
+                          openHadithById(context, ref, 'hadeethenc:$hadith'),
+                      icon: const Icon(Icons.menu_book_outlined),
+                      label: Text(l10n.hadithOpenFull),
+                    ),
+                  ),
+              ],
             ),
         ],
       ),

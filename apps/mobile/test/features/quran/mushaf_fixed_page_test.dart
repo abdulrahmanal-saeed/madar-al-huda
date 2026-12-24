@@ -384,7 +384,8 @@ void main() {
       expect(modes.selected, {ReadingMode.page});
       Slider slider() =>
           tester.widget<Slider>(find.byKey(const ValueKey('reader-font-size')));
-      expect(slider().onChanged, isNull);
+      // In Page mode there is no size to change, so none is offered.
+      expect(find.byKey(const ValueKey('reader-font-size')), findsNothing);
       expect(find.textContaining('Pinch'), findsOneWidget);
       // Opening the settings alone chooses nothing.
       expect(store.getString(ReadingPreferencesController.key), isNull);

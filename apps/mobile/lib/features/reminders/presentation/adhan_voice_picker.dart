@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../../core/legal/content_sources.dart';
 import '../../../core/localization/l10n_extension.dart';
 import '../data/reminder_scheduler.dart';
 import '../domain/reminder_settings.dart';
@@ -88,19 +89,8 @@ class _AdhanVoicePickerState extends State<AdhanVoicePicker> {
               child: ListView(
                 shrinkWrap: true,
                 children: [
-                  for (final (title, path, license) in [
-                    ('Andrewler', 'Azan.ogg', 'CC BY-SA 4.0'),
-                    (
-                      'Seyfula Islam',
-                      'Adhan,_Great_Mosque_of_Mecca_-_Jan_21,_2013.webm',
-                      'CC BY 3.0',
-                    ),
-                    (
-                      'Islamic Center Malmö',
-                      'Eid_al-Fitr_Fajr_azan_at_Malmö_Mosque_-_19_August_2012.webm',
-                      'CC BY 3.0',
-                    ),
-                  ])
+                  for (final (author: title, file: path, license: license)
+                      in adhanRecordings)
                     ListTile(
                       title: Text(title),
                       subtitle: Text('$license${context.labelSeparator}MP3'),

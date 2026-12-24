@@ -230,7 +230,7 @@ class _FiqhCatalogScreenState extends ConsumerState<FiqhCatalogScreen> {
                         for (final row in categories)
                           (
                             row['id'] as String,
-                            '${fiqhText(row['title'], ar)}${context.labelSeparator}${number(catalog.search('', category: row['id'] as String).length)}',
+                            '${fiqhText(row['title'], ar)} (${number(catalog.search('', category: row['id'] as String).length)})',
                           ),
                       ],
                       selected: category,
@@ -339,6 +339,7 @@ class _IssueCard extends StatelessWidget {
     final tints = {
       for (final school in schools) school: _schoolColor(school, scheme),
     };
+    final rulings = _rulingsIn(summary, ar);
     return Padding(
       key: ValueKey('fiqh-issue-${issue['id']}'),
       padding: const EdgeInsets.only(bottom: 10),
@@ -375,7 +376,10 @@ class _IssueCard extends StatelessWidget {
                 height: 1.4,
               ),
             ),
-            if (summary.isNotEmpty) ...[
+            if (rulings != null) ...[
+              const SizedBox(height: 8),
+              _RulingGrid(rulings),
+            ] else if (summary.isNotEmpty) ...[
               const SizedBox(height: 2),
               Text(
                 summary,
@@ -388,7 +392,11 @@ class _IssueCard extends StatelessWidget {
                 ),
               ),
             ],
-            if (schools.isNotEmpty) ...[
+            // Which schools an issue covers is worth saying only when it
+            // is not all four.
+            if (rulings == null &&
+                schools.isNotEmpty &&
+                schools.length < fiqhSchools.length) ...[
               const SizedBox(height: 10),
               Wrap(
                 spacing: 6,
@@ -406,6 +414,83 @@ class _IssueCard extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// The rulings of a summary written as «school: ruling; …», by school, or
+/// null when it is written any other way and so is shown as it is.
+List<(String school, String ruling)>? _rulingsIn(String summary, bool ar) {
+  final found = <(String, String)>[];
+  for (final part in summary.split(RegExp('[؛;]'))) {
+    final colon = part.indexOf(':');
+    if (colon < 0) return null;
+    final name = part.substring(0, colon).trim();
+    final ruling = part.substring(colon + 1).trim();
+    final school = fiqhSchools
+        .where((id) => _schoolName(id, ar) == name)
+        .firstOrNull;
+    if (school == null || ruling.isEmpty) return null;
+    found.add((school, ruling));
+  }
+  return found.length < 2 ? null : found;
+}
+
+/// The schools' rulings two to a row, each under its school's name.
+class _RulingGrid extends StatelessWidget {
+  const _RulingGrid(this.rulings);
+
+  final List<(String school, String ruling)> rulings;
+
+  @override
+  Widget build(BuildContext context) {
+    final ar = _arabic(context);
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    Widget cell((String, String) item) {
+      final color = _schoolColor(item.$1, scheme);
+      return Container(
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        decoration: BoxDecoration(
+          color: color.withValues(alpha: .10),
+          borderRadius: context.corners(10),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              _schoolName(item.$1, ar),
+              style: theme.textTheme.labelMedium?.copyWith(
+                color: color,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            Text(item.$2, style: theme.textTheme.bodySmall),
+          ],
+        ),
+      );
+    }
+
+    return Column(
+      spacing: 6,
+      children: [
+        for (var i = 0; i < rulings.length; i += 2)
+          IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: 6,
+              children: [
+                Expanded(child: cell(rulings[i])),
+                Expanded(
+                  child: i + 1 < rulings.length
+                      ? cell(rulings[i + 1])
+                      : const SizedBox.shrink(),
+                ),
+              ],
+            ),
+          ),
+      ],
     );
   }
 }

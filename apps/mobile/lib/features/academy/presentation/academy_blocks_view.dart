@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/theme/app_look.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../../core/widgets/reading_design.dart';
 import '../domain/academy_blocks.dart';
 
 /// The text of a lesson, block by block, exactly as published.
@@ -20,6 +21,31 @@ class AcademyBlocksView extends StatelessWidget {
         ),
     ],
   );
+
+  /// The verses and sayings a paragraph quotes stand in their own cards.
+  Widget _paragraph(String text, TextStyle? body) {
+    final parts = splitQuotations(text);
+    if (parts.length == 1 && !parts.single.quotation) {
+      return Text(text, style: body);
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final part in parts)
+          if (part.quotation)
+            QuoteCard(
+              text: part.text,
+              source: part.source,
+              icon: part.quran
+                  ? Icons.menu_book_outlined
+                  : Icons.format_quote_rounded,
+              quranScript: part.quran,
+            )
+          else
+            Text(part.text, style: body),
+      ],
+    );
+  }
 
   Widget _block(BuildContext context, AcademyBlock block) {
     final theme = Theme.of(context);
@@ -51,7 +77,7 @@ class AcademyBlocksView extends StatelessWidget {
           ],
         ),
       ),
-      AcademyBlockKind.paragraph => Text(block.text, style: body),
+      AcademyBlockKind.paragraph => _paragraph(block.text, body),
       AcademyBlockKind.table => SingleChildScrollView(
         scrollDirection: Axis.horizontal,
         child: Text(block.text, style: theme.textTheme.bodyMedium),

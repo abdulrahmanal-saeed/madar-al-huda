@@ -49,9 +49,9 @@ void main() {
       );
       expect(find.byKey(const ValueKey('fiqh-issue-first')), findsOneWidget);
       expect(find.byKey(const ValueKey('fiqh-issue-second')), findsOneWidget);
-      await tester.ensureVisible(find.text('Prayer · 1'));
+      await tester.ensureVisible(find.text('Prayer (1)'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Prayer · 1'));
+      await tester.tap(find.text('Prayer (1)'));
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('fiqh-issue-first')), findsNothing);
       expect(find.byKey(const ValueKey('fiqh-issue-second')), findsOneWidget);

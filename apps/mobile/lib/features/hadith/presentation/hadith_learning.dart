@@ -9,6 +9,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/madar_loader.dart';
 import '../../../core/widgets/madar_surfaces.dart';
+import '../../../core/widgets/reading_design.dart';
 import '../../../core/widgets/responsive_content.dart';
 import '../data/hadith_app_data.dart';
 import '../data/local/hadith_user_store.dart';
@@ -214,16 +215,48 @@ class _DayActions extends ConsumerWidget {
         .watch(hadithProgressProvider(record.stableId))
         .asData
         ?.value;
-    return Wrap(
+    String shareText() => hadithShareText(
+      record,
+      language,
+      credits: hadithCreditLines(record, language, l10n.hadithSourceVersion),
+    );
+    final marked = progress?.bookmarked == true;
+    return CardActions(
       children: [
-        IconButton(
+        CardAction(
+          key: const Key('hadith-day-copy'),
+          icon: Icons.copy_outlined,
+          label: l10n.hadithCopy,
+          onPressed: () async {
+            await Clipboard.setData(ClipboardData(text: shareText()));
+            if (context.mounted) {
+              ScaffoldMessenger.of(context)
+                  .showSnackBar(SnackBar(content: Text(l10n.hadithCopied)));
+            }
+          },
+        ),
+        CardAction(
+          key: const Key('hadith-day-share'),
+          icon: Icons.share_outlined,
+          label: l10n.hadithShare,
+          onPressed: () async {
+            try {
+              await const MethodChannel('madar/share')
+                  .invokeMethod<void>('shareText', shareText());
+            } on Exception {
+              if (context.mounted) {
+                ScaffoldMessenger.of(
+                  context,
+                ).showSnackBar(SnackBar(content: Text(l10n.readerShareFailed)));
+              }
+            }
+          },
+        ),
+        CardAction(
           key: const Key('hadith-day-bookmark'),
-          tooltip: progress?.bookmarked == true
-              ? l10n.hadithRemoveBookmark
-              : l10n.hadithBookmark,
-          isSelected: progress?.bookmarked == true,
-          icon: const Icon(Icons.bookmark_border),
-          selectedIcon: const Icon(Icons.bookmark),
+          icon: marked ? Icons.bookmark : Icons.bookmark_border,
+          label: marked ? l10n.hadithRemoveBookmark : l10n.hadithBookmark,
+          selected: marked,
           onPressed: progress == null
               ? null
               : () async {
@@ -248,29 +281,6 @@ class _DayActions extends ConsumerWidget {
                     }
                   }
                 },
-        ),
-        IconButton(
-          key: const Key('hadith-day-share'),
-          tooltip: l10n.hadithShare,
-          icon: const Icon(Icons.share_outlined),
-          onPressed: () async {
-            final credits = hadithCreditLines(
-              record,
-              language,
-              l10n.hadithSourceVersion,
-            );
-            final text = hadithShareText(record, language, credits: credits);
-            try {
-              await const MethodChannel('madar/share')
-                  .invokeMethod<void>('shareText', text);
-            } on Exception {
-              if (context.mounted) {
-                ScaffoldMessenger.of(
-                  context,
-                ).showSnackBar(SnackBar(content: Text(l10n.readerShareFailed)));
-              }
-            }
-          },
         ),
       ],
     );

@@ -5,8 +5,8 @@ import '../../../core/localization/generated/app_localizations.dart';
 import '../../../core/localization/l10n_extension.dart';
 import '../../../core/localization/numbers.dart';
 import '../../../core/theme/app_look.dart';
-import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../../core/widgets/reading_design.dart';
 import '../../quran/data/mushaf_edition.dart';
 import '../domain/lesson_markup.dart';
 
@@ -271,14 +271,13 @@ class _JourneyLessonViewState extends State<JourneyLessonView> {
         ),
       ),
       LessonQuran() => _QuranQuote(block: block, language: widget.language),
-      LessonHadith(:final label, :final text) => _Quote(
+      LessonHadith(:final label, :final text) => QuoteCard(
         key: _once('journey-lesson-hadith-${block.reference}'),
         icon: Icons.format_quote_rounded,
         text: _quoted(text, widget.language),
         // An Arabic lesson shows its numbers in Arabic-Indic digits, also
         // in a source label written with Latin ones.
         source: localizedDigits(label, widget.language),
-        arabicScript: widget.language == 'ar',
       ),
     };
   }
@@ -395,81 +394,12 @@ class _QuranQuote extends ConsumerWidget {
         ? '[${name ?? localizedDigits('${block.surah}', 'ar')}: ${localizedDigits('${block.ayah}', 'ar')}]'
         : '${name ?? _words(language).lessonQuranFallback} '
               '${block.surah}:${block.ayah}';
-    return _Quote(
+    return QuoteCard(
       key: ValueKey('journey-lesson-quran-${block.surah}:${block.ayah}'),
       icon: Icons.menu_book_outlined,
       text: ar ? '﴿${block.text}﴾' : '“${block.text}”',
       source: where,
-      arabicScript: ar,
-      quran: true,
-    );
-  }
-}
-
-class _Quote extends StatelessWidget {
-  const _Quote({
-    required this.icon,
-    required this.text,
-    required this.source,
-    required this.arabicScript,
-    this.quran = false,
-    super.key,
-  });
-
-  final IconData icon;
-  final String text;
-  final String source;
-  final bool arabicScript;
-  final bool quran;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: scheme.surfaceContainerLow,
-          borderRadius: context.corners(AppRadii.md),
-          border: BorderDirectional(
-            start: BorderSide(color: scheme.primary, width: 3),
-          ),
-        ),
-        child: Padding(
-          padding: const EdgeInsets.all(AppSpacing.md),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                text,
-                style: theme.textTheme.bodyLarge?.copyWith(
-                  height: quran && arabicScript ? 2.0 : 1.8,
-                  fontSize: quran && arabicScript ? 20 : null,
-                  fontFamily: quran && arabicScript
-                      ? AppTheme.quranFontFamily
-                      : null,
-                ),
-              ),
-              const SizedBox(height: AppSpacing.xs),
-              Row(
-                children: [
-                  Icon(icon, size: 16, color: scheme.onSurfaceVariant),
-                  const SizedBox(width: AppSpacing.xs),
-                  Expanded(
-                    child: Text(
-                      source,
-                      style: theme.textTheme.labelMedium?.copyWith(
-                        color: scheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-      ),
+      quranScript: ar,
     );
   }
 }

@@ -4,6 +4,7 @@ import 'package:intl/intl.dart' show DateFormat;
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/localization/app_locales.dart';
+import '../../../core/localization/generated/app_localizations.dart';
 import '../../../core/localization/l10n_extension.dart';
 import '../../../core/localization/numbers.dart';
 import '../../../core/theme/app_look.dart';
@@ -32,6 +33,26 @@ String clockDuration(Duration value, String language, {bool seconds = true}) {
             : '$minutes:${two(total % 60)}')
       : '$hours:${two(minutes)}';
   return localizedDigits(text, language);
+}
+
+/// A wait in words, to the minute: a pill that read "11:44" looked like a
+/// time of day.
+String spokenDuration(AppLocalizations l10n, Duration value) {
+  final total = value.inSeconds.abs();
+  final hours = total ~/ 3600;
+  // Rounded up, so the last minute still says one minute.
+  var minutes = ((total % 3600) / 60).ceil();
+  var whole = hours;
+  if (minutes == 60) {
+    whole++;
+    minutes = 0;
+  }
+  if (whole == 0) {
+    return l10n.digits(l10n.durationMinutes(minutes == 0 ? 1 : minutes));
+  }
+  final long = l10n.digits(l10n.durationHours(whole));
+  if (minutes == 0) return long;
+  return l10n.durationBoth(long, l10n.digits(l10n.durationMinutes(minutes)));
 }
 
 /// Rebuilds every second with the current time, counted from [start] so
@@ -203,15 +224,14 @@ class _PrayerLine extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final language = Localizations.localeOf(context).languageCode;
     final theme = Theme.of(context);
     final text = theme.textTheme;
     final scheme = theme.colorScheme;
     final left = event.time.difference(now);
     final passed = left.isNegative;
     final relative = passed
-        ? l10n.prayerSince(clockDuration(left, language, seconds: false))
-        : l10n.prayerIn(clockDuration(left, language));
+        ? l10n.prayerSince(spokenDuration(l10n, left))
+        : l10n.prayerIn(spokenDuration(l10n, left));
     final color = next
         ? scheme.primary
         : passed
@@ -359,9 +379,7 @@ class PrayerHeroCard extends StatelessWidget {
                   Expanded(child: kicker),
                   const SizedBox(width: AppSpacing.sm),
                   _CountdownPill(
-                    text: l10n.prayerIn(
-                      clockDuration(left, locale.languageCode),
-                    ),
+                    text: l10n.prayerIn(spokenDuration(l10n, left)),
                   ),
                 ],
               ),
@@ -373,7 +391,7 @@ class PrayerHeroCard extends StatelessWidget {
                 fit: BoxFit.scaleDown,
                 alignment: AlignmentDirectional.centerStart,
                 child: Text(
-                  '$name ${clock.format(target)}',
+                  '${DateUtils.isSameDay(target, now) ? name : l10n.prayerTomorrow(name)} ${clock.format(target)}',
                   maxLines: 1,
                   style: TextStyle(
                     color: colors.ink,
@@ -481,12 +499,28 @@ class _WaitRing extends StatelessWidget {
               backgroundColor: colors.ink.withValues(alpha: .3),
             ),
           ),
-          Text(
-            localizedDigits('${(progress * 100).round()}%', language),
-            style: TextStyle(
-              color: colors.ink,
-              fontSize: 13,
-              fontWeight: FontWeight.w600,
+          // A number alone said nothing: how much of the wait has passed.
+          Padding(
+            padding: const EdgeInsets.all(8),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    localizedDigits('${(progress * 100).round()}%', language),
+                    style: TextStyle(
+                      color: colors.ink,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  Text(
+                    context.l10n.prayerWaitPassed,
+                    style: TextStyle(color: colors.ink, fontSize: 10.5),
+                  ),
+                ],
+              ),
             ),
           ),
         ],

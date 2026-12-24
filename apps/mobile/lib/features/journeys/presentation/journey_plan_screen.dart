@@ -10,8 +10,10 @@ import '../../../core/theme/app_look.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/madar_surfaces.dart';
 import '../../../core/widgets/responsive_content.dart';
+import '../../quran/data/mushaf_edition.dart';
 import '../application/journeys_catalog.dart';
 import '../data/journey_calendar_store.dart';
+import '../data/journey_text_scale.dart';
 import '../data/journeys_store.dart';
 import '../data/remote_journeys.dart';
 import '../domain/journey_calendar.dart';
@@ -163,10 +165,15 @@ class JourneyPlanScreen extends ConsumerWidget {
                   )) ...[
                     const SizedBox(height: AppSpacing.lg),
                     _Heading(journeyPhaseTitle(context, phase, index)),
-                    for (final slot in schedule.slots)
-                      if (slot.phaseId == phase.id &&
-                          !earlier.contains(slot.id))
-                        _SlotTile(journeyId: definition.id, slot: slot),
+                    _PhaseSlots(
+                      journeyId: definition.id,
+                      slots: [
+                        for (final slot in schedule.slots)
+                          if (slot.phaseId == phase.id &&
+                              !earlier.contains(slot.id))
+                            slot,
+                      ],
+                    ),
                   ],
                 if (calendar) ...[
                   const SizedBox(height: AppSpacing.lg),
@@ -177,6 +184,88 @@ class JourneyPlanScreen extends ConsumerWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// A session of a journey through the Qur'an carries its surah in its id,
+/// as in «S002-05».
+final _surahSession = RegExp(r'^S(\d{3})-');
+
+/// A phase's sessions. A long one that follows the surahs folds under
+/// them, with the surah being read left open.
+class _PhaseSlots extends ConsumerWidget {
+  const _PhaseSlots({required this.journeyId, required this.slots});
+
+  final String journeyId;
+  final List<JourneySlot> slots;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final surahs = <int, List<JourneySlot>>{};
+    for (final slot in slots) {
+      final match = _surahSession.firstMatch(slot.id);
+      final number = match == null ? 0 : int.parse(match[1]!);
+      if (number < 1 || number > 114) break;
+      (surahs[number] ??= []).add(slot);
+    }
+    final grouped =
+        slots.length > 30 &&
+        surahs.values.fold(0, (sum, list) => sum + list.length) == slots.length;
+    if (!grouped) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final slot in slots) _SlotTile(journeyId: journeyId, slot: slot),
+        ],
+      );
+    }
+    final language = _language(context);
+    final number = decimalFormat(language).format;
+    final edition = ref.watch(mushafEditionProvider).value;
+    final current = slots
+        .where(
+          (slot) =>
+              slot.state == JourneySlotState.due ||
+              slot.state == JourneySlotState.open,
+        )
+        .firstOrNull;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final MapEntry(key: surah, value: list) in surahs.entries)
+          Card(
+            margin: const EdgeInsets.symmetric(vertical: 3),
+            elevation: 0,
+            color: Theme.of(context).colorScheme.surfaceContainerLow,
+            clipBehavior: Clip.antiAlias,
+            shape: RoundedRectangleBorder(borderRadius: context.corners(16)),
+            child: ExpansionTile(
+              key: PageStorageKey('journey-surah-$surah'),
+              shape: const Border(),
+              collapsedShape: const Border(),
+              initiallyExpanded: list.contains(current),
+              childrenPadding: const EdgeInsets.symmetric(horizontal: 6),
+              title: Text(
+                journeyCopy(context, 'سورة ', 'Surah ') +
+                    (edition != null && surah <= edition.surahs.length
+                        ? edition.surahs[surah - 1].name(language)
+                        : number(surah)),
+              ),
+              subtitle: Text(
+                journeyCopy(
+                  context,
+                  '${number(list.where((s) => s.state == JourneySlotState.done).length)} من ${number(list.length)}',
+                  '${number(list.where((s) => s.state == JourneySlotState.done).length)} of ${number(list.length)}',
+                ),
+              ),
+              children: [
+                for (final slot in list)
+                  _SlotTile(journeyId: journeyId, slot: slot),
+              ],
+            ),
+          ),
+      ],
     );
   }
 }
@@ -542,87 +631,96 @@ class JourneySessionScreen extends ConsumerWidget {
       journeyName,
       localizedDigits('$number', language),
     );
+    final scale = ref.watch(journeyTextScaleProvider);
+    final media = MediaQuery.of(context);
     return Scaffold(
-      appBar: AppBar(title: Text(hasLesson ? journeyName : title)),
-      body: ListView(
-        key: ValueKey('journey-session-$sessionId'),
-        padding: const EdgeInsets.symmetric(vertical: AppSpacing.lg),
-        children: [
-          ResponsiveContent(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (!hasLesson)
-                  Text(
-                    title,
-                    style: theme.textTheme.headlineSmall?.copyWith(
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                if (slot.day case final day?)
-                  Text(
-                    journeyDayLabel(context, day),
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                const SizedBox(height: AppSpacing.md),
-                if (waiting != null)
-                  Text(
-                    waiting,
-                    key: const ValueKey('journey-session-waiting'),
-                    style: theme.textTheme.bodyLarge,
-                  )
-                else
-                  ...?content?.when(
-                    loading: () => const [
-                      Padding(
-                        padding: EdgeInsets.all(AppSpacing.lg),
-                        child: Center(child: CircularProgressIndicator()),
+      appBar: AppBar(
+        title: Text(hasLesson ? journeyName : title),
+        actions: const [_TextSizeButton()],
+      ),
+      body: _Scaled(
+        scale: scale,
+        media: media,
+        child: ListView(
+          key: ValueKey('journey-session-$sessionId'),
+          padding: const EdgeInsets.symmetric(vertical: AppSpacing.lg),
+          children: [
+            ResponsiveContent(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (!hasLesson)
+                    Text(
+                      title,
+                      style: theme.textTheme.headlineSmall?.copyWith(
+                        fontWeight: FontWeight.w800,
                       ),
-                    ],
-                    error: (_, _) => const [JourneyPartUnavailable()],
-                    data: (words) => [
-                      if (words?.lesson(language) case final lesson?) ...[
-                        // A finished lesson replaces the session's short
-                        // texts; what the session points to follows it,
-                        // marked optional, and never sits inside it.
-                        JourneyLessonView(
-                          lesson: lesson,
-                          language: words!.lessonLanguage(language),
-                          placement: placement,
+                    ),
+                  if (slot.day case final day?)
+                    Text(
+                      journeyDayLabel(context, day),
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  const SizedBox(height: AppSpacing.md),
+                  if (waiting != null)
+                    Text(
+                      waiting,
+                      key: const ValueKey('journey-session-waiting'),
+                      style: theme.textTheme.bodyLarge,
+                    )
+                  else
+                    ...?content?.when(
+                      loading: () => const [
+                        Padding(
+                          padding: EdgeInsets.all(AppSpacing.lg),
+                          child: Center(child: CircularProgressIndicator()),
                         ),
-                        if (_related(slot.session.blocks).isNotEmpty)
-                          const JourneyLessonRelatedHeading(),
-                        for (final block in _related(slot.session.blocks))
-                          JourneyBlockView(
-                            block: block,
-                            definition: definition,
+                      ],
+                      error: (_, _) => const [JourneyPartUnavailable()],
+                      data: (words) => [
+                        if (words?.lesson(language) case final lesson?) ...[
+                          // A finished lesson replaces the session's short
+                          // texts; what the session points to follows it,
+                          // marked optional, and never sits inside it.
+                          JourneyLessonView(
+                            lesson: lesson,
+                            language: words!.lessonLanguage(language),
+                            placement: placement,
                           ),
-                      ] else
-                        for (final block in slot.session.blocks)
-                          if (_shows(block, words, language))
+                          if (_related(slot.session.blocks).isNotEmpty)
+                            const JourneyLessonRelatedHeading(),
+                          for (final block in _related(slot.session.blocks))
                             JourneyBlockView(
                               block: block,
                               definition: definition,
-                              text: words?.text(block.type, language),
-                              vocabulary:
-                                  words?.vocabulary(language) ?? const [],
                             ),
-                    ],
-                  ),
-                if (waiting == null) ...[
-                  const SizedBox(height: AppSpacing.lg),
-                  _DoneButton(
-                    entry: read.entry,
-                    enrollment: read.enrollment,
-                    slot: slot,
-                  ),
+                        ] else
+                          for (final block in slot.session.blocks)
+                            if (_shows(block, words, language))
+                              JourneyBlockView(
+                                block: block,
+                                definition: definition,
+                                text: words?.text(block.type, language),
+                                vocabulary:
+                                    words?.vocabulary(language) ?? const [],
+                              ),
+                      ],
+                    ),
+                  if (waiting == null) ...[
+                    const SizedBox(height: AppSpacing.lg),
+                    _DoneButton(
+                      entry: read.entry,
+                      enrollment: read.enrollment,
+                      slot: slot,
+                    ),
+                  ],
                 ],
-              ],
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -648,6 +746,58 @@ class JourneySessionScreen extends ConsumerWidget {
     if (!journeyTextBlockTypes.contains(block.type)) return true;
     return words?.text(block.type, language)?.trim().isNotEmpty ?? false;
   }
+}
+
+/// The page's words at the reader's size. The phone's own font size still
+/// counts underneath it.
+class _Scaled extends StatelessWidget {
+  const _Scaled({
+    required this.scale,
+    required this.media,
+    required this.child,
+  });
+
+  final double scale;
+  final MediaQueryData media;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => MediaQuery(
+    data: scale == 1
+        ? media
+        : media.copyWith(
+            textScaler: TextScaler.linear(media.textScaler.scale(1) * scale),
+          ),
+    child: child,
+  );
+}
+
+class _TextSizeButton extends StatelessWidget {
+  const _TextSizeButton();
+
+  @override
+  Widget build(BuildContext context) => PopupMenuButton<void>(
+    key: const ValueKey('journey-text-size'),
+    tooltip: context.l10n.academyTextSize,
+    icon: const Icon(Icons.text_fields),
+    itemBuilder: (_) => [
+      PopupMenuItem<void>(
+        enabled: false,
+        child: Consumer(
+          builder: (context, ref, _) => SizedBox(
+            width: 220,
+            child: Slider(
+              min: JourneyTextScale.min,
+              max: JourneyTextScale.max,
+              value: ref.watch(journeyTextScaleProvider),
+              onChanged: (value) =>
+                  ref.read(journeyTextScaleProvider.notifier).set(value),
+            ),
+          ),
+        ),
+      ),
+    ],
+  );
 }
 
 class _DoneButton extends ConsumerWidget {

@@ -48,7 +48,6 @@ import '../features/ramadan/presentation/ramadan_screen.dart';
 import '../features/reminders/presentation/reminder_settings_screen.dart';
 import '../features/search/presentation/global_search_screen.dart';
 import '../features/settings/presentation/settings_screen.dart';
-import '../features/stats/presentation/stats_screen.dart';
 import '../features/tafsir_journey/data/journey_repository.dart';
 import '../features/tafsir_journey/domain/journey_progress.dart';
 import '../features/tafsir_journey/presentation/tafsir_journey_screen.dart';
@@ -457,7 +456,7 @@ GoRouter buildAppRouter({
         parentNavigatorKey: rootNavigatorKey,
         builder: (_, _) => AppNavigationFrame(
           index: AppShell.currentTab,
-          child: const StatsScreen(),
+          child: const ProgressScreen(statistics: true),
         ),
       ),
       GoRoute(

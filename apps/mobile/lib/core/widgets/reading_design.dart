@@ -298,3 +298,130 @@ class TextSizeMenu extends StatelessWidget {
     );
   }
 }
+
+/// The actions at the foot of a reading card: the same small labelled
+/// buttons on the dua and on the hadith of the day.
+class CardActions extends StatelessWidget {
+  const CardActions({required this.children, super.key});
+
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(top: AppSpacing.md),
+    child: Wrap(
+      spacing: AppSpacing.sm,
+      runSpacing: AppSpacing.xs,
+      children: children,
+    ),
+  );
+}
+
+class CardAction extends StatelessWidget {
+  const CardAction({
+    required this.icon,
+    required this.label,
+    required this.onPressed,
+    this.selected = false,
+    super.key,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback? onPressed;
+  final bool selected;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Semantics(
+      selected: selected,
+      child: FilledButton.tonalIcon(
+        style: FilledButton.styleFrom(
+          backgroundColor: selected
+              ? scheme.primaryContainer
+              : scheme.surfaceContainer,
+          foregroundColor: selected
+              ? scheme.onPrimaryContainer
+              : scheme.onSurface,
+          minimumSize: const Size(0, 40),
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+          textStyle: Theme.of(context).textTheme.labelMedium,
+        ),
+        onPressed: onPressed,
+        icon: Icon(icon, size: 18),
+        label: Text(label),
+      ),
+    );
+  }
+}
+
+/// A verse or a saying set apart from the words around it, with its place.
+/// The journeys and the Academy lessons use the same one.
+class QuoteCard extends StatelessWidget {
+  const QuoteCard({
+    required this.text,
+    this.source,
+    this.icon = Icons.menu_book_outlined,
+    this.quranScript = false,
+    super.key,
+  });
+
+  final String text;
+  final String? source;
+  final IconData icon;
+
+  /// Set in the Mushaf's script; for Arabic verses.
+  final bool quranScript;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: scheme.surfaceContainerLow,
+          borderRadius: context.corners(AppRadii.md),
+          border: BorderDirectional(
+            start: BorderSide(color: scheme.primary, width: 3),
+          ),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.md),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                text,
+                style: theme.textTheme.bodyLarge?.copyWith(
+                  height: quranScript ? 2.0 : 1.8,
+                  fontSize: quranScript ? 20 : null,
+                  fontFamily: quranScript ? AppTheme.quranFontFamily : null,
+                ),
+              ),
+              if (source case final source?) ...[
+                const SizedBox(height: AppSpacing.xs),
+                Row(
+                  children: [
+                    Icon(icon, size: 16, color: scheme.onSurfaceVariant),
+                    const SizedBox(width: AppSpacing.xs),
+                    Expanded(
+                      child: Text(
+                        source,
+                        style: theme.textTheme.labelMedium?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

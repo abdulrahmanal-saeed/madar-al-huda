@@ -20,6 +20,7 @@ import 'core/content/content_news.dart';
 import 'core/content/download_notice.dart';
 import 'core/content/feature_preview.dart';
 import 'core/diagnostics/error_log.dart';
+import 'core/legal/content_sources.dart';
 import 'core/storage/key_value_store.dart';
 import 'core/storage/storage_providers.dart';
 import 'core/theme/remote_theme.dart';
@@ -231,40 +232,6 @@ Future<KeyValueStore> _openPreferences() async {
 }
 
 /// Shows the bundled font's OFL licence on the licences page.
-const _contentSources = [
-  (
-    'Tanzil Project',
-    'Quran text: Tanzil Project (tanzil.net), used under its terms: the '
-        'text is reproduced verbatim with no changes.',
-  ),
-  (
-    'Quran Foundation',
-    'Tafsir, translations and some recitations: Quran Foundation '
-        '(quran.foundation) Content API, under its terms of use.',
-  ),
-  (
-    'MP3Quran',
-    'Recitations and verse timings: MP3Quran (mp3quran.net), and '
-        'recordings published by Yousef Heiba.',
-  ),
-  (
-    'HadeethEnc',
-    'Hadiths, grades and explanations: the Encyclopedia of Translated '
-        'Prophetic Hadiths (hadeethenc.com).',
-  ),
-  (
-    'Hisn al-Muslim',
-    "Adhkar and supplications: Hisn al-Muslim by Sa'id ibn Ali ibn Wahf "
-        'Al-Qahtani, with narrations from HadeethEnc and Sunnah.com.',
-  ),
-  ('Quran.com', 'Quranic supplication topics: Quran.com.'),
-  (
-    'Egyptian Radio',
-    'Holy Quran Radio from Cairo: the National Media Authority of Egypt '
-        '(misrquran.gov.eg).',
-  ),
-];
-
 void _registerFontLicense() {
   LicenseRegistry.addLicense(() async* {
     final text = await rootBundle.loadString(
@@ -296,8 +263,8 @@ void _registerFontLicense() {
         name,
       ], await rootBundle.loadString('assets/fonts/$folder/OFL.txt'));
     }
-    for (final (name, credit) in _contentSources) {
-      yield LicenseEntryWithLineBreaks([name], credit);
+    for (final source in contentSources) {
+      yield LicenseEntryWithLineBreaks([source.name], source.en);
     }
   });
 }

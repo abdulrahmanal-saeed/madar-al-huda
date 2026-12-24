@@ -523,6 +523,9 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(captured, isNotNull);
+      // The source waits behind a tap.
+      await tester.tap(find.byKey(const Key('dhikr-source')));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('dhikr-open-hadith')));
       await tester.pumpAndSettle();
       // 9001 is not a HadeethEnc id in the fake books ("hadeethenc:9001" is).

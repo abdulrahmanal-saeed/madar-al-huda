@@ -177,7 +177,7 @@ class _VerseMenu extends ConsumerWidget {
           const SizedBox(height: 12),
           _ListenButton(verse: verse),
           const SizedBox(height: 8),
-          FilledButton.tonalIcon(
+          OutlinedButton.icon(
             key: const ValueKey('verse-tafsir'),
             onPressed: () => Navigator.pop(context, true),
             icon: const Icon(Icons.menu_book_outlined),

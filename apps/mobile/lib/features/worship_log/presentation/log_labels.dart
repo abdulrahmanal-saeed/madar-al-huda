@@ -22,6 +22,18 @@ extension PrayerMarkText on PrayerMark {
 }
 
 extension SunnahText on Sunnah {
+  /// What it is, in a few words; the hadith and its source are a tap away.
+  String hint(AppLocalizations l10n) => switch (this) {
+    Sunnah.fajrRawatib => l10n.sunnahHintFajr,
+    Sunnah.duha => l10n.sunnahHintDuha,
+    Sunnah.dhuhrRawatib => l10n.sunnahHintDhuhr,
+    Sunnah.maghribRawatib => l10n.sunnahHintMaghrib,
+    Sunnah.ishaRawatib => l10n.sunnahHintIsha,
+    Sunnah.witr => l10n.sunnahHintWitr,
+    Sunnah.nightPrayer => l10n.sunnahHintNight,
+    Sunnah.kahf => l10n.sunnahHintKahf,
+  };
+
   String title(AppLocalizations l10n) => switch (this) {
     Sunnah.fajrRawatib => l10n.sunnahFajrRawatib,
     Sunnah.duha => l10n.sunnahDuha,

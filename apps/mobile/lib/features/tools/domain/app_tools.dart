@@ -21,6 +21,7 @@ class AppTool {
     this.push = true,
     this.feature,
     this.phoneOnly = false,
+    this.webOnly = false,
     this.words = const [],
   });
 
@@ -40,13 +41,17 @@ class AppTool {
   /// Needs the phone app; the website leaves it out.
   final bool phoneOnly;
 
+  /// Has its own entry on the website only; the phone app reaches it from
+  /// another tool's page.
+  final bool webOnly;
+
   /// Other words people type for it, in either language.
   final List<String> words;
 }
 
 final List<AppTool> appTools = [
   for (final tool in _all)
-    if (phoneOnlyFeatures || !tool.phoneOnly) tool,
+    if (phoneOnlyFeatures ? !tool.webOnly : !tool.phoneOnly) tool,
 ];
 
 final _all = [
@@ -83,7 +88,17 @@ final _all = [
     label: (l) => l.logProgressTitle,
     feature: AppFeature.stats,
     phoneOnly: true,
-    words: ['متتبع', 'قضاء', 'صيام', 'سنن', 'tracker', 'fasting', 'qada'],
+    words: [
+      'متتبع',
+      'قضاء',
+      'صيام',
+      'سنن',
+      'إحصائيات',
+      'tracker',
+      'fasting',
+      'qada',
+      'statistics',
+    ],
   ),
   AppTool(
     id: 'fajr-alarm',
@@ -241,6 +256,8 @@ final _all = [
     icon: Icons.insights_outlined,
     label: (l) => l.statsTitle,
     feature: AppFeature.stats,
+    // On the phone it is the second half of «تقدمي».
+    webOnly: true,
   ),
   AppTool(
     id: 'reminders',

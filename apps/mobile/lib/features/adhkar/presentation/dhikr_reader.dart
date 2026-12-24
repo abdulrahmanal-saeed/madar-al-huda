@@ -108,6 +108,30 @@ class _DhikrReaderState extends ConsumerState<DhikrReader> {
     if (next >= 0 && next < widget.group.entries.length) _go(next);
   }
 
+  /// How many of this set are done, as a bar with the numbers beside it.
+  Widget _groupBar(String day, AdhkarProgress progress) {
+    final group = widget.group;
+    final done = progress.completedInGroup(day, group);
+    final goal = progress.groupGoal(group);
+    final number = decimalFormat(context.adhkarLanguage).format;
+    final label = context.l10n.adhkarPosition(number(done), number(goal));
+    return Row(
+      key: const Key('adhkar-group-bar'),
+      children: [
+        Expanded(
+          child: LinearProgressIndicator(
+            value: goal == 0 ? 0 : done / goal,
+            minHeight: 6,
+            borderRadius: BorderRadius.circular(3),
+            semanticsLabel: group.title.inLanguage(context.adhkarLanguage),
+          ),
+        ),
+        const SizedBox(width: 10),
+        Text(label, style: Theme.of(context).textTheme.labelMedium),
+      ],
+    );
+  }
+
   Widget _list(String day) {
     final group = widget.group;
     final language = context.adhkarLanguage;
@@ -120,7 +144,18 @@ class _DhikrReaderState extends ConsumerState<DhikrReader> {
       padding: const EdgeInsets.fromLTRB(12, 8, 12, 20),
       itemCount: group.entries.length + 1,
       itemBuilder: (context, row) {
-        if (row == 0) return widget.header ?? const SizedBox.shrink();
+        if (row == 0) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              ?widget.header,
+              Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: _groupBar(day, progress),
+              ),
+            ],
+          );
+        }
         final index = row - 1;
         final entry = group.entries[index];
         final variant =
@@ -155,7 +190,10 @@ class _DhikrReaderState extends ConsumerState<DhikrReader> {
                   label: Text(
                     complete
                         ? l10n.adhkarCompleted
-                        : '${number(count)} / ${number(variant.goal)}',
+                        : l10n.adhkarPosition(
+                            number(count),
+                            number(variant.goal),
+                          ),
                   ),
                 ),
               ],
@@ -220,6 +258,8 @@ class _DhikrReaderState extends ConsumerState<DhikrReader> {
               '${group.title.inLanguage(language)}${context.labelSeparator}${l10n.adhkarPosition(number(_index + 1), number(group.entries.length))}',
               style: Theme.of(context).textTheme.bodyMedium,
             ),
+            const SizedBox(height: 8),
+            _groupBar(day, progress),
             const SizedBox(height: 14),
             if (entry.variants.length > 1)
               DropdownButton<int>(

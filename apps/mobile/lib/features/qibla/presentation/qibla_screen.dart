@@ -200,7 +200,10 @@ class _QiblaScreenState extends ConsumerState<QiblaScreen> {
                               qibla: bearing,
                               aligned: aligned,
                               colors: scheme,
-                              northLabel: language == 'ar' ? 'ش' : 'N',
+                              // North, east, south and west.
+                              directions: language == 'ar'
+                                  ? const ['ش', 'ق', 'ج', 'غ']
+                                  : const ['N', 'E', 'S', 'W'],
                             ),
                           ),
                         ),
@@ -316,14 +319,14 @@ class _AnimatedDial extends StatelessWidget {
     required this.qibla,
     required this.aligned,
     required this.colors,
-    required this.northLabel,
+    required this.directions,
   });
 
   final double north;
   final double qibla;
   final bool aligned;
   final ColorScheme colors;
-  final String northLabel;
+  final List<String> directions;
 
   @override
   Widget build(BuildContext context) {
@@ -339,7 +342,7 @@ class _AnimatedDial extends StatelessWidget {
           qibla: qibla,
           aligned: aligned,
           colors: colors,
-          northLabel: northLabel,
+          directions: directions,
         ),
       ),
     );
@@ -353,14 +356,14 @@ class _CompassDial extends CustomPainter {
     required this.qibla,
     required this.aligned,
     required this.colors,
-    required this.northLabel,
+    required this.directions,
   });
 
   final double north;
   final double qibla;
   final bool aligned;
   final ColorScheme colors;
-  final String northLabel;
+  final List<String> directions;
 
   Offset _at(Offset center, double degrees, double distance) {
     final radians = (degrees + north) * math.pi / 180;
@@ -418,23 +421,27 @@ class _CompassDial extends CustomPainter {
         paint,
       );
     }
-    final northText = TextPainter(
-      text: TextSpan(
-        text: northLabel,
-        style: TextStyle(
-          fontFamily: AppTheme.fontFamily,
-          color: colors.onSurfaceVariant,
-          fontSize: radius * .1,
+    for (final (index, label) in directions.indexed) {
+      // North stands out; the other three only help the eye.
+      final word = TextPainter(
+        text: TextSpan(
+          text: label,
+          style: TextStyle(
+            fontFamily: AppTheme.fontFamily,
+            color: index == 0 ? colors.onSurface : colors.onSurfaceVariant,
+            fontSize: radius * (index == 0 ? .12 : .1),
+            fontWeight: index == 0 ? FontWeight.w700 : null,
+          ),
         ),
-      ),
-      textDirection: TextDirection.ltr,
-    )..layout();
-    northText.paint(
-      canvas,
-      _at(center, 0, radius * .69) -
-          Offset(northText.width / 2, northText.height / 2),
-    );
-    northText.dispose();
+        textDirection: TextDirection.ltr,
+      )..layout();
+      word.paint(
+        canvas,
+        _at(center, index * 90, radius * .69) -
+            Offset(word.width / 2, word.height / 2),
+      );
+      word.dispose();
+    }
 
     final kaaba = _at(center, qibla, radius * .78);
     paint
@@ -444,23 +451,33 @@ class _CompassDial extends CustomPainter {
     canvas.drawLine(center, kaaba, paint);
     paint.style = PaintingStyle.fill;
     canvas.drawCircle(center, radius * .062, paint..color = colors.onSurface);
-    canvas.drawCircle(kaaba, radius * .12, paint..color = accent);
-    canvas
-      ..save()
-      ..translate(kaaba.dx, kaaba.dy)
-      ..rotate(-.2);
+    canvas.drawCircle(kaaba, radius * .15, paint..color = accent);
+    _paintKaaba(canvas, kaaba, radius * .17);
+  }
+
+  /// The Kaaba, kept upright: the dark cube with its golden band and door.
+  static void _paintKaaba(Canvas canvas, Offset center, double size) {
+    final cube = Rect.fromCenter(center: center, width: size, height: size);
+    final paint = Paint()..color = const Color(0xFF14100C);
     canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        Rect.fromCenter(
-          center: Offset.zero,
-          width: radius * .1,
-          height: radius * .1,
-        ),
-        const Radius.circular(1.5),
-      ),
-      paint..color = colors.onPrimary,
+      RRect.fromRectAndRadius(cube, const Radius.circular(1.5)),
+      paint,
     );
-    canvas.restore();
+    paint.color = const Color(0xFFE0B55A);
+    canvas
+      ..drawRect(
+        Rect.fromLTWH(cube.left, cube.top + size * .2, size, size * .13),
+        paint,
+      )
+      ..drawRect(
+        Rect.fromLTWH(
+          cube.left + size * .58,
+          cube.top + size * .52,
+          size * .2,
+          size * .48,
+        ),
+        paint,
+      );
   }
 
   @override
@@ -468,6 +485,6 @@ class _CompassDial extends CustomPainter {
       old.north != north ||
       old.qibla != qibla ||
       old.aligned != aligned ||
-      old.northLabel != northLabel ||
+      old.directions != directions ||
       old.colors != colors;
 }

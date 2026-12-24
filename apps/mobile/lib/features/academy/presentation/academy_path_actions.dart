@@ -182,7 +182,11 @@ void showAcademyTrackLocked(
             secondary: true,
           ),
       ],
-      primaryLabel: resume.isEmpty ? null : l10n.academyContinueTrack(nowName),
+      primaryLabel: resume.isEmpty
+          ? null
+          : cleared == 0
+          ? l10n.academyStartTrack(nowName)
+          : l10n.academyContinueTrack(nowName),
       primaryRoute: resume.isEmpty ? null : AppRoutes.academyLesson(resume),
       secondaryLabel: exam == null ? null : l10n.academyTakeTrackExam(nowName),
       secondaryRoute: exam == null ? null : AppRoutes.academyExam(exam),

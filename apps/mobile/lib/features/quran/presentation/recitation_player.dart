@@ -362,13 +362,26 @@ class _RecitationPlayerState extends ConsumerState<RecitationPlayer> {
           '${number(seconds % 60).padLeft(2, number(0))}';
     }
 
-    // A floating card under the page.
+    // Where this reciter stopped, offered beside its own button.
+    final resumeText = resumeSurah == null
+        ? null
+        : resume!.ayah != null
+        ? l10n.recitationResumeVerse(
+            resumeSurah.name(language),
+            number(resume.ayah!),
+          )
+        : l10n.recitationResumeTime(
+            resumeSurah.name(language),
+            clock(resume.ms),
+          );
+
+    // A slim floating card under the page: the page is what is being read.
     return Padding(
       padding: const EdgeInsets.fromLTRB(
         AppSpacing.md,
-        AppSpacing.xs,
+        0,
         AppSpacing.md,
-        AppSpacing.sm,
+        AppSpacing.xs,
       ),
       child: Material(
         color: scheme.surfaceContainerLowest,
@@ -379,43 +392,14 @@ class _RecitationPlayerState extends ConsumerState<RecitationPlayer> {
           side: BorderSide(color: scheme.outlineVariant.withValues(alpha: .5)),
         ),
         child: Padding(
-          padding: const EdgeInsets.all(AppSpacing.sm),
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.sm,
+            vertical: AppSpacing.xs,
+          ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              if (resume != null && resumeSurah != null)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: AppSpacing.xs),
-                  child: FilledButton.tonalIcon(
-                    key: const Key('recitation-resume'),
-                    onPressed: busy
-                        ? null
-                        : () => playRecitation(
-                            context,
-                            ref,
-                            edition: widget.edition,
-                            surah: resumeSurah,
-                            reader: selected,
-                            resumeAt: Duration(milliseconds: resume.ms),
-                            resumeAyah: resume.ayah,
-                          ),
-                    icon: const Icon(Icons.replay_rounded),
-                    label: Text(
-                      resume.ayah != null
-                          ? l10n.recitationResumeVerse(
-                              resumeSurah.name(language),
-                              number(resume.ayah),
-                            )
-                          : l10n.recitationResumeTime(
-                              resumeSurah.name(language),
-                              clock(resume.ms),
-                            ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                ),
               Row(
                 children: [
                   Expanded(
@@ -427,11 +411,6 @@ class _RecitationPlayerState extends ConsumerState<RecitationPlayer> {
                         padding: const EdgeInsets.all(AppSpacing.xs),
                         child: Row(
                           children: [
-                            const MadarRowIcon(
-                              Icons.record_voice_over_outlined,
-                              category: MadarCategory.quran,
-                            ),
-                            const SizedBox(width: AppSpacing.sm),
                             Expanded(
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -450,7 +429,8 @@ class _RecitationPlayerState extends ConsumerState<RecitationPlayer> {
                                     children: [
                                       Flexible(
                                         child: Text(
-                                          widget.surah.name(language),
+                                          resumeText ??
+                                              widget.surah.name(language),
                                           maxLines: 1,
                                           overflow: TextOverflow.ellipsis,
                                           style: theme.textTheme.bodySmall
@@ -515,13 +495,30 @@ class _RecitationPlayerState extends ConsumerState<RecitationPlayer> {
                         saved ? Icons.download_done : Icons.download_outlined,
                       ),
                     ),
+                  if (resumeSurah != null)
+                    IconButton(
+                      key: const Key('recitation-resume'),
+                      tooltip: resumeText,
+                      onPressed: busy
+                          ? null
+                          : () => playRecitation(
+                              context,
+                              ref,
+                              edition: widget.edition,
+                              surah: resumeSurah,
+                              reader: selected,
+                              resumeAt: Duration(milliseconds: resume!.ms),
+                              resumeAyah: resume.ayah,
+                            ),
+                      icon: const Icon(Icons.replay_rounded),
+                    ),
                   const SizedBox(width: AppSpacing.xs),
                   IconButton.filled(
                     key: const Key('recitation-play'),
                     tooltip: saved
                         ? l10n.recitationPlayOffline
                         : l10n.readerListenChapter,
-                    iconSize: 30,
+                    iconSize: 26,
                     color: scheme.onPrimary,
                     onPressed: busy
                         ? null

@@ -364,7 +364,7 @@ class ReminderSettings {
 }
 
 enum AdhanVoice {
-  alternate('adhan_alternate', 'أذان أندرو لِر', 'Andrewler'),
+  alternate('adhan_alternate', 'الأذان الافتراضي', 'Default adhan'),
   makkah('adhan_makkah', 'أذان المسجد الحرام', 'Grand Mosque of Makkah');
 
   const AdhanVoice(this.sound, this.ar, this.en);
