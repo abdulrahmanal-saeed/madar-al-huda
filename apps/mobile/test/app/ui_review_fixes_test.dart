@@ -3,8 +3,14 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:madar_al_huda/app/app_shell.dart';
 import 'package:madar_al_huda/core/localization/app_locales.dart';
+import 'package:madar_al_huda/core/localization/numbers.dart';
 import 'package:madar_al_huda/core/routing/app_routes.dart';
 import 'package:madar_al_huda/core/storage/key_value_store.dart';
+import 'package:madar_al_huda/core/theme/app_theme.dart';
+import 'package:madar_al_huda/core/theme/brand_colors.dart';
+import 'package:madar_al_huda/core/theme/brand_palette.dart';
+import 'package:madar_al_huda/core/theme/remote_theme.dart';
+import 'package:madar_al_huda/core/widgets/settings_button.dart';
 import 'package:madar_al_huda/features/hadith/domain/hadith_preview.dart';
 import 'package:madar_al_huda/features/home/presentation/home_screen.dart';
 import 'package:madar_al_huda/features/journeys/application/journeys_catalog.dart';
@@ -178,4 +184,70 @@ void main() {
       'نَصٌّ تَجْرِيبِيٌّ.',
     );
   });
+
+  test('a lone Arabic zero shows as a dash', () {
+    expect(bigFigure(decimalFormat('ar').format(0)), '—');
+    expect(bigFigure(decimalFormat('ar').format(10)), '١٠');
+    expect(bigFigure(decimalFormat('en').format(0)), '0');
+  });
+
+  group('everyday colours', () {
+    final brand = BrandColors.fallback('regular-light');
+    final violet = brand.scheme.primary;
+    final terracotta = brand.scheme.secondary;
+
+    ThemeData themeWith(BrandPalette palette) => AppTheme.light(
+      remote: RemoteTheme(
+        primary: palette.scheme.primary,
+        gold: palette.scheme.tertiary,
+        background: palette.scheme.surface,
+        ink: palette.scheme.onSurface,
+        palettes: {'regular-light': palette},
+      ),
+    );
+
+    void expectVioletFirst(ThemeData theme) {
+      expect(theme.colorScheme.primary, violet);
+      expect(
+        theme.filledButtonTheme.style!.backgroundColor!.resolve({}),
+        terracotta,
+      );
+    }
+
+    test('violet leads and only the main action is warm', () {
+      expectVioletFirst(themeWith(brand));
+    });
+
+    test('also when a published palette swaps the two', () {
+      expectVioletFirst(
+        themeWith(
+          BrandPalette(
+            scheme: brand.scheme.copyWith(
+              primary: terracotta,
+              secondary: violet,
+            ),
+            chrome: brand.chrome,
+          ),
+        ),
+      );
+    });
+
+    test('a switch that is off has an edge', () {
+      final outline = AppTheme.light().switchTheme.trackOutlineColor!;
+      expect(outline.resolve({}), isNot(Colors.transparent));
+      expect(outline.resolve({WidgetState.selected}), Colors.transparent);
+    });
+  });
+
+  for (final route in [AppRoutes.adhkar, AppRoutes.academy]) {
+    testWidgets('$route has Settings and no language switch', (tester) async {
+      await pumpMadarApp(
+        tester,
+        initialLocation: route,
+        deviceLocales: const [Locale('ar')],
+      );
+      expect(find.byKey(SettingsButton.buttonKey), findsOneWidget);
+      expect(find.text('EN'), findsNothing);
+    });
+  }
 }

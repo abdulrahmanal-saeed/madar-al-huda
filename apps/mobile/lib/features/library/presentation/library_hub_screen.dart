@@ -351,7 +351,7 @@ class _LibraryTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    // The board's tints: remembrance amber, reading blue, academy violet.
+    // The board's tints: remembrance amber, then violet for reading and study.
     final tint = switch (tone) {
       0 => MadarCategory.adhkar,
       1 => MadarCategory.library,

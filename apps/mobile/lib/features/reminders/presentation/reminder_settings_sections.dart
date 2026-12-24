@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:intl/intl.dart' show DateFormat;
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/localization/l10n_extension.dart';
@@ -27,7 +28,8 @@ class ReminderSettingsSections extends StatelessWidget {
   final bool showJourneys;
 
   String _clock(BuildContext context, int minutes) =>
-      TimeOfDay(hour: minutes ~/ 60, minute: minutes % 60).format(context);
+      DateFormat.jm(Localizations.localeOf(context).toLanguageTag())
+          .format(DateTime(2000, 1, 1, minutes ~/ 60, minutes % 60));
 
   @override
   Widget build(BuildContext context) {

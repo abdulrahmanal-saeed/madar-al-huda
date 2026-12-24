@@ -32,8 +32,8 @@ extension MadarToneColors on MadarTone {
       : scheme.onPrimaryContainer;
 }
 
-/// The design's section tints: Quran indigo, remembrance amber, academy
-/// violet, library blue and the coral of "now".
+/// The design's section tints: Quran indigo, remembrance amber, academy and
+/// library violet, and the coral of "now".
 enum MadarCategory { quran, adhkar, academy, library, now }
 
 extension MadarCategoryColors on MadarCategory {
@@ -54,8 +54,8 @@ extension MadarCategoryColors on MadarCategory {
         (0xFF2A2350, 0xFFC3B2FF),
       ),
       MadarCategory.library => (
-        (0xFFE2EDF5, 0xFF1C5C86),
-        (0xFF15293A, 0xFF8EC3EA),
+        (0xFFEEE9FC, 0xFF4A35A8),
+        (0xFF2F2856, 0xFFC3B2FF),
       ),
       MadarCategory.now => ((0xFFFBE8E2, 0xFFC43F23), (0xFF3A1E18, 0xFFFF8A6A)),
     };
@@ -200,7 +200,15 @@ class MadarBadge extends StatelessWidget {
       width: size,
       height: size,
       decoration: BoxDecoration(
-        color: background ?? tone.container(scheme),
+        color:
+            background ??
+            // At night the soft containers vanish into the page: lift them.
+            (scheme.brightness == Brightness.dark
+                ? Color.alphaBlend(
+                    tone.accent(scheme).withValues(alpha: .18),
+                    scheme.surfaceContainerHighest,
+                  )
+                : tone.container(scheme)),
         borderRadius: BorderRadius.circular(size * .3),
       ),
       alignment: Alignment.center,
@@ -212,6 +220,15 @@ class MadarBadge extends StatelessWidget {
     );
   }
 }
+
+/// The fill of an icon square that belongs to no section. At night the
+/// container shades are the page's own, so it is lifted until it shows.
+Color neutralBadge(ColorScheme scheme) => scheme.brightness == Brightness.dark
+    ? Color.alphaBlend(
+        scheme.onSurface.withValues(alpha: .12),
+        scheme.surfaceContainerHighest,
+      )
+    : scheme.surfaceContainer;
 
 /// The 40px tinted square that leads a settings-style row: neutral unless
 /// the row belongs to a category.
@@ -228,7 +245,7 @@ class MadarRowIcon extends StatelessWidget {
     return MadarBadge(
       icon: icon,
       size: 40,
-      background: tint?.background ?? theme.colorScheme.surfaceContainer,
+      background: tint?.background ?? neutralBadge(theme.colorScheme),
       foreground: tint?.foreground ?? theme.colorScheme.onSurfaceVariant,
     );
   }

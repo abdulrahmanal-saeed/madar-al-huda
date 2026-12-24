@@ -4,8 +4,6 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/localization/l10n_extension.dart';
 import '../../../core/localization/numbers.dart';
 import '../../../core/widgets/madar_panel.dart';
-import '../../settings/application/settings_controller.dart';
-import '../../settings/domain/app_settings.dart';
 import '../data/adhkar_layout.dart';
 
 extension AdhkarContext on BuildContext {
@@ -26,24 +24,6 @@ Future<void> adhkarSave(BuildContext context, Future<void> action) async {
 Future<void> openAdhkarPage(BuildContext context, Widget screen) =>
     Navigator.of(context).push<void>(MaterialPageRoute(builder: (_) => screen));
 
-class AdhkarLanguageButton extends ConsumerWidget {
-  const AdhkarLanguageButton({super.key});
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final english = context.adhkarLanguage == 'ar';
-    return TextButton(
-      onPressed: () => adhkarSave(
-        context,
-        ref
-            .read(settingsControllerProvider.notifier)
-            .setLanguage(english ? AppLanguage.english : AppLanguage.arabic),
-      ),
-      child: Text(english ? 'EN' : 'العربية'),
-    );
-  }
-}
-
 class AdhkarPage extends StatelessWidget {
   const AdhkarPage({
     required this.title,
@@ -60,10 +40,7 @@ class AdhkarPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(
-      title: Text(title),
-      actions: [...actions, const AdhkarLanguageButton()],
-    ),
+    appBar: AppBar(title: Text(title), actions: actions),
     body: SafeArea(
       top: false,
       bottom: bottomNavigationBar == null,

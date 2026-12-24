@@ -392,65 +392,71 @@ class _PrayerTimeRow extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final now = MadarCategory.now.colors(theme.brightness);
+    // A prayer that has passed is quieter, never faded out: after isha every
+    // row has passed and the page must still read.
+    final ink = passed && !active ? scheme.onSurfaceVariant : scheme.onSurface;
     return Semantics(
       selected: active,
-      child: Opacity(
-        opacity: passed && !active ? .55 : 1,
-        child: Container(
-          constraints: const BoxConstraints(minHeight: 56),
-          decoration: active
-              ? BoxDecoration(
-                  color: now.background,
-                  borderRadius: context.corners(14),
-                )
-              : null,
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          child: Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Wrap(
-                      spacing: AppSpacing.sm,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        Text(
-                          title,
-                          style: theme.textTheme.titleSmall?.copyWith(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                        if (active)
-                          MadarPill(
-                            context.l10n.prayerNextBadge,
-                            background: now.foreground,
-                            foreground: Colors.white,
-                          ),
-                      ],
-                    ),
-                    if (iqama case final iqama?)
+      child: Container(
+        constraints: const BoxConstraints(minHeight: 56),
+        decoration: active
+            ? BoxDecoration(
+                color: now.background,
+                borderRadius: context.corners(14),
+              )
+            : null,
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Wrap(
+                    spacing: AppSpacing.sm,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
                       Text(
-                        iqama,
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          fontSize: 12.5,
-                          color: scheme.onSurfaceVariant,
+                        title,
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          color: ink,
+                          fontSize: 15,
+                          fontWeight: FontWeight.w600,
                         ),
                       ),
-                  ],
-                ),
+                      if (active)
+                        MadarPill(
+                          context.l10n.prayerNextBadge,
+                          background: now.foreground,
+                          foreground: Colors.white,
+                        ),
+                    ],
+                  ),
+                  if (iqama case final iqama?)
+                    Text(
+                      iqama,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        fontSize: 12.5,
+                        color: Color.lerp(
+                          scheme.onSurfaceVariant,
+                          scheme.onSurface,
+                          .35,
+                        ),
+                      ),
+                    ),
+                ],
               ),
-              Text(
-                time,
-                style: theme.textTheme.titleMedium?.copyWith(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w600,
-                  fontFeatures: const [FontFeature.tabularFigures()],
-                ),
+            ),
+            Text(
+              time,
+              style: theme.textTheme.titleMedium?.copyWith(
+                color: ink,
+                fontSize: 18,
+                fontWeight: FontWeight.w600,
+                fontFeatures: const [FontFeature.tabularFigures()],
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );

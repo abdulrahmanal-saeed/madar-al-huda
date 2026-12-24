@@ -121,17 +121,7 @@ class _HadithScreenState extends ConsumerState<HadithScreen> {
                     horizontal: AppSpacing.lg,
                   ),
                   dividerHeight: 0,
-                  indicatorSize: TabBarIndicatorSize.tab,
                   splashBorderRadius: BorderRadius.circular(99),
-                  indicator: BoxDecoration(
-                    color: Theme.of(context).colorScheme.secondaryContainer,
-                    borderRadius: BorderRadius.circular(99),
-                  ),
-                  labelColor: Theme.of(context)
-                      .colorScheme
-                      .onSecondaryContainer,
-                  labelStyle: Theme.of(context).textTheme.labelLarge
-                      ?.copyWith(fontWeight: FontWeight.w700),
                   tabs: [
                     Tab(
                       key: const Key('hadith-tab-topics'),
@@ -1071,7 +1061,10 @@ class _HadithBody extends ConsumerWidget {
                         expandedCrossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           SelectableText(
-                            reference,
+                            localizedDigits(
+                              reference,
+                              Localizations.localeOf(context).languageCode,
+                            ),
                             style: theme.textTheme.bodyMedium?.copyWith(
                               height: 1.6,
                             ),

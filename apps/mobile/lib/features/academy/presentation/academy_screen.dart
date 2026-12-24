@@ -16,6 +16,7 @@ import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/madar_loader.dart';
 import '../../../core/widgets/madar_surfaces.dart';
 import '../../../core/widgets/section_detail_scaffold.dart';
+import '../../../core/widgets/settings_button.dart';
 import '../data/academy_data.dart';
 import '../data/academy_made_data.dart';
 import '../data/academy_path_data.dart';
@@ -55,7 +56,10 @@ class AcademyScreen extends ConsumerWidget {
           : null;
       if (settings != null && settings.asData?.value == null) {
         return Scaffold(
-          appBar: AppBar(title: Text(AppSection.academy.title(context.l10n))),
+          appBar: AppBar(
+            title: Text(AppSection.academy.title(context.l10n)),
+            actions: const [SettingsButton()],
+          ),
           body: settings.isLoading
               ? const Center(child: MadarLoader())
               : AcademyRetry(
@@ -89,6 +93,7 @@ class AcademyScreen extends ConsumerWidget {
               ),
             ),
           ),
+          const SettingsButton(),
         ],
         builder: (context, ref, catalog) {
           final path = catalog.isEmpty
@@ -387,7 +392,6 @@ class _Hero extends StatelessWidget {
     final theme = Theme.of(context);
     const ink = Colors.white;
     return MadarHero(
-      color: const Color(0xFF3C2795),
       child: Row(
         children: [
           AcademyProgressRing(
@@ -470,7 +474,7 @@ class _LevelSwitcher extends StatelessWidget {
                       ),
                       decoration: BoxDecoration(
                         color: l == selected
-                            ? scheme.surfaceContainerLow
+                            ? scheme.primaryContainer
                             : Colors.transparent,
                         borderRadius: BorderRadius.circular(9),
                         boxShadow: l == selected
@@ -505,7 +509,7 @@ class _LevelSwitcher extends StatelessWidget {
                                     ? FontWeight.w600
                                     : FontWeight.w500,
                                 color: l == selected
-                                    ? scheme.onSurface
+                                    ? scheme.onPrimaryContainer
                                     : scheme.onSurfaceVariant,
                               ),
                             ),

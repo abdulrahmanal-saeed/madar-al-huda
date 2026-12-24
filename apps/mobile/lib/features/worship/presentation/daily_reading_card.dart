@@ -153,7 +153,6 @@ class _DailyReadingScreenState extends ConsumerState<DailyReadingScreen> {
           children: [
             // The board's indigo hero: the whole plan at a glance.
             MadarHero(
-              color: const Color(0xFF2E2170),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [

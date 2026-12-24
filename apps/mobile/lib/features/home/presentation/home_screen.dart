@@ -866,7 +866,7 @@ class _HomeShortcut extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     // The design's section tints: Quran and memorising indigo, remembrance
-    // amber, the academy violet, reading blue and reminders coral.
+    // amber, the academy and reading violet and reminders coral.
     final category = switch (route) {
       AppRoutes.dailyReading || AppRoutes.memorize => MadarCategory.quran,
       AppRoutes.morningAdhkar || AppRoutes.tasbih => MadarCategory.adhkar,

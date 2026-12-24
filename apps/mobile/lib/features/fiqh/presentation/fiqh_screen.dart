@@ -163,23 +163,24 @@ class _FiqhCatalogScreenState extends ConsumerState<FiqhCatalogScreen> {
                               child: ExpansionTile(
                                 key: const Key('fiqh-disclaimer'),
                                 tilePadding: EdgeInsets.zero,
-                                iconColor: theme.colorScheme.onPrimary,
-                                collapsedIconColor: theme.colorScheme.onPrimary,
+                                iconColor: madarHeroColors(context).ink,
+                                collapsedIconColor: madarHeroColors(context)
+                                    .ink,
                                 leading: Icon(
                                   Icons.info_outline,
-                                  color: theme.colorScheme.onPrimary,
+                                  color: madarHeroColors(context).ink,
                                 ),
                                 title: Text(
                                   ar ? 'تنبيه مهم' : 'Please note',
                                   style: theme.textTheme.labelLarge?.copyWith(
-                                    color: theme.colorScheme.onPrimary,
+                                    color: madarHeroColors(context).ink,
                                   ),
                                 ),
                                 children: [
                                   Text(
                                     fiqhText(catalog.disclaimer, ar),
                                     style: theme.textTheme.bodySmall?.copyWith(
-                                      color: theme.colorScheme.onPrimary,
+                                      color: madarHeroColors(context).ink,
                                       height: 1.6,
                                     ),
                                   ),
@@ -789,7 +790,7 @@ class _SchoolCard extends StatelessWidget {
                             const SizedBox(width: AppSpacing.xs),
                             Expanded(
                               child: SelectableText(
-                                reference,
+                                localizedDigits(reference, ar ? 'ar' : 'en'),
                                 style: theme.textTheme.bodySmall,
                               ),
                             ),
@@ -861,7 +862,12 @@ class _EvidenceCard extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  SelectableText(fiqhText(evidence['reference'], ar)),
+                  SelectableText(
+                    localizedDigits(
+                      fiqhText(evidence['reference'], ar),
+                      ar ? 'ar' : 'en',
+                    ),
+                  ),
                   ..._evidenceLocators(evidence, sources, ar),
                   if (grading.isNotEmpty)
                     Text(
@@ -1049,7 +1055,7 @@ List<Widget> _evidenceLocators(
     if (quran.isNotEmpty)
       SelectableText(
         '${ar ? 'السورة والآيات' : 'Surah and verses'}: '
-        '${quran['surah']}:${quran['firstAyah']}–${quran['lastAyah']}',
+        '${localizedDigits('${quran['surah']}:${quran['firstAyah']}–${quran['lastAyah']}', ar ? 'ar' : 'en')}',
       ),
     if (hadith['hadithStableId'] case final String stableId
         when stableId.isNotEmpty)

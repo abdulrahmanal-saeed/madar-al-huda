@@ -206,7 +206,6 @@ class _ZakatScreenState extends ConsumerState<ZakatScreen> {
             padding: const EdgeInsets.only(bottom: AppSpacing.md),
             child: MadarHero(
               key: const Key('zakat-result'),
-              color: const Color(0xFF2E2170),
               child: DefaultTextStyle.merge(
                 style: const TextStyle(color: Color(0xDBFFFFFF), fontSize: 13),
                 child: Column(
@@ -222,7 +221,8 @@ class _ZakatScreenState extends ConsumerState<ZakatScreen> {
                     ),
                     const SizedBox(height: AppSpacing.xs),
                     Text(
-                      money.format(result.due),
+                      bigFigure(money.format(result.due)),
+                      semanticsLabel: money.format(result.due),
                       style: const TextStyle(
                         color: Colors.white,
                         fontSize: 34,
@@ -232,7 +232,9 @@ class _ZakatScreenState extends ConsumerState<ZakatScreen> {
                     ),
                     const SizedBox(height: AppSpacing.sm),
                     Text(
-                      l10n.zakatWealth(isolate(money.format(result.wealth))),
+                      l10n.zakatWealth(
+                        isolate(bigFigure(money.format(result.wealth))),
+                      ),
                     ),
                     if (result.nisab != null)
                       Text(
@@ -277,9 +279,9 @@ class _ZakatScreenState extends ConsumerState<ZakatScreen> {
               hint: l10n.zakatCashHint,
               icon: Icons.payments_outlined,
             ),
-            field('gold24', l10n.zakatGold('24')),
-            field('gold21', l10n.zakatGold('21')),
-            field('gold18', l10n.zakatGold('18')),
+            field('gold24', l10n.zakatGold(localizedDigits('24', language))),
+            field('gold21', l10n.zakatGold(localizedDigits('21', language))),
+            field('gold18', l10n.zakatGold(localizedDigits('18', language))),
             field('silver', l10n.zakatSilver),
             field(
               'trade',

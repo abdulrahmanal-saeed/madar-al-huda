@@ -4,6 +4,7 @@ import '../theme/app_look.dart';
 import '../theme/app_theme.dart';
 import '../theme/app_tokens.dart';
 import 'fit_longest_word.dart';
+import 'madar_surfaces.dart';
 
 /// Body text for long reading (articles, fiqh, episode texts): the reading
 /// typeface for Arabic, a generous line height, and the user's text size.
@@ -41,23 +42,20 @@ class SectionHero extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
+    final hero = madarHeroColors(context);
     return DecoratedBox(
       decoration: BoxDecoration(
         borderRadius: context.corners(AppRadii.xl),
         gradient: LinearGradient(
           begin: AlignmentDirectional.topStart,
           end: AlignmentDirectional.bottomEnd,
-          colors: [
-            scheme.primary,
-            Color.lerp(scheme.primary, scheme.tertiary, .45)!,
-          ],
+          colors: [hero.start, hero.end],
         ),
       ),
       child: Padding(
         padding: const EdgeInsets.all(AppSpacing.lg),
         child: DefaultTextStyle.merge(
-          style: TextStyle(color: scheme.onPrimary),
+          style: TextStyle(color: hero.ink),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -67,10 +65,10 @@ class SectionHero extends StatelessWidget {
                     width: 46,
                     height: 46,
                     decoration: BoxDecoration(
-                      color: scheme.onPrimary.withValues(alpha: .16),
+                      color: hero.ink.withValues(alpha: .16),
                       borderRadius: context.corners(14),
                     ),
-                    child: Icon(icon, color: scheme.onPrimary),
+                    child: Icon(icon, color: hero.ink),
                   ),
                   const SizedBox(width: AppSpacing.md),
                   Expanded(
@@ -78,7 +76,7 @@ class SectionHero extends StatelessWidget {
                       child: Text(
                         title,
                         style: theme.textTheme.titleLarge?.copyWith(
-                          color: scheme.onPrimary,
+                          color: hero.ink,
                           fontWeight: FontWeight.w800,
                         ),
                       ),
@@ -91,13 +89,13 @@ class SectionHero extends StatelessWidget {
                         vertical: 4,
                       ),
                       decoration: BoxDecoration(
-                        color: scheme.onPrimary.withValues(alpha: .16),
+                        color: hero.ink.withValues(alpha: .16),
                         borderRadius: context.corners(AppRadii.xl),
                       ),
                       child: Text(
                         stat,
                         style: theme.textTheme.labelLarge?.copyWith(
-                          color: scheme.onPrimary,
+                          color: hero.ink,
                         ),
                       ),
                     ),
@@ -107,7 +105,7 @@ class SectionHero extends StatelessWidget {
               Text(
                 subtitle,
                 style: theme.textTheme.bodyMedium?.copyWith(
-                  color: scheme.onPrimary.withValues(alpha: .9),
+                  color: hero.ink.withValues(alpha: .9),
                   height: 1.6,
                 ),
               ),

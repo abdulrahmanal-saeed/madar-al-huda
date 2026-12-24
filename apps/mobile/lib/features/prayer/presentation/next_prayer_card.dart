@@ -214,7 +214,9 @@ class _PrayerLine extends StatelessWidget {
         : l10n.prayerIn(clockDuration(left, language));
     final color = next
         ? scheme.primary
-        : scheme.onSurface.withValues(alpha: passed ? 0.6 : 1);
+        : passed
+        ? scheme.onSurfaceVariant
+        : scheme.onSurface;
     final style = text.bodyMedium?.copyWith(
       color: color,
       fontWeight: next ? FontWeight.w700 : null,
@@ -510,7 +512,7 @@ class _DayDot extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = madarHeroColors(context);
-    final faded = colors.ink.withValues(alpha: passed && !next ? .6 : .85);
+    final faded = colors.ink.withValues(alpha: passed && !next ? .82 : 1);
     return Semantics(
       selected: next,
       child: AnimatedContainer(

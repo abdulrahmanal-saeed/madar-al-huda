@@ -327,19 +327,24 @@ class _SlotTile extends StatelessWidget {
           ? scheme.secondaryContainer.withValues(alpha: .45)
           : scheme.surfaceContainerLow,
       shape: RoundedRectangleBorder(borderRadius: context.corners(16)),
-      child: ListTile(
-        enabled: opens,
-        leading: Icon(_stateIcon(slot.state), color: color),
-        title: Text(title, maxLines: 2, overflow: TextOverflow.ellipsis),
-        subtitle: details.isEmpty
-            ? null
-            : Text(joinLabels(language, details), maxLines: 2),
-        trailing: opens
-            ? const Icon(Icons.chevron_right_rounded, semanticLabel: '')
-            : null,
-        onTap: opens
-            ? () => context.push(AppRoutes.journeySession(journeyId, slot.id))
-            : null,
+      child: Theme(
+        // A session that cannot open yet is still there to be read.
+        data: Theme.of(context)
+            .copyWith(disabledColor: scheme.onSurfaceVariant),
+        child: ListTile(
+          enabled: opens,
+          leading: Icon(_stateIcon(slot.state), color: color),
+          title: Text(title, maxLines: 2, overflow: TextOverflow.ellipsis),
+          subtitle: details.isEmpty
+              ? null
+              : Text(joinLabels(language, details), maxLines: 2),
+          trailing: opens
+              ? const Icon(Icons.chevron_right_rounded, semanticLabel: '')
+              : null,
+          onTap: opens
+              ? () => context.push(AppRoutes.journeySession(journeyId, slot.id))
+              : null,
+        ),
       ),
     );
   }

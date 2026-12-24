@@ -78,7 +78,8 @@ class StatsScreen extends ConsumerWidget {
         child: Column(
           children: [
             Text(
-              value,
+              bigFigure(value),
+              semanticsLabel: value,
               style: theme.textTheme.headlineSmall?.copyWith(
                 color: active ? scheme.primary : scheme.onSurface,
                 fontWeight: FontWeight.w800,

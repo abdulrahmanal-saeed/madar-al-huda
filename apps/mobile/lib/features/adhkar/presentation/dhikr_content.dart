@@ -206,10 +206,12 @@ class DhikrContent extends ConsumerWidget {
           ),
           if (language == context.adhkarLanguage && item.grade.isNotEmpty)
             Text(
-              [item.grade, item.attribution, item.reference]
-                  .whereType<String>()
-                  .where((value) => value.isNotEmpty)
-                  .join(context.labelSeparator),
+              context.l10n.digits(
+                [item.grade, item.attribution, item.reference]
+                    .whereType<String>()
+                    .where((value) => value.isNotEmpty)
+                    .join(context.labelSeparator),
+              ),
             ),
           // The translation is the publisher's work; its licence asks for
           // a visible credit. The Arabic narration names its book only.

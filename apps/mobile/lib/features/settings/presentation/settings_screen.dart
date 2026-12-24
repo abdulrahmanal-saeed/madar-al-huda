@@ -376,7 +376,7 @@ class _Segment extends StatelessWidget {
       button: true,
       selected: selected,
       child: Material(
-        color: selected ? scheme.primary : Colors.transparent,
+        color: selected ? scheme.primaryContainer : Colors.transparent,
         borderRadius: BorderRadius.circular(9),
         child: InkWell(
           borderRadius: BorderRadius.circular(9),
@@ -395,7 +395,9 @@ class _Segment extends StatelessWidget {
                 style: TextStyle(
                   fontSize: 13,
                   fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-                  color: selected ? scheme.onPrimary : scheme.onSurface,
+                  color: selected
+                      ? scheme.onPrimaryContainer
+                      : scheme.onSurface,
                 ),
               ),
             ),

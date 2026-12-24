@@ -103,15 +103,41 @@ abstract final class AppTheme {
         remote.palettes.isEmpty &&
         season == BrandSeason.regular;
     final tokens = design?.tokens;
+    // The everyday look is violet first: the warm colour is for the main
+    // action only, whichever role a published palette gave it.
+    final everyday =
+        season == BrandSeason.regular && !highContrast && own == null;
+    var scheme = legacy
+        ? (dark ? _remoteDark(remote) : _remoteLight(remote))
+        : palette.scheme;
+    if (everyday) scheme = _violetFirst(scheme);
     return _build(
-      legacy
-          ? (dark ? _remoteDark(remote) : _remoteLight(remote))
-          : palette.scheme,
+      scheme,
+      warmAction: everyday && _isWarm(scheme.secondary),
       reduceMotion: reduceMotion,
       radius: tokens?.cardRadius ?? remote?.radius,
       chrome: palette.chrome,
       tokens: tokens,
       look: look,
+    );
+  }
+
+  static bool _isWarm(Color color) {
+    final hsv = HSVColor.fromColor(color);
+    return hsv.saturation > .4 && (hsv.hue < 30 || hsv.hue > 345);
+  }
+
+  /// Gives the primary role back to the cool colour when a palette put the
+  /// warm one there, so links, selection and switches are not red.
+  static ColorScheme _violetFirst(ColorScheme scheme) {
+    final secondary = HSVColor.fromColor(scheme.secondary);
+    final violet = secondary.hue > 225 && secondary.hue < 290;
+    if (!_isWarm(scheme.primary) || !violet) return scheme;
+    return scheme.copyWith(
+      primary: scheme.secondary,
+      onPrimary: scheme.onSecondary,
+      secondary: scheme.primary,
+      onSecondary: scheme.onPrimary,
     );
   }
 
@@ -191,7 +217,10 @@ abstract final class AppTheme {
     required BrandChrome chrome,
     DesignTokens? tokens,
     AppLook look = const AppLook(),
+    bool warmAction = false,
   }) {
+    final action = warmAction ? scheme.secondary : scheme.primary;
+    final onAction = warmAction ? scheme.onSecondary : scheme.onPrimary;
     final base = ThemeData(
       useMaterial3: true,
       extensions: [
@@ -392,8 +421,8 @@ abstract final class AppTheme {
                 borderRadius: BorderRadius.circular(tokens.chipRadius),
               ),
         backgroundColor: scheme.surfaceContainerLow,
-        selectedColor: scheme.onSurface,
-        checkmarkColor: scheme.surface,
+        selectedColor: scheme.primaryContainer,
+        checkmarkColor: scheme.onPrimaryContainer,
         showCheckmark: false,
         labelStyle: text.labelMedium?.copyWith(
           fontSize: 13,
@@ -401,14 +430,14 @@ abstract final class AppTheme {
           // Filter chips use this style when selected too, on [selectedColor].
           color: WidgetStateColor.resolveWith(
             (states) => states.contains(WidgetState.selected)
-                ? scheme.surface
+                ? scheme.onPrimaryContainer
                 : scheme.onSurfaceVariant,
           ),
         ),
         secondaryLabelStyle: text.labelMedium?.copyWith(
           fontSize: 13,
           fontWeight: FontWeight.w600,
-          color: scheme.surface,
+          color: scheme.onPrimaryContainer,
         ),
         padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
       ),
@@ -426,12 +455,12 @@ abstract final class AppTheme {
           ),
           backgroundColor: WidgetStateProperty.resolveWith(
             (states) => states.contains(WidgetState.selected)
-                ? scheme.surfaceContainerLow
-                : scheme.surfaceContainer,
+                ? scheme.primaryContainer
+                : scheme.surfaceContainerLow,
           ),
           foregroundColor: WidgetStateProperty.resolveWith(
             (states) => states.contains(WidgetState.selected)
-                ? scheme.onSurface
+                ? scheme.onPrimaryContainer
                 : scheme.onSurfaceVariant,
           ),
         ),
@@ -444,12 +473,12 @@ abstract final class AppTheme {
             backgroundColor: switch (tokens?.buttonStyle) {
               'tonal' => scheme.secondaryContainer,
               'outlined' => scheme.surfaceContainerLow,
-              _ => scheme.primary,
+              _ => action,
             },
             foregroundColor: switch (tokens?.buttonStyle) {
               'tonal' => scheme.onSecondaryContainer,
               'outlined' => scheme.onSurface,
-              _ => scheme.onPrimary,
+              _ => onAction,
             },
             side: tokens?.buttonStyle == 'outlined'
                 ? BorderSide(color: scheme.outlineVariant)
@@ -465,7 +494,7 @@ abstract final class AppTheme {
           switch (tokens?.buttonStyle) {
             'tonal' => scheme.onSecondaryContainer,
             'outlined' => scheme.onSurface,
-            _ => scheme.onPrimary,
+            _ => onAction,
           },
         ),
       ),
@@ -496,17 +525,27 @@ abstract final class AppTheme {
         ),
       ),
       switchTheme: SwitchThemeData(
-        thumbColor: WidgetStateProperty.resolveWith(
-          (states) => states.contains(WidgetState.selected)
-              ? scheme.onPrimary
-              : scheme.surfaceContainerLow,
-        ),
-        trackColor: WidgetStateProperty.resolveWith(
-          (states) => states.contains(WidgetState.selected)
+        thumbColor: WidgetStateProperty.resolveWith((states) {
+          final on = states.contains(WidgetState.selected);
+          final color = on ? scheme.onPrimary : scheme.outline;
+          return states.contains(WidgetState.disabled)
+              ? color.withValues(alpha: .38)
+              : color;
+        }),
+        trackColor: WidgetStateProperty.resolveWith((states) {
+          final color = states.contains(WidgetState.selected)
               ? scheme.primary
-              : scheme.outlineVariant,
-        ),
-        trackOutlineColor: const WidgetStatePropertyAll(Colors.transparent),
+              : scheme.surfaceContainerLow;
+          return states.contains(WidgetState.disabled)
+              ? color.withValues(alpha: .38)
+              : color;
+        }),
+        trackOutlineColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) return Colors.transparent;
+          return states.contains(WidgetState.disabled)
+              ? scheme.outline.withValues(alpha: .38)
+              : scheme.outline;
+        }),
       ),
       progressIndicatorTheme: ProgressIndicatorThemeData(
         color: scheme.primary,
@@ -560,13 +599,38 @@ abstract final class AppTheme {
           ),
         ),
       ),
+      // Tabs, chips and segments mark the chosen one the same way.
       tabBarTheme: TabBarThemeData(
-        labelColor: scheme.primary,
+        labelColor: scheme.onPrimaryContainer,
         unselectedLabelColor: scheme.onSurfaceVariant,
+        indicator: BoxDecoration(
+          color: scheme.primaryContainer,
+          borderRadius: BorderRadius.circular(99),
+        ),
+        indicatorSize: TabBarIndicatorSize.tab,
         indicatorColor: scheme.primary,
-        dividerColor: scheme.outlineVariant,
+        dividerColor: Colors.transparent,
         labelStyle: text.labelLarge?.copyWith(fontWeight: FontWeight.w600),
         unselectedLabelStyle: text.labelLarge,
+      ),
+      // A search bar is the same box as every other field.
+      searchBarTheme: SearchBarThemeData(
+        elevation: const WidgetStatePropertyAll(0),
+        backgroundColor: WidgetStatePropertyAll(scheme.surfaceContainerLow),
+        surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
+        side: WidgetStatePropertyAll(fieldEdge),
+        shape: WidgetStatePropertyAll(
+          RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(inputRadius),
+          ),
+        ),
+        constraints: const BoxConstraints(minHeight: 48),
+        padding: const WidgetStatePropertyAll(
+          EdgeInsets.symmetric(horizontal: 12),
+        ),
+        hintStyle: WidgetStatePropertyAll(
+          text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
+        ),
       ),
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
