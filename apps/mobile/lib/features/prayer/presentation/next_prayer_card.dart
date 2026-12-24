@@ -353,25 +353,8 @@ class PrayerHeroCard extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        kicker,
-                        Text(
-                          '$name ${clock.format(target)}',
-                          style: TextStyle(
-                            color: colors.ink,
-                            fontSize: 30,
-                            height: 1.3,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
+                  Expanded(child: kicker),
                   const SizedBox(width: AppSpacing.sm),
                   _CountdownPill(
                     text: l10n.prayerIn(
@@ -379,6 +362,24 @@ class PrayerHeroCard extends StatelessWidget {
                     ),
                   ),
                 ],
+              ),
+              const SizedBox(height: 2),
+              // The prayer and its time get the whole width and one line, so
+              // a long one («إقامة العشاء») never wraps or jumps as the
+              // countdown changes; a narrow phone shrinks it instead.
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: AlignmentDirectional.centerStart,
+                child: Text(
+                  '$name ${clock.format(target)}',
+                  maxLines: 1,
+                  style: TextStyle(
+                    color: colors.ink,
+                    fontSize: 30,
+                    height: 1.3,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
               ),
               const SizedBox(height: AppSpacing.md),
               Row(

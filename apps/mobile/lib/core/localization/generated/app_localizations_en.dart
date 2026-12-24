@@ -5055,4 +5055,21 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get firstRunOtherWays => 'Other ways';
+
+  @override
+  String get adhkarWirdEmpty =>
+      'No sets chosen yet. Turn one on below to start your wird.';
+
+  @override
+  String get adhkarWirdChoose => 'Choose your sets';
+
+  @override
+  String dailyReadingMorePages(String count) {
+    return 'More pages (+$count)';
+  }
+
+  @override
+  String academyLinkVerse(String surah, String ayah) {
+    return 'Surah $surah, verse $ayah';
+  }
 }

@@ -22,6 +22,10 @@ class AppShell extends ConsumerWidget {
   static const Key navigationBarKey = ValueKey('app-navigation-bar');
   static const Key navigationRailKey = ValueKey('app-navigation-rail');
 
+  /// The tab the reader is in, for Settings and the other pages opened above
+  /// the tabs: they belong to no tab, so they keep the one they came from.
+  static int currentTab = 0;
+
   void _onSelect(int index) => navigationShell.goBranch(
     index,
     // Re-selecting the current tab returns to its root.
@@ -30,6 +34,7 @@ class AppShell extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    currentTab = navigationShell.currentIndex;
     if (ref.watch(readingFocusProvider)) {
       return Scaffold(body: navigationShell);
     }

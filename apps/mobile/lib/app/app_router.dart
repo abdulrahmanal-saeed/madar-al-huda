@@ -60,6 +60,7 @@ import '../features/worship/presentation/worship_hub_screen.dart';
 import '../features/worship_log/presentation/progress_screen.dart';
 import '../features/zakat/presentation/zakat_screen.dart';
 import 'app_shell.dart';
+import 'home_back_scope.dart';
 import 'look_gallery.dart';
 import 'not_found_screen.dart';
 import 'route_unavailable_screen.dart';
@@ -76,6 +77,7 @@ GoRouter buildAppRouter({
   Listenable? refreshListenable,
 }) {
   final rootNavigatorKey = GlobalKey<NavigatorState>(debugLabel: 'root');
+  AppShell.currentTab = 0;
   return GoRouter(
     navigatorKey: rootNavigatorKey,
     initialLocation: initialLocation,
@@ -187,34 +189,42 @@ GoRouter buildAppRouter({
                     ),
                   ],
                 ),
-              // The prayer pages are no longer a tab. Home's next-prayer card
-              // and the Qibla shortcut open them, under the same paths as
-              // before (widgets, reminders and shared links use these), and
-              // the dock stays visible with Back returning along the stack.
+              // The prayer pages are no longer a tab. Home's next-prayer card,
+              // the Qibla shortcut and All tools open them, under the same
+              // paths as before (widgets, reminders and shared links use
+              // these), and the dock stays visible. They are siblings, so the
+              // old prayer hub is never put under the times or the Qibla and
+              // Back returns to where the reader came from.
               GoRoute(
                 path: AppRoutes.worship,
-                builder: (_, _) => const WorshipHubScreen(),
-                routes: [
-                  GoRoute(
-                    path: 'prayer-times',
-                    builder: (_, state) => PrayerTimesScreen(
-                      showLocationOnOpen:
-                          state.uri.queryParameters['location'] == '1',
-                    ),
-                    routes: [
-                      _child(
-                        AppRoutes.prayerMonth,
-                        AppRoutes.prayerTimes,
-                        const PrayerMonthScreen(),
-                      ),
-                    ],
+                builder: (_, _) =>
+                    const HomeBackScope(child: WorshipHubScreen()),
+              ),
+              GoRoute(
+                path: AppRoutes.prayerTimes,
+                builder: (_, state) => HomeBackScope(
+                  child: PrayerTimesScreen(
+                    showLocationOnOpen:
+                        state.uri.queryParameters['location'] == '1',
                   ),
+                ),
+                routes: [
                   _child(
-                    AppRoutes.qibla,
-                    AppRoutes.worship,
-                    const QiblaScreen(),
+                    AppRoutes.prayerMonth,
+                    AppRoutes.prayerTimes,
+                    const PrayerMonthScreen(),
                   ),
                 ],
+              ),
+              GoRoute(
+                path: AppRoutes.qibla,
+                builder: (_, _) => const HomeBackScope(child: QiblaScreen()),
+              ),
+              // Inside the shell, so the pages it opens stack on it and Back
+              // returns to the list.
+              GoRoute(
+                path: AppRoutes.tools,
+                builder: (_, _) => const HomeBackScope(child: ToolsScreen()),
               ),
             ],
           ),
@@ -445,8 +455,10 @@ GoRouter buildAppRouter({
       GoRoute(
         path: AppRoutes.stats,
         parentNavigatorKey: rootNavigatorKey,
-        builder: (_, _) =>
-            const AppNavigationFrame(index: 4, child: StatsScreen()),
+        builder: (_, _) => AppNavigationFrame(
+          index: AppShell.currentTab,
+          child: const StatsScreen(),
+        ),
       ),
       GoRoute(
         path: AppRoutes.progress,
@@ -477,12 +489,6 @@ GoRouter buildAppRouter({
             const AppNavigationFrame(index: 0, child: FajrAlarmScreen()),
       ),
       GoRoute(
-        path: AppRoutes.tools,
-        parentNavigatorKey: rootNavigatorKey,
-        builder: (_, _) =>
-            const AppNavigationFrame(index: 0, child: ToolsScreen()),
-      ),
-      GoRoute(
         path: AppRoutes.memorize,
         parentNavigatorKey: rootNavigatorKey,
         builder: (_, _) => const MemorizeScreen(),
@@ -507,8 +513,10 @@ GoRouter buildAppRouter({
       GoRoute(
         path: AppRoutes.settings,
         parentNavigatorKey: rootNavigatorKey,
-        builder: (_, _) =>
-            const AppNavigationFrame(index: 4, child: SettingsScreen()),
+        builder: (_, _) => AppNavigationFrame(
+          index: AppShell.currentTab,
+          child: const SettingsScreen(),
+        ),
         routes: [
           GoRoute(
             path: 'reminders',
@@ -518,9 +526,9 @@ GoRouter buildAppRouter({
           GoRoute(
             path: 'downloads',
             parentNavigatorKey: rootNavigatorKey,
-            builder: (_, _) => const AppNavigationFrame(
-              index: 4,
-              child: DownloadCenterScreen(),
+            builder: (_, _) => AppNavigationFrame(
+              index: AppShell.currentTab,
+              child: const DownloadCenterScreen(),
             ),
           ),
           GoRoute(

@@ -5030,4 +5030,21 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get firstRunOtherWays => 'طرق أخرى';
+
+  @override
+  String get adhkarWirdEmpty =>
+      'لم تختر مجموعات بعد. فعّل مجموعة من القائمة ليبدأ وردك.';
+
+  @override
+  String get adhkarWirdChoose => 'اختر مجموعاتك';
+
+  @override
+  String dailyReadingMorePages(String count) {
+    return 'بقية الصفحات (+$count)';
+  }
+
+  @override
+  String academyLinkVerse(String surah, String ayah) {
+    return 'سورة $surah، الآية $ayah';
+  }
 }

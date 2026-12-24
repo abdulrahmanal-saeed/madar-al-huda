@@ -1,5 +1,7 @@
-/// An excerpt for the daily card. The reader still uses the full source.
-String hadithMatnPreview(String source) {
+/// An excerpt for the daily card, without the source's footnote numbers. The
+/// reader still uses the full source.
+String hadithMatnPreview(String published) {
+  final source = published.replaceAll(_footnoteMark, '');
   final matching = StringBuffer();
   final offsets = <int>[];
   for (var i = 0; i < source.length; i++) {
@@ -28,6 +30,9 @@ String hadithMatnPreview(String source) {
   // Locate the excerpt in the source so the diacritics and wording survive.
   return source.substring(offsets[start]);
 }
+
+// «(1)» or «(١)» points at a footnote the card does not show.
+final _footnoteMark = RegExp(r'\s*\(\s*[0-9٠-٩]{1,3}\s*\)');
 
 // Some published text includes U+F020 from a legacy font before a blessing.
 final _matchingMarks = RegExp(r'[\p{M}\p{Cf}\uF020ـ]', unicode: true);

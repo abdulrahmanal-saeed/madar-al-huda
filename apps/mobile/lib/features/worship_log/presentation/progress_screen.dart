@@ -14,7 +14,9 @@ import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/madar_surfaces.dart';
 import '../../../core/widgets/responsive_content.dart';
 import '../../academy/data/academy_data.dart';
+import '../../academy/data/academy_made_data.dart';
 import '../../academy/data/academy_user_store.dart';
+import '../../academy/domain/academy_made.dart';
 import '../../account/application/account_sync.dart';
 import '../../account/presentation/account_invite.dart';
 import '../../prayer/application/prayer_preferences.dart';
@@ -30,14 +32,28 @@ import 'log_labels.dart';
 import 'mark_prayer.dart';
 import 'qada_section.dart';
 
-/// Completed Academy lessons on this device, or null without the store.
+/// Completed Academy lessons on this device, or null without the store or
+/// the lessons. Only lessons published now are counted, as the Academy counts
+/// them; progress on a withdrawn one is kept but not shown.
 final _completedLessonsProvider = FutureProvider.autoDispose<int?>((ref) async {
   final store = await ref.watch(academyUserStoreProvider.future);
   if (store == null) return null;
   final progress = await store.allLessonProgress();
-  return progress.values
-      .where((p) => p.status == AcademyLessonStatus.completed)
-      .length;
+  final completed = {
+    for (final p in progress.values)
+      if (p.status == AcademyLessonStatus.completed) p.lessonId,
+  };
+  if (completed.isEmpty) return 0;
+  final catalog = await ref.watch(academyCatalogProvider.future);
+  if (catalog.isEmpty) return null;
+  final made = await ref.watch(academyMadeProvider.future);
+  final published = {
+    for (final tracks in catalog.levels.values)
+      for (final ids in tracks.values) ...ids,
+    for (final node in made.nodes.values)
+      if (node.kind == AcademyMadeKind.lesson) node.id,
+  };
+  return completed.where(published.contains).length;
 }, retry: (_, _) => null);
 
 /// «My progress»: the day's prayers, voluntary prayers and fast, the month at

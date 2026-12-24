@@ -121,6 +121,8 @@ class JourneyPlanScreen extends ConsumerWidget {
     final language = _language(context);
     final today = schedule.due;
     final catchUp = schedule.catchUp(DateTime.now());
+    // What is listed under «Earlier days» is not listed again in its phase.
+    final earlier = {for (final slot in catchUp) slot.id};
     final calendar = schedule.hijriYear != null;
     return Scaffold(
       appBar: AppBar(title: Text(definition.title.of(language))),
@@ -154,13 +156,18 @@ class JourneyPlanScreen extends ConsumerWidget {
                   for (final slot in catchUp)
                     _SlotTile(journeyId: definition.id, slot: slot),
                 ],
-                for (final (index, phase) in definition.phases.indexed) ...[
-                  const SizedBox(height: AppSpacing.lg),
-                  _Heading(journeyPhaseTitle(context, phase, index)),
-                  for (final slot in schedule.slots)
-                    if (slot.phaseId == phase.id)
-                      _SlotTile(journeyId: definition.id, slot: slot),
-                ],
+                for (final (index, phase) in definition.phases.indexed)
+                  if (schedule.slots.any(
+                    (slot) =>
+                        slot.phaseId == phase.id && !earlier.contains(slot.id),
+                  )) ...[
+                    const SizedBox(height: AppSpacing.lg),
+                    _Heading(journeyPhaseTitle(context, phase, index)),
+                    for (final slot in schedule.slots)
+                      if (slot.phaseId == phase.id &&
+                          !earlier.contains(slot.id))
+                        _SlotTile(journeyId: definition.id, slot: slot),
+                  ],
                 if (calendar) ...[
                   const SizedBox(height: AppSpacing.lg),
                   _DatesCard(schedule: schedule),

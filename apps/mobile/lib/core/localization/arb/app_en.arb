@@ -3936,5 +3936,13 @@
   "firstRunOtherWays": "Other ways",
   "@firstRunOtherWays": {
     "description": "Welcome page: closes the email and password form"
-  }
+  },
+  "adhkarWirdEmpty": "No sets chosen yet. Turn one on below to start your wird.",
+  "@adhkarWirdEmpty": {"description": "Wird page before any set is chosen"},
+  "adhkarWirdChoose": "Choose your sets",
+  "@adhkarWirdChoose": {"description": "Wird tile before any set is chosen"},
+  "dailyReadingMorePages": "More pages (+{count})",
+  "@dailyReadingMorePages": {"description": "Daily reading: shows the rest of the wird's page buttons", "placeholders": {"count": {"type": "String"}}},
+  "academyLinkVerse": "Surah {surah}, verse {ayah}",
+  "@academyLinkVerse": {"description": "A lesson's link to a Quran verse", "placeholders": {"surah": {"type": "String"}, "ayah": {"type": "String"}}}
 }

@@ -8659,6 +8659,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Other ways'**
   String get firstRunOtherWays;
+
+  /// Wird page before any set is chosen
+  ///
+  /// In en, this message translates to:
+  /// **'No sets chosen yet. Turn one on below to start your wird.'**
+  String get adhkarWirdEmpty;
+
+  /// Wird tile before any set is chosen
+  ///
+  /// In en, this message translates to:
+  /// **'Choose your sets'**
+  String get adhkarWirdChoose;
+
+  /// Daily reading: shows the rest of the wird's page buttons
+  ///
+  /// In en, this message translates to:
+  /// **'More pages (+{count})'**
+  String dailyReadingMorePages(String count);
+
+  /// A lesson's link to a Quran verse
+  ///
+  /// In en, this message translates to:
+  /// **'Surah {surah}, verse {ayah}'**
+  String academyLinkVerse(String surah, String ayah);
 }
 
 class _AppLocalizationsDelegate

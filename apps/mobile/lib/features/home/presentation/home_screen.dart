@@ -469,15 +469,17 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         child: ScreenBackground(
           screen: M3Screen.home,
           covered: backdrop != null,
-          child: CustomScrollView(
-            slivers: [
-              SliverSafeArea(
-                bottom: false,
-                sliver: SliverResponsiveContent(
+          // Around the scroll view, not inside it: the page stops at the
+          // status bar instead of passing under the clock.
+          child: SafeArea(
+            bottom: false,
+            child: CustomScrollView(
+              slivers: [
+                SliverResponsiveContent(
                   sliver: SliverList.list(children: children),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),

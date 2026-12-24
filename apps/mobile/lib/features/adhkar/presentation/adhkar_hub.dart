@@ -67,10 +67,9 @@ class AdhkarHub extends ConsumerWidget {
       (
         title: routineTitle,
         icon: Icons.menu_book_outlined,
-        progress: l10n.adhkarPosition(
-          number(done.length),
-          number(selected.length),
-        ),
+        progress: selected.isEmpty
+            ? l10n.adhkarWirdChoose
+            : l10n.adhkarPosition(number(done.length), number(selected.length)),
         category: MadarCategory.adhkar,
         active: false,
         open: () => openAdhkarPage(context, AdhkarRoutine(catalog: catalog)),
@@ -452,7 +451,12 @@ class AdhkarRoutine extends ConsumerWidget {
                         ),
                       ),
                       Text(
-                        l10n.adhkarPosition(number(finished), number(total)),
+                        total == 0
+                            ? l10n.adhkarWirdEmpty
+                            : l10n.adhkarPosition(
+                                number(finished),
+                                number(total),
+                              ),
                       ),
                     ],
                   ),

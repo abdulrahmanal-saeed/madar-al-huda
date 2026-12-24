@@ -1440,5 +1440,9 @@
   "accountDeletePassword": "اكتب كلمة المرور لتأكيد الحذف.",
   "accountDeleteGoogle": "سيطلب منك Google اختيار حسابك مرة أخرى قبل الحذف.",
   "firstRunWithEmail": "المتابعة بالبريد الإلكتروني",
-  "firstRunOtherWays": "طرق أخرى"
+  "firstRunOtherWays": "طرق أخرى",
+  "adhkarWirdEmpty": "لم تختر مجموعات بعد. فعّل مجموعة من القائمة ليبدأ وردك.",
+  "adhkarWirdChoose": "اختر مجموعاتك",
+  "dailyReadingMorePages": "بقية الصفحات (+{count})",
+  "academyLinkVerse": "سورة {surah}، الآية {ayah}"
 }

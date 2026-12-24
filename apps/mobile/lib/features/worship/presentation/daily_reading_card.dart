@@ -28,6 +28,7 @@ class DailyReadingScreen extends ConsumerStatefulWidget {
 class _DailyReadingScreenState extends ConsumerState<DailyReadingScreen> {
   final _paceForm = GlobalKey<FormState>();
   bool _saving = false;
+  bool _allPages = false;
   bool _saveFailed = false;
 
   Future<void> _save(Future<void> Function() update) async {
@@ -123,7 +124,7 @@ class _DailyReadingScreenState extends ConsumerState<DailyReadingScreen> {
     final pace = plan.pagesPerSession;
     final next = plan.pagesRead + 1;
     final end = plan.endPage(total);
-    final last = math.min(end, next + 6);
+    final last = _allPages ? end : math.min(end, next + 6);
     final theme = Theme.of(context);
     final titleStyle = theme.textTheme.titleMedium?.copyWith(
       fontSize: 15,
@@ -270,6 +271,16 @@ class _DailyReadingScreenState extends ConsumerState<DailyReadingScreen> {
                             onPressed: edition == null
                                 ? null
                                 : () => openPage(page),
+                          ),
+                        if (last < end)
+                          ActionChip(
+                            key: const Key('daily-reading-more'),
+                            label: Text(
+                              l10n.dailyReadingMorePages(
+                                numbers.format(end - last),
+                              ),
+                            ),
+                            onPressed: () => setState(() => _allPages = true),
                           ),
                       ],
                     ),
