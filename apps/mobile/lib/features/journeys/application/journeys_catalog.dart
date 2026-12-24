@@ -115,6 +115,22 @@ String? journeyEntryRoute(List<JourneyEntry> catalog, String? id) {
   return null;
 }
 
+/// The Quran tafsir journey told in lessons, released from the dashboard. It
+/// is the same journey as the built-in 120 units, so it takes their place.
+const quranJourneyId = 'quran-journey';
+
+/// Whether [id] is the journey with the Quran, built in or released.
+bool isQuranJourney(String id) => id == tafsirJourneyId || id == quranJourneyId;
+
+/// The built-in journey, unless [remote] has the lessons that replace it.
+List<JourneyEntry> builtInJourneys(
+  Iterable<RemoteJourney> remote, {
+  bool enabled = journeyPreviewEnabled || journeyReleaseEnabled,
+}) => [
+  if (enabled && !remote.any((journey) => journey.id == quranJourneyId))
+    tafsirJourneyEntry,
+];
+
 /// A journey released from the dashboard, opened with the shared journey
 /// screens. Its progress is kept in the shared journeys store.
 JourneyEntry remoteJourneyEntry(RemoteJourney journey) => JourneyEntry(
@@ -125,10 +141,10 @@ JourneyEntry remoteJourneyEntry(RemoteJourney journey) => JourneyEntry(
 );
 
 /// Journeys that are available in this build, in the order they are shown:
-/// the Tafsir Journey when its own screen is switched on, then the journeys
-/// the owner released from the dashboard. Nothing unpublished appears here:
-/// the server lists only released journeys whose every session is approved,
-/// and the app checks each definition again. The owner's switch in the
+/// the Tafsir Journey when its own screen is switched on and its lessons are
+/// not released yet, then the journeys the owner released from the dashboard.
+/// Nothing unpublished appears here: the server lists only released journeys
+/// whose every session is approved, and the app checks each definition again. The owner's switch in the
 /// dashboard («الرحلات الإيمانية» in app settings) hides them all: Home, the
 /// journeys pages and the reminder then list nothing.
 final journeyCatalogProvider = Provider<List<JourneyEntry>>((ref) {
@@ -146,7 +162,7 @@ final journeyCatalogProvider = Provider<List<JourneyEntry>>((ref) {
     );
   }
   return [
-    if (journeyPreviewEnabled || journeyReleaseEnabled) tafsirJourneyEntry,
+    ...builtInJourneys(remote),
     for (final journey in remote)
       if (inSeason || !ramadanJourney(journey.definition))
         remoteJourneyEntry(journey),
