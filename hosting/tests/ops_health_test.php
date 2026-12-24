@@ -147,6 +147,10 @@ $room = 50 * 1073741824;
 mcheck(opsCheckStorage($db, $t0, 1073741824)['code'] === 'filling' && opsCheckStorage($db, $t0, 1048576)['code'] === 'full', 'a server that runs out of disk');
 mcheck(opsCheckStorage($db, $t0, $room)['code'] === 'limit_unknown' && opsCheckStorage($db, $t0, $room)['facts']['limit'] === null, 'the server’s free room is not the account’s');
 $used = opsRead($db, 'storage', $t0)['facts']['used'];
+file_put_contents(storage() . '/linked-a.bin', str_repeat('x', 50000)); link(storage() . '/linked-a.bin', storage() . '/linked-b.bin');
+$with = opsRead($db, 'storage', $t0)['facts']['used'];
+mcheck($with - $used >= 50000 && $with - $used < 60000, 'a file with two names is counted once: ' . ($with - $used));
+unlink(storage() . '/linked-a.bin'); unlink(storage() . '/linked-b.bin');
 foreach ([[$used * 10, 'healthy'], [(int) ($used * 1.1), 'degraded'], [$used, 'down']] as [$limit, $want]) { putenv("MADAR_HOSTING_QUOTA_BYTES=$limit"); $r = opsCheckStorage($db, $t0, $room); mcheck($r['state'] === $want, "a limit of $limit: " . json_encode($r)); }
 $real = time();
 $r = opsRead($db, 'files', $real);
