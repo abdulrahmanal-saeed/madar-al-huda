@@ -9,12 +9,15 @@ import 'sync_item.dart';
 import 'sync_server.dart';
 
 class FirestoreException implements Exception {
-  const FirestoreException(this.status);
+  const FirestoreException(this.status, [this.reason]);
 
   final int status;
 
+  /// Google's name for it, for example `FAILED_PRECONDITION`.
+  final String? reason;
+
   @override
-  String toString() => 'FirestoreException($status)';
+  String toString() => 'FirestoreException($status, $reason)';
 }
 
 /// The account's copy in Cloud Firestore, through its web interface: that one
@@ -36,7 +39,7 @@ class FirestoreSyncServer implements SyncServer {
   final http.Client _client;
 
   static const _patience = Duration(seconds: 30);
-  static const _tries = 5;
+  static const _tries = 8;
 
   /// A phone with a wrong clock must not win over every later change.
   static const _ahead = Duration(minutes: 5);
@@ -63,7 +66,10 @@ class FirestoreSyncServer implements SyncServer {
     var response = await send(fresh: false);
     if (response.statusCode == 401) response = await send(fresh: true);
     if (response.statusCode != 200) {
-      throw FirestoreException(response.statusCode);
+      throw FirestoreException(
+        response.statusCode,
+        RegExp(r'"status":\s*"([A-Z_]+)"').firstMatch(response.body)?[1],
+      );
     }
     return jsonDecode(utf8.decode(response.bodyBytes));
   }
@@ -117,9 +123,8 @@ class FirestoreSyncServer implements SyncServer {
     for (var attempt = 1; ; attempt++) {
       try {
         return await _save(items);
-      } on FirestoreException catch (error) {
-        // Another phone of theirs was saving at the same moment.
-        if (error.status != 409 || attempt == _tries) rethrow;
+      } on _Overtaken catch (overtaken) {
+        if (attempt == _tries) throw overtaken.error;
         await Future<void>.delayed(
           Duration(milliseconds: 150 * attempt + math.Random().nextInt(250)),
         );
@@ -127,6 +132,9 @@ class FirestoreSyncServer implements SyncServer {
     }
   }
 
+  /// Reads what the account has, then writes on condition that none of it
+  /// changed since. Firestore opens no transaction for a signed-in user, only
+  /// its emulator does, so there is nothing to lock.
   Future<Set<SyncKey>> _save(List<Upload> items) async {
     final account = _account;
     final names = {
@@ -137,17 +145,16 @@ class FirestoreSyncServer implements SyncServer {
       'mask': {
         'fieldPaths': ['rev', 'changedAt'],
       },
-      'newTransaction': {'readWrite': <String, Object?>{}},
     });
-    String? transaction;
     DateTime? now;
     final known = <String, Map<String, Object?>>{};
+    final unchanged = <String, Map<String, Object?>>{};
     for (final row in (answer! as List).cast<Map<String, Object?>>()) {
-      transaction ??= row['transaction'] as String?;
       if (row['readTime'] case final String time) now ??= DateTime.parse(time);
       if (row['found'] case final Map<String, Object?> found) {
-        known[found['name']! as String] =
-            (found['fields'] as Map<String, Object?>?) ?? const {};
+        final name = found['name']! as String;
+        known[name] = (found['fields'] as Map<String, Object?>?) ?? const {};
+        unchanged[name] = {'updateTime': found['updateTime']};
       }
     }
     final latest = (now ?? DateTime.now().toUtc()).add(_ahead);
@@ -178,26 +185,34 @@ class FirestoreSyncServer implements SyncServer {
             'rev': {'integerValue': '${++rev}'},
           },
         },
+        'currentDocument': unchanged[name] ?? _absent,
       });
     }
-    if (writes.isEmpty) {
-      await _post('$_root:rollback', {'transaction': transaction});
-      return refused;
-    }
-    await _post('$_root:commit', {
-      'transaction': transaction,
-      'writes': [
-        {
-          'update': {
-            'name': account,
-            'fields': {
-              'rev': {'integerValue': '$rev'},
+    if (writes.isEmpty) return refused;
+    try {
+      await _post('$_root:commit', {
+        'writes': [
+          {
+            'update': {
+              'name': account,
+              'fields': {
+                'rev': {'integerValue': '$rev'},
+              },
             },
+            'currentDocument': unchanged[account] ?? _absent,
           },
-        },
-        ...writes,
-      ],
-    });
+          ...writes,
+        ],
+      });
+    } on FirestoreException catch (error) {
+      // The rules look at the account as it is now, so a number that another
+      // phone took meanwhile can also come back as not allowed.
+      if (const {403, 404, 409}.contains(error.status) ||
+          error.reason == 'FAILED_PRECONDITION') {
+        throw _Overtaken(error);
+      }
+      rethrow;
+    }
     return refused;
   }
 
@@ -247,6 +262,15 @@ class FirestoreSyncServer implements SyncServer {
     await auth.delete();
   }
 }
+
+/// Another phone of theirs may have saved between the reading and the writing.
+class _Overtaken implements Exception {
+  const _Overtaken(this.error);
+
+  final FirestoreException error;
+}
+
+const _absent = {'exists': false};
 
 Map<String, Object?> _where(
   String field,

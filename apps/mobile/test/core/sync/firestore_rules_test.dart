@@ -156,6 +156,14 @@ class _Notes implements SyncSource {
 }
 
 void main() {
+  // The emulator lets a step read any number of other documents. Google stops
+  // at 20, and a first upload has 200 items.
+  test('the rule of an item reads no other document', () {
+    final rules = File('../../firebase/firestore.rules').readAsStringSync();
+    final item = rules.substring(rules.indexOf('match /progress/{id}'));
+    expect(item, isNot(matches(RegExp(r'\b(get|getAfter|exists)\('))));
+  });
+
   final seed = Random().nextInt(1 << 32);
   var next = 0;
   String someone() => 'u$seed-${next++}';
@@ -500,14 +508,20 @@ void main() {
           );
         });
 
-        test('a number that another phone would skip', () async {
-          const two = {'integerValue': '2'};
-          expect(await _commit(owner, [_write(uid, rev: two)]), 403);
+        test('a number that was already given', () async {
+          // Whatever comes with a refused count is refused with it.
+          expect(
+            await _commit(owner, [
+              _counter(uid, 1),
+              _write(uid, item: 'new', rev: const {'integerValue': '2'}),
+            ]),
+            403,
+          );
           expect(await _commit(owner, [_counter(uid, 2), _write(uid)]), 403);
           expect(
             await _commit(owner, [
               _counter(uid, 2),
-              _write(uid, rev: const {'integerValue': '3'}),
+              _write(uid, item: 'new', rev: const {'integerValue': '0'}),
             ]),
             403,
           );

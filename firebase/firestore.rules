@@ -57,20 +57,14 @@ service cloud.firestore {
         || (mine() && closes(request.resource.data));
 
       match /progress/{id} {
-        function account() {
-          return /databases/$(database)/documents/users/$(uid);
-        }
-
-        // Numbered in the same step as the counter, so no phone skips one.
-        function numbered(data) {
-          return data.rev is int
-            && (!exists(account()) || data.rev > get(account()).data.rev)
-            && data.rev <= getAfter(account()).data.rev;
-        }
-
+        // Nothing here may read another document: one step holds up to 200 items
+        // and Google allows 20 such reads in all, a limit the emulator does not
+        // apply. The app writes the counter above in the same step, so a closed
+        // account and a number already given stop the items with it.
         function valid(data) {
           return data.keys().hasOnly(['kind', 'item', 'data', 'changedAt', 'rev'])
             && data.keys().hasAll(['kind', 'item', 'data', 'changedAt', 'rev'])
+            && data.rev is int && data.rev > 0
             && data.kind is string && data.kind.matches('^[a-z_]{1,32}$')
             && data.item is string && data.item.size() >= 1 && data.item.size() <= 200
             && id.size() <= 1100
@@ -83,10 +77,9 @@ service cloud.firestore {
         }
 
         allow read, delete: if mine();
-        allow create: if confirmed() && valid(request.resource.data)
-          && numbered(request.resource.data);
+        allow create: if confirmed() && valid(request.resource.data);
         allow update: if confirmed() && valid(request.resource.data)
-          && numbered(request.resource.data)
+          && request.resource.data.rev > resource.data.rev
           && request.resource.data.kind == resource.data.kind
           && request.resource.data.item == resource.data.item
           && request.resource.data.changedAt >= resource.data.changedAt;
