@@ -56,10 +56,17 @@ class WidgetStyleSetting extends Notifier<WidgetStyle> {
   WidgetStyle build() =>
       WidgetStyle.fromStorage(ref.watch(keyValueStoreProvider).getString(key));
 
+  /// Whether the reader picked a style, even the one the app starts with.
+  bool get chosen => ref.read(keyValueStoreProvider).getString(key) != null;
+
   Future<void> select(WidgetStyle style) async {
     await ref.read(keyValueStoreProvider).setString(key, style.storageValue);
     state = style;
   }
+
+  /// Picking the style already shown is a choice too.
+  @override
+  bool updateShouldNotify(WidgetStyle previous, WidgetStyle next) => true;
 }
 
 /// What the home-screen widgets show: the coming prayers for the countdown,
@@ -127,6 +134,7 @@ Map<String, Object?> homeWidgetData({
   required String language,
   required String place,
   required WidgetStyle style,
+  bool styleChosen = false,
   IqamaOffsets? offsets,
   int hijriAdjust = 0,
   List<ReminderVerse> verses = const [],
@@ -194,6 +202,8 @@ Map<String, Object?> homeWidgetData({
   timeline.sort((a, b) => (a['at']! as int).compareTo(b['at']! as int));
   return {
     'style': style.storageValue,
+    // A season paints the widgets only for a reader who picked no style.
+    'styleChosen': styleChosen,
     'lang': language,
     'place': place,
     'days': dayData,
@@ -307,6 +317,7 @@ class _PrayerWidgetSyncState extends ConsumerState<PrayerWidgetSync> {
     final language = Localizations.localeOf(context).languageCode;
     final accent = Theme.of(context).colorScheme.primary.toARGB32();
     final style = ref.watch(widgetStyleProvider);
+    final styleChosen = ref.read(widgetStyleProvider.notifier).chosen;
     final androidContent = ref.watch(
       appSettingsProvider.select((settings) => settings.androidWidgetContent),
     );
@@ -327,6 +338,7 @@ class _PrayerWidgetSyncState extends ConsumerState<PrayerWidgetSync> {
       language,
       place,
       style,
+      styleChosen,
       edition != null,
       DateTime.now().day,
       jsonEncode(androidContent.snapshot(language)),
@@ -376,6 +388,7 @@ class _PrayerWidgetSyncState extends ConsumerState<PrayerWidgetSync> {
                       language: language,
                       place: place,
                       style: style,
+                      styleChosen: styleChosen,
                       offsets: offsets,
                       androidContent: androidContent,
                       verses: edition == null

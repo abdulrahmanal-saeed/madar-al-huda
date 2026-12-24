@@ -64,7 +64,12 @@ function campaignPayload(PDO $db, array $live, array $campaigns, bool $preview =
     foreach (['campaigns' => $campaigns] + $change + $payload + ['layouts' => screensNone(), 'navigation' => null, 'style' => null, 'words' => null] as $key => $value) if (in_array($key, M3_NEWER_KEYS, true)) $newer[$key] = $value;
     // The theme lives in the part that every build reads.
     $payload = array_replace(array_diff_key($payload, $newer), array_intersect_key($change, ['design' => 1, 'appearance' => 1]));
+    // The icon and the widget look of a campaign leave with it. Turning M7 off drops them all with the next release.
+    $looks = !opsEnabled() ? [] : array_values(array_filter($change[M3_LOOK_KEY] ?? $payload[M3_LOOK_KEY] ?? [], static fn (array $l): bool => in_array($l['campaign'], array_column($campaigns, 'id'), true)));
+    unset($payload[M3_LOOK_KEY]);
+    $newer[M3_LOOK_KEY] = $looks;
     $schema = m3PayloadSchema($newer);
+    if ($looks === []) unset($newer[M3_LOOK_KEY]);
     $payload['features']['flags'] = m3FeatureFlagsForJson($payload['features']['flags'] ?? []);
     // A preview says so inside what is signed; a release never does.
     $payload = ['schemaVersion' => $schema, 'generation' => $preview ? 0 : 1, 'preview' => $preview] + $payload;
@@ -86,6 +91,8 @@ function campaignPlan(PDO $db, string $id, string $target, string $mode, ?int $n
     $others = array_values(array_filter($live['campaigns'], static fn (array $c): bool => $c['id'] !== $id && campaignNext($c['window'], $today) !== null));
     $problems = [];
     $after = null;
+    $lookBefore = $before === null ? LOOK_NONE : lookLive($live['payload'], $id);
+    $look = LOOK_NONE;
     if ($mode === 'withdraw') {
         if ($before === null) throw new InvalidArgumentException(m2L('الحملة ليست عند المستخدمين الآن.', 'Readers do not have this campaign now.'));
         $name = $before['name'];
@@ -95,20 +102,22 @@ function campaignPlan(PDO $db, string $id, string $target, string $mode, ?int $n
         $name = $draft['name'];
         $after = campaignsForRelease($db, [['enabled' => true] + $draft])[0];
         $campaigns = [...$others, $after];
+        $look = lookOf($db, $id);
         if (!$draft['enabled']) $problems[] = m2L('الحملة موقوفة في المسودة. شغّلها أولًا.', 'The campaign is turned off in the draft. Turn it on first.');
-        if ($before !== null && m3CanonicalJson($before) === m3CanonicalJson($after)) $problems[] = m2L('هذه النسخة عند المستخدمين بالفعل.', 'Readers already have this version.');
+        if ($before !== null && m3CanonicalJson($before) === m3CanonicalJson($after) && $look === $lookBefore) $problems[] = m2L('هذه النسخة عند المستخدمين بالفعل.', 'Readers already have this version.');
         $problems = [...$problems, ...array_merge([], ...array_values(campaignProblems($db, $campaigns, $today)))];
         if (count($campaigns) > CAMPAIGN_MAX) $problems[] = m2L('عند المستخدمين 8 حملات. أوقف واحدة أولًا.', 'Readers already have 8 campaigns. Stop one first.');
     }
-    $payload = campaignPayload($db, $live, $campaigns);
+    $change = [M3_LOOK_KEY => [...array_filter($live['payload'][M3_LOOK_KEY] ?? [], static fn (array $l): bool => $l['campaign'] !== $id), ...($look === LOOK_NONE ? [] : [['campaign' => $id] + $look])]];
+    $payload = campaignPayload($db, $live, $campaigns, false, $change);
     try { m3ValidatePayloadForActivation($db, $payload); } catch (InvalidArgumentException $e) { $problems[] = $e->getMessage(); }
     if ($mode === 'publish') array_push($problems, ...m3RouteBuildProblems($payload, campaignTarget($target)[0], (int) ($live['row']['min_app_build'] ?? 0)));
     try { $key = m3ResolveSigner($db)[0]; } catch (Throwable) { $key = ''; $problems[] = m2L('مفتاح التوقيع غير جاهز على الخادم.', 'The signing key is not ready on the server.'); }
-    $parts = ['revision' => ['campaign' => hash('sha256', m3CanonicalJson($after ?? ['id' => $id])), 'mode' => $mode], 'assets' => array_map(static fn (array $p): array => [$p['campaign'], $p['place'], $p['ref']['sha256'] ?? $p['ref']['asset']], campaignPictures($campaigns)),
+    $parts = ['revision' => ['campaign' => hash('sha256', m3CanonicalJson($after ?? ['id' => $id])), 'mode' => $mode] + ($look === LOOK_NONE ? [] : ['look' => $look]), 'assets' => array_map(static fn (array $p): array => [$p['campaign'], $p['place'], $p['ref']['sha256'] ?? $p['ref']['asset']], campaignPictures($campaigns)),
         'dependencies' => ['others' => array_column($others, 'id'), 'key' => $key], 'liveBase' => $live['row'] === null ? 'none' : (string) $live['row']['manifest_sha256'],
         'renderer' => ['id' => CAMPAIGN_RENDERER, 'visualChange' => $mode !== 'withdraw'],
         'audience' => ['target' => $target, 'readers' => ['newer-app'], 'locales' => ['ar', 'en']], 'schedule' => ($after ?? $before)['window']];
-    return ['id' => $id, 'name' => $name, 'target' => $target, 'mode' => $mode, 'before' => $before, 'after' => $after, 'others' => $others, 'campaigns' => $campaigns, 'live' => $live, 'payload' => $payload, 'change' => [], 'domain' => CAMPAIGN_DOMAIN,
+    return ['id' => $id, 'name' => $name, 'target' => $target, 'mode' => $mode, 'before' => $before, 'after' => $after, 'others' => $others, 'campaigns' => $campaigns, 'live' => $live, 'payload' => $payload, 'change' => $change, 'looks' => ['before' => $lookBefore, 'after' => $look], 'domain' => CAMPAIGN_DOMAIN,
         'problems' => array_values(array_unique($problems)), 'parts' => $parts, 'subject' => "{$target}:{$id}"];
 }
 
@@ -193,12 +202,14 @@ function campaignConfirm(PDO $db, array $user, string $id, string $target, strin
 // ---- The draft ------------------------------------------------------------------------------------------------------------------------------
 
 /** Changes the campaigns of the draft and nothing else in it. [$revision] is the draft the owner was looking at. */
-function campaignEdit(PDO $db, array $user, int $revision, string $reason, callable $work): array
+function campaignEdit(PDO $db, array $user, int $revision, string $reason, callable $work, ?callable $with = null): array
 {
     m3AssertAllowed($user, 'm3_draft_save');
-    return m3MutateDraft($db, $user, static function (array $body) use ($db, $revision, $work): array {
+    return m3MutateDraft($db, $user, static function (array $body) use ($db, $revision, $work, $with): array {
         if (m3Draft($db)['revision'] !== $revision) throw new InvalidArgumentException(m2L('تغيّرت المسودة منذ فتحت الصفحة. راجعها ثم أعد الحفظ.', 'The draft changed since you opened the page. Look again, then save.'));
         $body['campaigns'] = array_values($work($body['campaigns'] ?? []));
+        // Inside the same transaction: the draft and what goes with it are kept together or not at all.
+        if ($with !== null) $with();
         return $body;
     }, $reason);
 }
@@ -218,7 +229,7 @@ function campaignCopy(PDO $db, array $user, int $revision, string $id): string
         // Off until its dates or its priority are changed: two equal copies would show on the same days.
         $new = ['id' => $c['template'] . '-' . bin2hex(random_bytes(4)), 'enabled' => false, 'name' => ['ar' => mb_strimwidth($c['name']['ar'], 0, 50) . ' (نسخة)', 'en' => mb_strimwidth($c['name']['en'], 0, 100) . ' (copy)']] + $c;
         return [...$all, $new];
-    });
+    }, static function () use ($db, $user, $id, &$new): void { if (($look = lookOf($db, $id)) !== LOOK_NONE) lookKeep($db, $user, $new['id'], $look); });
     return $new['id'];
 }
 
@@ -232,12 +243,12 @@ function campaignRemove(PDO $db, array $user, int $revision, string $id): void
     });
 }
 
-function campaignSave(PDO $db, array $user, int $revision, array $campaign): void
+function campaignSave(PDO $db, array $user, int $revision, array $campaign, ?array $look = null): void
 {
     campaignEdit($db, $user, $revision, 'campaign save', static function (array $all) use ($campaign): array {
         campaignFind(['campaigns' => $all], (string) ($campaign['id'] ?? ''));
         return array_map(static fn (array $c): array => $c['id'] === $campaign['id'] ? $campaign : $c, $all);
-    });
+    }, $look === null ? null : static fn () => lookKeep($db, $user, (string) $campaign['id'], $look));
 }
 
 require_once __DIR__ . '/screen-release.php';

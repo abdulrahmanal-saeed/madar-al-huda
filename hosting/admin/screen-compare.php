@@ -204,12 +204,13 @@ function screenReaderSees(array $payload, string $reader): array
         if (in_array($key, ['navigation', 'style', 'words'], true)) $path = $key;
         $out['ignored'][$path] = $path;
     }
+    if (SCREEN_READERS[$reader]['schema'] < 3) foreach ($payload[M3_LOOK_KEY] ?? [] as $k => $v) $out['ignored'][] = M3_LOOK_KEY . "[$k]";
     $out['ignored'] = array_values($out['ignored']);
     $walk = static function (mixed $v, string $path) use (&$walk, &$out, $reader): void {
         if (is_string($v) && (M3_ROUTES_SINCE[$v] ?? 0) > (int) $reader) $out['refused'][] = ['path' => $path, 'route' => $v, 'since' => M3_ROUTES_SINCE[$v]];
         if (is_array($v)) foreach ($v as $k => $i) $walk($i, is_int($k) ? "{$path}[$k]" : ltrim("$path.$k", '.'));
     };
-    $walk(array_diff_key($payload, array_flip(array_diff(M3_NEWER_KEYS, $kept))), '');
+    $walk(array_diff_key($payload, array_flip([...array_diff(M3_NEWER_KEYS, $kept), M3_LOOK_KEY])), '');
     return $out;
 }
 
@@ -217,7 +218,7 @@ function screenReaderSees(array $payload, string $reader): array
 function screenReaderPayload(array $payload, array $before, string $reader): array
 {
     if (screenReaderSees($payload, $reader)['refused'] !== []) $payload = $before;
-    return SCREEN_READERS[$reader]['schema'] >= 2 ? $payload : m3PayloadForOlder($payload);
+    return SCREEN_READERS[$reader]['schema'] >= 2 ? m3PayloadForOlder($payload, 2) : m3PayloadForOlder($payload);
 }
 
 // ---- The comparison -------------------------------------------------------------------------------------------------------------------------

@@ -322,6 +322,14 @@ if (($_GET['section'] ?? '') === 'media_center' && is_string($_GET['file'] ?? nu
     m1AdminDownloadAuthorized($db, 'media_file', 'media_center');
     mediaServe($db, $_GET['file'], (int) (is_string($_GET['v'] ?? null) ? $_GET['v'] : ''), isset($_GET['download']));
 }
+// M7-07: a small drawing of an icon or a widget look, for the campaign page.
+if (is_string($_GET['look_art'] ?? null)) {
+    $png = $active && $user !== null && ($user['role'] ?? null) === 'owner' && opsEnabled() ? lookArt($_GET['look_art']) : null;
+    if ($png === null) { http_response_code(404); exit; }
+    header('Content-Type: image/png');
+    header('Cache-Control: private, max-age=86400');
+    exit($png);
+}
 // M6: a page of the website drawn from a draft, for the owner who opened the preview.
 if (is_string($_GET['site_view'] ?? null)) {
     if (!$active || $user === null || ($user['role'] ?? null) !== 'owner') { http_response_code(403); exit; }

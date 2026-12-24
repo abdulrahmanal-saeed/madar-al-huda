@@ -240,7 +240,7 @@ void main() {
         expect(uri.queryParameters['platform'], 'android');
         expect(uri.queryParameters['renderer'], 'flutter');
         expect(uri.queryParameters['build'], '3');
-        expect(uri.queryParameters['schema'], '2');
+        expect(uri.queryParameters['schema'], '3');
         return response;
       },
     );

@@ -45,6 +45,11 @@
         android:layout_width="match_parent" android:layout_height="7dp"
         android:indeterminate="false" android:max="1000"
         android:progressDrawable="@drawable/widget_progress_violet" android:visibility="gone" />
+    <ProgressBar android:id="@+id/w_progress_season"
+        style="?android:attr/progressBarStyleHorizontal"
+        android:layout_width="match_parent" android:layout_height="7dp"
+        android:indeterminate="false" android:max="1000"
+        android:progressDrawable="@drawable/widget_progress_season" android:visibility="gone" />
     <FrameLayout android:layout_width="1dp" android:layout_height="0dp" android:layout_weight="1" />
     <LinearLayout android:id="@+id/w_grid"
         android:layout_width="match_parent" android:layout_height="wrap_content"

@@ -12,14 +12,18 @@ import 'm3_design.dart';
 import 'm3_layout.dart';
 import 'm3_parse.dart';
 import 'm3_style.dart';
+import 'season_look.dart';
 
 /// The newest configuration this build reads. Schema 2 (M5) adds campaigns,
-/// screens and tabs; schema 1 stays readable, so a release without them serves
+/// screens and tabs, schema 3 (M7) the launcher icon and widget look of a
+/// campaign; the older ones stay readable, so a release without them serves
 /// every build.
-const m3SchemaVersion = 2;
+const m3SchemaVersion = 3;
 const m3Renderer = 'flutter';
 
 const m3SupportedCapabilities = {
+  'config-v3',
+  'season-looks-v1',
   'config-v2',
   'campaigns-v1',
   'layouts-v1',
@@ -1326,6 +1330,7 @@ class M3RuntimeConfig {
     this.navigation,
     this.style = const M3Style(),
     this.words = const {},
+    this.looks = const {},
   });
 
   final int generation;
@@ -1348,6 +1353,9 @@ class M3RuntimeConfig {
   final M3Style style;
   final Map<AppWord, Map<String, String>> words;
 
+  /// The launcher icon and widget look of a campaign, by its id (M7-07).
+  final Map<String, SeasonLook> looks;
+
   /// This configuration with an open campaign laid over it: its pictures in the
   /// ordinary slots and its own order of Home, if it has one.
   M3RuntimeConfig withCampaign({
@@ -1367,6 +1375,7 @@ class M3RuntimeConfig {
     navigation: navigation,
     style: style,
     words: words,
+    looks: looks,
   );
 
   static M3RuntimeConfig? _bundled;
@@ -1430,6 +1439,12 @@ class M3RuntimeConfig {
     required DateTime now,
   }) {
     final schema = payload['schemaVersion'];
+    if (schema is! int ||
+        schema < 1 ||
+        schema > m3SchemaVersion ||
+        payload['kind'] != 'madar-config') {
+      throw const FormatException('Unsupported configuration payload schema');
+    }
     m3ExactKeys(payload, {
       'schemaVersion',
       'kind',
@@ -1442,17 +1457,15 @@ class M3RuntimeConfig {
       'updatePolicy',
       'search',
       'rollout',
-      if (schema == 2) ...[
+      if (schema >= 2) ...[
         'campaigns',
         'layouts',
         'navigation',
         'style',
         'words',
       ],
+      if (schema >= 3) 'looks',
     }, 'Payload');
-    if ((schema != 1 && schema != 2) || payload['kind'] != 'madar-config') {
-      throw const FormatException('Unsupported configuration payload schema');
-    }
     final generation = m3IntRange(
       payload['generation'],
       0,
@@ -1476,19 +1489,20 @@ class M3RuntimeConfig {
       updatePolicy: updatePolicy,
       search: search,
       rollout: rollout,
-      campaigns: schema == 2
+      campaigns: schema >= 2
           ? M3Campaign.parseAll(payload['campaigns'], pictures)
           : const [],
-      layouts: schema == 2
+      layouts: schema >= 2
           ? m3ParseLayouts(payload['layouts'], pictures)
           : const {},
-      navigation: schema == 2
+      navigation: schema >= 2
           ? M3Navigation.parse(payload['navigation'])
           : null,
-      style: schema == 2
+      style: schema >= 2
           ? M3Style.parse(payload['style'], pictures)
           : const M3Style(),
-      words: schema == 2 ? m3ParseWords(payload['words']) : const {},
+      words: schema >= 2 ? m3ParseWords(payload['words']) : const {},
+      looks: schema >= 3 ? m3ParseLooks(payload['looks']) : const {},
     );
   }
 
@@ -1642,8 +1656,8 @@ abstract final class M3EnvelopeVerifier {
             'algorithm',
           };
     m3ExactKeys(manifest, manifestKeys, 'Manifest');
-    if ((manifest['schemaVersion'] != 1 && manifest['schemaVersion'] != 2) ||
-        manifest['schemaVersion'] != payload['schemaVersion'] ||
+    // The payload below says which schemas this build reads.
+    if (manifest['schemaVersion'] != payload['schemaVersion'] ||
         manifest['kind'] != 'madar-config-manifest') {
       throw const FormatException('Unsupported manifest schema');
     }

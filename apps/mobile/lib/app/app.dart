@@ -38,6 +38,7 @@ import 'app_router.dart';
 import 'deep_links.dart';
 import 'first_run.dart';
 import 'preview_asks.dart';
+import 'season_look_sync.dart';
 import 'season_view.dart';
 import 'startup_splash.dart';
 
@@ -163,14 +164,16 @@ class _MadarAppState extends ConsumerState<MadarApp> {
             child: AccountSyncRunner(
               child: ReminderSync(
                 child: FajrAlarmSync(
-                  child: PrayerWidgetSync(
-                    child: MushafAutoDownload(
-                      child: HadithAutoDownload(
-                        child: TafsirAutoDownload(
-                          child: LibraryTextsSync(
-                            child: AcademyWarmUp(
-                              child: RecitationMemory(
-                                child: DownloadNoticeSync(child: content),
+                  child: SeasonLookSync(
+                    child: PrayerWidgetSync(
+                      child: MushafAutoDownload(
+                        child: HadithAutoDownload(
+                          child: TafsirAutoDownload(
+                            child: LibraryTextsSync(
+                              child: AcademyWarmUp(
+                                child: RecitationMemory(
+                                  child: DownloadNoticeSync(child: content),
+                                ),
                               ),
                             ),
                           ),

@@ -23,7 +23,23 @@ import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodChannel
 
-class MainActivity : AudioServiceActivity() {
+/**
+ * The app's one screen. Phones know its launcher entry by the older name `.MainActivity`, now an alias in the manifest: the icon of a
+ * season is another alias (SeasonLooks.kt), and this activity stays what links, notices and widgets open.
+ */
+class MadarActivity : AudioServiceActivity() {
+    companion object {
+        /** Whether the app is on screen; the launcher icon never changes then. */
+        var visible = false
+            private set
+    }
+
+    override fun onStart() {
+        super.onStart()
+        visible = true
+        SeasonLooks.returned()
+    }
+
     private val compass by lazy { CompassStream() }
     private val pilotAudio by lazy { PilotAudioRecorder(this) }
     private var bookPages: BookPages? = null
@@ -36,6 +52,8 @@ class MainActivity : AudioServiceActivity() {
         adhanPreview?.release()
         adhanPreview = null
         super.onStop()
+        visible = false
+        SeasonLooks.left(this)
     }
 
     override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean {
@@ -263,6 +281,11 @@ class MainActivity : AudioServiceActivity() {
             }
         }
         MethodChannel(messenger, "madar/pilot_audio").setMethodCallHandler(pilotAudio)
+        MethodChannel(messenger, "madar/season_look").setMethodCallHandler { call, result ->
+            if (call.method != "plan") return@setMethodCallHandler result.notImplemented()
+            SeasonLooks.plan(applicationContext, call.arguments<List<Map<String, Any?>>>() ?: emptyList())
+            result.success(null)
+        }
         bookPages = BookPages(applicationContext).also {
             MethodChannel(messenger, "madar/books").setMethodCallHandler(it)
         }
@@ -363,6 +386,7 @@ class MainActivity : AudioServiceActivity() {
         MethodChannel(messenger, "madar/share").setMethodCallHandler(null)
         MethodChannel(messenger, "madar/storage").setMethodCallHandler(null)
         MethodChannel(messenger, "madar/books").setMethodCallHandler(null)
+        MethodChannel(messenger, "madar/season_look").setMethodCallHandler(null)
         bookPages?.dispose()
         bookPages = null
         MethodChannel(messenger, "madar/updates").setMethodCallHandler(null)

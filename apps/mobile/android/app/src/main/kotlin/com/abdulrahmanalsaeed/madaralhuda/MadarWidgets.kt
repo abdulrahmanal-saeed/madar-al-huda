@@ -28,7 +28,11 @@ import java.util.TimeZone
  * one, the day to show and the verse of the day.
  */
 internal class WidgetModel(private val json: JSONObject, val now: Long) {
-    val violet = json.optString("style", "violet") == "violet"
+    private val violet = json.optString("style", "violet") == "violet"
+
+    /** Whether the reader picked the style themselves; a season then leaves it alone. */
+    val chosen = json.optBoolean("styleChosen")
+    val style = if (violet) WidgetStyle.VIOLET else WidgetStyle.ADAPTIVE
     val arabic = json.optString("lang", "ar") == "ar"
     val place: String = json.optString("place")
     private val days = json.optJSONArray("days").objects()
@@ -80,45 +84,74 @@ internal class WidgetModel(private val json: JSONObject, val now: Long) {
     }
 }
 
+/** The card of a widget: the brand violet, the phone's own light and dark, or a season (design/brand/season_looks.py). */
+internal enum class WidgetStyle(val background: Int, val muted: Int, val seasonal: Boolean = false) {
+    ADAPTIVE(0, 0),
+    VIOLET(R.drawable.widget_bg_violet, R.color.widget_violet_muted),
+    RAMADAN(R.drawable.widget_bg_ramadan, R.color.widget_ramadan_muted, true),
+    EID(R.drawable.widget_bg_eid, R.color.widget_eid_muted, true),
+    HAJJ(R.drawable.widget_bg_hajj, R.color.widget_hajj_muted, true);
+
+    companion object {
+        fun season(name: String?): WidgetStyle? = entries.firstOrNull { it.seasonal && it.name.lowercase(Locale.ROOT) == name }
+    }
+}
+
 /**
  * Colours for one widget. The layouts use the system-following colours
  * (light and dark resources), so a phone switching to dark mode recolours
- * them at once; the violet style is painted over them here.
+ * them at once; the violet style and those of the seasons are painted over
+ * them here, on dark cards of their own.
  */
-internal class WidgetSkin(private val context: Context, private val violet: Boolean) {
+internal class WidgetSkin(private val context: Context, private val style: WidgetStyle) {
+    /** Painted by us: not the phone's own colours. */
+    val painted = style != WidgetStyle.ADAPTIVE
     private fun color(id: Int) = context.getColor(id)
 
     fun ink(views: RemoteViews, vararg ids: Int) = paint(views, R.color.widget_violet_ink, ids)
-    fun muted(views: RemoteViews, vararg ids: Int) = paint(views, R.color.widget_violet_muted, ids)
-    fun accent(views: RemoteViews, vararg ids: Int) = paint(views, R.color.widget_violet_accent, ids)
+    fun muted(views: RemoteViews, vararg ids: Int) = paint(views, style.muted, ids)
+    fun accent(views: RemoteViews, vararg ids: Int) =
+        paint(views, if (style.seasonal) R.color.widget_season_accent else R.color.widget_violet_accent, ids)
 
     private fun paint(views: RemoteViews, violetColor: Int, ids: IntArray) {
-        if (violet) ids.forEach { views.setTextColor(it, color(violetColor)) }
+        if (painted) ids.forEach { views.setTextColor(it, color(violetColor)) }
     }
 
+    fun card(views: RemoteViews, id: Int) = background(views, id, style.background)
+
     fun background(views: RemoteViews, id: Int, violetRes: Int) {
-        if (violet) views.setInt(id, "setBackgroundResource", violetRes)
+        if (painted) views.setInt(id, "setBackgroundResource", violetRes)
     }
 
     fun icon(views: RemoteViews, id: Int, muted: Boolean = false) {
-        if (violet) {
+        if (painted) {
             views.setInt(id, "setColorFilter",
-                color(if (muted) R.color.widget_violet_muted else R.color.widget_violet_ink))
+                color(if (muted) style.muted else R.color.widget_violet_ink))
         }
     }
 
-    /** Shows the bar drawn for this style and sets both to [value]. */
-    fun bar(views: RemoteViews, plain: Int, violetBar: Int, value: Int) {
-        views.setViewVisibility(plain, if (violet) View.GONE else View.VISIBLE)
-        views.setViewVisibility(violetBar, if (violet) View.VISIBLE else View.GONE)
-        views.setProgressBar(plain, 1000, value, false)
-        views.setProgressBar(violetBar, 1000, value, false)
+    /** Shows the bar drawn for this style and sets all three to [value]. */
+    fun bar(views: RemoteViews, plain: Int, violetBar: Int, seasonBar: Int, value: Int) {
+        val shown = if (style.seasonal) seasonBar else if (painted) violetBar else plain
+        for (bar in intArrayOf(plain, violetBar, seasonBar)) {
+            views.setViewVisibility(bar, if (bar == shown) View.VISIBLE else View.GONE)
+            views.setProgressBar(bar, 1000, value, false)
+        }
+    }
+
+    fun active(views: RemoteViews, id: Int) = views.setInt(id, "setBackgroundResource",
+        if (style.seasonal) R.drawable.widget_active_season else if (painted) R.drawable.widget_active_violet else R.drawable.widget_active)
+
+    fun tag(views: RemoteViews, id: Int) {
+        if (!painted) return
+        views.setInt(id, "setBackgroundResource", if (style.seasonal) R.drawable.widget_tag_season else R.drawable.widget_tag_violet)
+        views.setTextColor(id, color(if (style.seasonal) R.color.widget_season_tag_ink else R.color.widget_violet_tag_ink))
     }
 
     /** Text on the coming prayer's cell, light or dark with the phone. */
     fun activeText(views: RemoteViews, vararg ids: Int) {
-        val light = color(R.color.widget_violet_active_ink).takeIf { violet } ?: 0xFFFFFFFF.toInt()
-        val dark = color(R.color.widget_violet_active_ink)
+        val dark = color(if (style.seasonal) R.color.widget_season_active_ink else R.color.widget_violet_active_ink)
+        val light = dark.takeIf { painted } ?: 0xFFFFFFFF.toInt()
         ids.forEach { id ->
             if (Build.VERSION.SDK_INT >= 31) {
                 views.setColorInt(id, "setTextColor", light, dark)
@@ -255,20 +288,21 @@ abstract class MadarWidget : HomeWidgetProvider() {
         data: SharedPreferences,
     ) {
         val model = MadarWidgets.model(data)
-        val skin = WidgetSkin(context, model?.violet ?: true)
+        val season = WidgetStyle.season(SeasonLooks.widgets(context, model?.chosen == true))
+        val skin = WidgetSkin(context, season ?: model?.style ?: WidgetStyle.VIOLET)
         for (id in ids) {
             val views = RemoteViews(context.packageName, layout)
             views.setInt(R.id.w_root, "setLayoutDirection",
                 if (model?.arabic != false) View.LAYOUT_DIRECTION_RTL else View.LAYOUT_DIRECTION_LTR)
-            skin.background(views, R.id.w_root, R.drawable.widget_bg_violet)
+            skin.card(views, R.id.w_root)
             fill(context, views, model, skin, manager.getAppWidgetOptions(id))
             manager.updateAppWidget(id, views)
         }
     }
 
-    internal fun logo(views: RemoteViews, skin: WidgetSkin, model: WidgetModel?) {
+    internal fun logo(views: RemoteViews, skin: WidgetSkin) {
         skin.background(views, R.id.w_logo_chip, R.drawable.widget_chip_violet)
-        if (model?.violet != false) views.setImageViewResource(R.id.w_logo, R.drawable.widget_logo_on_dark)
+        if (skin.painted) views.setImageViewResource(R.id.w_logo, R.drawable.widget_logo_on_dark)
     }
 
     /** Counts down to [at] without waking the app. */
@@ -290,8 +324,7 @@ abstract class MadarWidget : HomeWidgetProvider() {
             views.setTextViewText(names[i], prayer?.optString("name").orEmpty())
             views.setTextViewText(times[i], prayer?.optString("time").orEmpty())
             if (i == model.highlight) {
-                views.setInt(cells[i], "setBackgroundResource",
-                    if (model.violet) R.drawable.widget_active_violet else R.drawable.widget_active)
+                skin.active(views, cells[i])
                 skin.activeText(views, names[i], times[i])
             } else {
                 skin.background(views, cells[i], R.drawable.widget_cell_violet)
@@ -308,7 +341,7 @@ class NextPrayerWidget : MadarWidget() {
     override val layout = R.layout.next_prayer_widget
 
     override fun fill(context: Context, views: RemoteViews, model: WidgetModel?, skin: WidgetSkin, options: Bundle) {
-        logo(views, skin, model)
+        logo(views, skin)
         skin.muted(views, R.id.w_meta, R.id.w_last, R.id.w_next)
         skin.ink(views, R.id.w_countdown)
         val next = model?.next
@@ -324,7 +357,7 @@ class NextPrayerWidget : MadarWidget() {
         // Narrow placements keep the countdown and drop the bar.
         val wide = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 250) >= 220
         views.setViewVisibility(R.id.w_progress_column, if (wide && model.last != null) View.VISIBLE else View.GONE)
-        skin.bar(views, R.id.w_progress, R.id.w_progress_violet, model.progress)
+        skin.bar(views, R.id.w_progress, R.id.w_progress_violet, R.id.w_progress_season, model.progress)
         val last = model.last
         views.setTextViewText(R.id.w_last, if (last == null) "" else "${last.optString("label")} ${last.optString("time")}")
         views.setTextViewText(R.id.w_next, "${next.optString("label")} ${next.optString("time")}")
@@ -336,7 +369,7 @@ class PrayerTimesWidget : MadarWidget() {
     override val layout = R.layout.prayer_times_widget
 
     override fun fill(context: Context, views: RemoteViews, model: WidgetModel?, skin: WidgetSkin, options: Bundle) {
-        logo(views, skin, model)
+        logo(views, skin)
         skin.muted(views, R.id.w_date, R.id.w_place)
         skin.ink(views, R.id.w_prayer)
         skin.accent(views, R.id.w_countdown)
@@ -351,7 +384,7 @@ class PrayerTimesWidget : MadarWidget() {
         views.setTextViewText(R.id.w_date, model.today?.optString("date").orEmpty())
         views.setTextViewText(R.id.w_prayer, next.optString("label"))
         countdown(views, R.id.w_countdown, next.optLong("at"), model.now)
-        skin.bar(views, R.id.w_progress, R.id.w_progress_violet, model.progress)
+        skin.bar(views, R.id.w_progress, R.id.w_progress_violet, R.id.w_progress_season, model.progress)
         grid(context, views, model, skin)
         views.setTextViewText(R.id.w_place, model.place)
     }
@@ -362,7 +395,7 @@ class MadarLargeWidget : MadarWidget() {
     override val layout = R.layout.madar_large_widget
 
     override fun fill(context: Context, views: RemoteViews, model: WidgetModel?, skin: WidgetSkin, options: Bundle) {
-        logo(views, skin, model)
+        logo(views, skin)
         skin.muted(views, R.id.w_date, R.id.w_next_meta, R.id.w_of_time, R.id.w_verse_title,
             R.id.w_short_label_mushaf, R.id.w_short_label_qibla, R.id.w_short_label_adhkar, R.id.w_short_label_academy)
         skin.ink(views, R.id.w_place, R.id.w_prayer, R.id.w_percent, R.id.w_verse)
@@ -384,11 +417,7 @@ class MadarLargeWidget : MadarWidget() {
             views.setOnClickPendingIntent(button, MadarWidgets.open(context, model?.route(key).orEmpty()))
         }
         views.setOnClickPendingIntent(R.id.w_root, MadarWidgets.open(context, model?.route("times").orEmpty()))
-        val ring = model?.progress ?: 0
-        views.setViewVisibility(R.id.w_ring, if (model?.violet != false) View.GONE else View.VISIBLE)
-        views.setViewVisibility(R.id.w_ring_violet, if (model?.violet != false) View.VISIBLE else View.GONE)
-        views.setProgressBar(R.id.w_ring, 1000, ring, false)
-        views.setProgressBar(R.id.w_ring_violet, 1000, ring, false)
+        skin.bar(views, R.id.w_ring, R.id.w_ring_violet, R.id.w_ring_season, model?.progress ?: 0)
         val next = model?.next
         if (model == null || next == null) {
             views.setTextViewText(R.id.w_prayer, context.getString(R.string.widget_open_app))
@@ -425,10 +454,7 @@ class AyahWidget : MadarWidget() {
         skin.muted(views, R.id.w_hint)
         skin.icon(views, R.id.w_book)
         skin.icon(views, R.id.w_share, muted = true)
-        if (model?.violet != false) {
-            views.setInt(R.id.w_tag, "setBackgroundResource", R.drawable.widget_tag_violet)
-            views.setTextColor(R.id.w_tag, context.getColor(R.color.widget_violet_tag_ink))
-        }
+        skin.tag(views, R.id.w_tag)
         val featured = model?.featured
         val item = featured ?: model?.verse
         if (model == null || item == null) {

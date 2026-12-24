@@ -10,6 +10,7 @@ import 'package:path_provider/path_provider.dart';
 
 import 'app/app.dart';
 import 'app/first_run.dart';
+import 'app/season_look_sync.dart';
 import 'core/audio/audio_handler.dart';
 import 'core/audio/audio_playback.dart';
 import 'core/auth/google_account.dart';
@@ -115,6 +116,8 @@ Future<void> runMadar({List<Override> overrides = const []}) async {
           fajrAlarmDeviceProvider.overrideWithValue(const PhoneFajrAlarm()),
         if (defaultTargetPlatform == TargetPlatform.android)
           prayerWidgetProvider.overrideWithValue(HomePrayerWidget()),
+        if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android)
+          seasonLookTargetProvider.overrideWithValue(const PhoneSeasonLooks()),
         if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android)
           downloadNoticesProvider.overrideWithValue(
             const AndroidDownloadNotices(),

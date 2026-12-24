@@ -36,7 +36,7 @@ function campaignAction(PDO $db, array $user, string $action): array
             campaignRemove($db, $user, $draft(), $id);
             return ['notice' => m2L('خرجت الحملة من المسودة.', 'The campaign left the draft.')];
         case 'cmp_save':
-            campaignSave($db, $user, $draft(), campaignPosted($db, campaignFind(m3Draft($db)['body'], $id)));
+            campaignSave($db, $user, $draft(), campaignPosted($db, campaignFind(m3Draft($db)['body'], $id)), opsEnabled() ? ['icon' => field('look_icon'), 'widgets' => field('look_widgets')] : null);
             return ['notice' => m2L('حُفظت المسودة. لم يصل شيء للمستخدمين.', 'Draft saved. Nothing reached readers.'), 'to' => ['id' => $id]];
         case 'cmp_look':
             $_SESSION['cmp_look'] = ['id' => $id, 'target' => $target, 'token' => campaignPreviewToken($db, $user, $id, $target)];
@@ -186,7 +186,7 @@ function campaignCalendarView(PDO $db, string $target, string $today): void
 }
 
 /** One campaign in words, as readers would have it. */
-function campaignFactsView(?array $c, string $today): void
+function campaignFactsView(?array $c, string $today, ?array $look = null): void
 {
     if ($c === null) { ?><p class="muted"><?= e(m2L('لا توجد هذه الحملة عند المستخدمين.', 'Readers do not have this campaign.')) ?></p><?php return; }
     ?><ul class="cmp-facts">
@@ -197,6 +197,7 @@ function campaignFactsView(?array $c, string $today): void
       <li><strong><?= e(m2L('الصور', 'Pictures')) ?></strong> <?= e((string) count(campaignPictures([$c]))) ?></li>
       <?php foreach ($c['banners'] as $b): ?><li><strong><?= e(m2L('بنر', 'Banner')) ?></strong> <bdi lang="ar"><?= e($b['title']['ar']) ?></bdi> · <bdi lang="en"><?= e($b['title']['en']) ?></bdi> ← <bdi class="media-key"><?= e($b['route']) ?></bdi></li><?php endforeach; ?>
       <?php if ($c['layout'] !== null): ?><li><strong><?= e(m2L('الرئيسية أثناءها', 'Home during it')) ?></strong> <?= e(screenWords($c['layout'])) ?></li><?php endif; ?>
+      <?php if ($look !== null) lookFactsView($look); ?>
     </ul><?php
 }
 
@@ -208,13 +209,14 @@ function campaignConfirmView(PDO $db, array $p, string $today): void
       <h2><?= e($stop ? m2L('إيقاف', 'Stop') : m2L('اعتماد', 'Approve')) ?>: <bdi><?= e(m2L(...array_values($p['name']))) ?></bdi></h2>
       <p><?= e(campaignTargetName($p['target'])) ?></p>
       <div class="media-compare">
-        <div><h3><?= e(m2L('عند المستخدمين الآن', 'Readers have now')) ?></h3><?php campaignFactsView($p['before'], $today); ?></div>
-        <div><h3><?= e($stop ? m2L('بعد الإيقاف', 'After stopping') : m2L('بعد الاعتماد', 'After approval')) ?></h3><?php campaignFactsView($p['after'], $today); ?></div>
+        <div><h3><?= e(m2L('عند المستخدمين الآن', 'Readers have now')) ?></h3><?php campaignFactsView($p['before'], $today, opsEnabled() ? $p['looks']['before'] : null); ?></div>
+        <div><h3><?= e($stop ? m2L('بعد الإيقاف', 'After stopping') : m2L('بعد الاعتماد', 'After approval')) ?></h3><?php campaignFactsView($p['after'], $today, opsEnabled() ? $p['looks']['after'] : null); ?></div>
       </div>
       <p class="muted"><?= e($stop ? m2L('يخرج إصدار موقّع بدون هذه الحملة وحدها. الجهاز المقفول أو بلا إنترنت يوقفها عند أول اتصال.', 'A signed release goes out without this one campaign. A device that is off or offline drops it at its next connection.')
           : m2L('يخرج إصدار موقّع فيه ما عند المستخدمين الآن مع هذه الحملة وحدها. باقي تعديلات المسودة لا تخرج معها. يحتاج التطبيق نسخة 7 أو أحدث؛ النسخ الأقدم تبقى على مواسمها المدمجة.', 'A signed release goes out with what readers have now plus this one campaign. Nothing else of the draft goes with it. It needs app build 7 or later; older builds keep their built-in seasons.')) ?></p>
       <?php if ($p['others'] !== []): ?><p><?= e(m2L('تبقى معها: ', 'These stay: ')) ?><?= e(implode('، ', array_map(static fn (array $c): string => m2L(...array_values($c['name'])), $p['others']))) ?></p><?php endif; ?>
       <?php if (!$stop) campaignOlderView($db, $p['after']['window'], $p['target'], $today); ?>
+      <?php lookWarningView($p['looks']['before'], $p['looks']['after']); ?>
       <?php if ($p['problems'] !== []): ?><div class="alert warn" role="alert"><strong><?= e(m2L('لا يمكن التنفيذ:', 'It cannot be done:')) ?></strong><ul><?php foreach ($p['problems'] as $why): ?><li><?= e($why) ?></li><?php endforeach; ?></ul></div>
       <?php elseif ($p['confirmation'] === null): ?><p class="alert warn" role="alert"><?= e(m2L('افتح المعاينة الخاصة لهذه النسخة أولًا، ثم ارجع واعتمدها. أي تعديل بعد المعاينة يحتاج معاينة جديدة.', 'Open the private preview of this version first, then come back and approve it. Any later edit needs a new preview.')) ?></p>
       <?php else: ?><form method="post" class="row" action="<?= e(campaignLink(['id' => $p['id'], 'target' => $p['target']])) ?>"><?php controls($stop ? 'cmp_stop' : 'cmp_approve'); ?><input type="hidden" name="id" value="<?= e($p['id']) ?>"><input type="hidden" name="target" value="<?= e($p['target']) ?>"><input type="hidden" name="m4_token" value="<?= e($p['confirmation']['token']) ?>">
@@ -286,6 +288,7 @@ function campaignEditorView(PDO $db, array $c, array $body, int $revision): void
           <label><?= e(m2L('يبدأ من', 'Starts from')) ?> <select name="look"><?php foreach (CAMPAIGN_LOOK_NAMES as $id => $n): ?><option value="<?= e($id) ?>" <?= $c['look'] === $id ? 'selected' : '' ?>><?= e(m2L(...$n)) ?></option><?php endforeach; ?></select> <small><?= e(m2L('ما تتركه فارغًا بالأسفل يأتي من هنا', 'Whatever you leave empty below comes from here')) ?></small></label>
           <label><?= e(m2L('الألوان', 'Colours')) ?> <select name="pair"><option value=""><?= e(m2L('ألوان المظهر نفسه', 'The colours of that look')) ?></option><?php foreach (m3PairList($db) as $p): ?><option value="<?= e($p['id']) ?>" <?= $c['pairId'] === $p['id'] ? 'selected' : '' ?>><?= e(m2L($p['name_ar'], $p['name_en'])) ?></option><?php endforeach; ?></select> <small><?= e(m2L('زوج فاتح وداكن من استوديو التصميم', 'A light and dark pair from the design studio')) ?></small></label>
           <?php $both('greeting_%s', m2L('التحية أعلى الرئيسية', 'Greeting on Home'), $c['greeting'], 60); ?></fieldset>
+        <?php lookEditorView($db, $c['id']); ?>
         <fieldset class="pub-form"><legend><?= e(m2L('الصور', 'Pictures')) ?></legend>
           <?php foreach (CAMPAIGN_SLOTS as $slot): ?><label><?= e(campaignPlaceName($slot)) ?> <?php campaignPictureSelect("art[$slot]", $c['artwork'][$slot], $choices, m2L('من المظهر', 'From the look')); ?></label><?php endforeach; ?>
           <p class="muted"><?= e(m2L('ارفع الصور من', 'Upload pictures in the')) ?> <a href="./?section=media_center"><?= e(m2L('مركز الوسائط', 'media centre')) ?></a>. <?= e(m2L('الحد 2 ميجابايت للصورة. الصورة المختارة تأخذ عنوانًا عامًا ثابتًا عند الحفظ.', 'Up to 2 MB each. A chosen picture gets a fixed public address when you save.')) ?></p></fieldset>

@@ -158,7 +158,7 @@ internal object WorshipAlarms {
     internal fun open(context: Context, route: String, request: Int): PendingIntent {
         val uri = Uri.parse("https://quran.abdulrahmanalsaeed.com/app" + route)
         return PendingIntent.getActivity(context, request,
-            Intent(Intent.ACTION_VIEW, uri, context, MainActivity::class.java)
+            Intent(Intent.ACTION_VIEW, uri, context, MadarActivity::class.java)
                 .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
     }
@@ -461,6 +461,12 @@ class WorshipAlarmReceiver : BroadcastReceiver() {
             MadarTick.tick(context)
             return
         }
+        if (intent.action == SeasonLooks.ACTION) {
+            SeasonLooks.due(context)
+            return
+        }
+        // A restart, an update of the app or a change of the clock.
+        if (intent.action != "madar.worship.alarm") SeasonLooks.due(context)
         WorshipAlarms.due(context, intent.action == "madar.worship.alarm")
     }
 }

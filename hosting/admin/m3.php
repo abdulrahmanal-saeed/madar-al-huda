@@ -17,12 +17,15 @@ require_once __DIR__ . '/m3-delta.php';
 require_once __DIR__ . '/campaigns.php';
 require_once __DIR__ . '/screens.php';
 require_once __DIR__ . '/design-style.php';
+require_once __DIR__ . '/season-looks.php';
 
 const M3_SCHEMA_VERSION = 1;
 /** Schema 2 (M5) adds campaigns. It is signed only when there is something in it, always together with a schema 1 release for older builds. */
-const M3_SCHEMA_LATEST = 2;
+const M3_SCHEMA_LATEST = 3;
 /** What schema 2 adds; builds of schema 1 are given the same release without them. */
 const M3_NEWER_KEYS = ['campaigns', 'layouts', 'navigation', 'style', 'words'];
+/** What schema 3 (M7) adds: the launcher icon and the widget look of a campaign. Signed only when a campaign has one, with a schema 2 and a schema 1 release. */
+const M3_LOOK_KEY = 'looks';
 const M3_MAX_PAYLOAD_BYTES = 524288;
 const M3_MAX_MANIFEST_BYTES = 32768;
 const M3_MAX_KEYS = 16;
@@ -1493,7 +1496,7 @@ function m3WithdrawAsset(PDO $db, array $user, string $key, string $note = ''): 
 
 function m3RequiredCapabilities(int $schema = M3_SCHEMA_VERSION): array
 {
-    return [...($schema >= 2 ? ['config-v2', 'campaigns-v1', 'layouts-v1', 'navigation-v1', 'style-v1', 'words-v1'] : []), 'config-v1', 'theme-pair-v1', 'home-layout-v1', 'feature-flags-v1', 'maintenance-v1', 'update-policy-v1', 'search-gates-v1', 'rollout-v1', 'preview-isolation-v1', 'brand-artwork-v1', 'renderer-flutter-v1'];
+    return [...($schema >= 3 ? ['config-v3', 'season-looks-v1'] : []), ...($schema >= 2 ? ['config-v2', 'campaigns-v1', 'layouts-v1', 'navigation-v1', 'style-v1', 'words-v1'] : []), 'config-v1', 'theme-pair-v1', 'home-layout-v1', 'feature-flags-v1', 'maintenance-v1', 'update-policy-v1', 'search-gates-v1', 'rollout-v1', 'preview-isolation-v1', 'brand-artwork-v1', 'renderer-flutter-v1'];
 }
 
 /** Builds the bounded data payload from validated draft fields; never contains code or secrets. */
@@ -1531,27 +1534,36 @@ function m3BuildPayload(PDO $db, array $draft, int $generation, bool $preview = 
         'updatePolicy' => $valid['updatePolicy'],
         'search' => $valid['search'],
         'rollout' => $valid['rollout'],
-    ] + ($schema >= 2 ? ['campaigns' => campaignsForRelease($db, $valid['campaigns']), 'layouts' => $valid['layouts'], 'navigation' => $valid['navigation'], 'style' => $valid['style'], 'words' => $valid['words']] : []);
+    ] + ($schema >= 2 ? ['campaigns' => campaignsForRelease($db, $valid['campaigns']), 'layouts' => $valid['layouts'], 'navigation' => $valid['navigation'], 'style' => $valid['style'], 'words' => $valid['words']] : [])
+        + ($schema >= 3 ? [M3_LOOK_KEY => looksOf($db, m3DraftLive($valid))] : []);
 }
 
-/** Does this draft hold anything that only schema 2 can carry? */
-function m3DraftSchema(array $draft): int
+/** The campaigns of a draft that a release would carry. @return list<string> */
+function m3DraftLive(array $draft): array
 {
-    return m3PayloadSchema(['campaigns' => array_filter($draft['campaigns'] ?? [], static fn (array $c): bool => ($c['enabled'] ?? false) === true)] + $draft);
+    return array_column(array_filter($draft['campaigns'] ?? [], static fn (array $c): bool => ($c['enabled'] ?? false) === true), 'id');
 }
 
-/** The schema a release needs: 2 only when there is something in it that builds of schema 1 cannot read. */
+/** Does this draft hold anything that only a newer schema can carry? */
+function m3DraftSchema(array $draft, ?PDO $db = null): int
+{
+    return m3PayloadSchema([M3_LOOK_KEY => $db === null ? [] : looksOf($db, m3DraftLive($draft))] + ['campaigns' => m3DraftLive($draft)] + $draft);
+}
+
+/** The schema a release needs: a newer one only when there is something in it that older builds cannot read. */
 function m3PayloadSchema(array $newer): int
 {
-    foreach (M3_NEWER_KEYS as $key) if (is_array($newer[$key] ?? null) && array_filter($newer[$key]) !== []) return M3_SCHEMA_LATEST;
+    if (($newer[M3_LOOK_KEY] ?? []) !== []) return 3;
+    foreach (M3_NEWER_KEYS as $key) if (is_array($newer[$key] ?? null) && array_filter($newer[$key]) !== []) return 2;
     return M3_SCHEMA_VERSION;
 }
 
-/** The same release for builds that read schema 1 only: everything of schema 2 left out. */
-function m3PayloadForOlder(array $payload): array
+/** The same release for builds that read only [$schema]: everything newer left out. */
+function m3PayloadForOlder(array $payload, int $schema = M3_SCHEMA_VERSION): array
 {
-    $payload = array_diff_key($payload, array_fill_keys(M3_NEWER_KEYS, 1));
-    return ['schemaVersion' => M3_SCHEMA_VERSION] + $payload;
+    if ($schema < 3) unset($payload[M3_LOOK_KEY]);
+    if ($schema < 2) $payload = array_diff_key($payload, array_fill_keys(M3_NEWER_KEYS, 1));
+    return ['schemaVersion' => min($schema, $payload['schemaVersion'])] + $payload;
 }
 
 /** Re-validates a stored payload before activation/rollback against current rights and asset rules. */
@@ -1559,9 +1571,9 @@ function m3ValidatePayloadForActivation(PDO $db, mixed $payload, bool $allowPrev
 {
     if (!is_array($payload)) throw new InvalidArgumentException('Payload is not an object.');
     $schema = $payload['schemaVersion'] ?? null;
-    $expected = ['schemaVersion', 'kind', 'generation', 'preview', 'design', 'appearance', 'home', 'features', 'updatePolicy', 'search', 'rollout', ...($schema === 2 ? M3_NEWER_KEYS : [])];
+    $expected = ['schemaVersion', 'kind', 'generation', 'preview', 'design', 'appearance', 'home', 'features', 'updatePolicy', 'search', 'rollout', ...($schema >= 2 ? M3_NEWER_KEYS : []), ...($schema >= 3 ? [M3_LOOK_KEY] : [])];
     m3ExactKeys($payload, $expected, 'Payload');
-    if (!in_array($schema, [M3_SCHEMA_VERSION, M3_SCHEMA_LATEST], true) || $payload['kind'] !== 'madar-config') throw new InvalidArgumentException('Unsupported payload schema.');
+    if (!is_int($schema) || $schema < M3_SCHEMA_VERSION || $schema > M3_SCHEMA_LATEST || $payload['kind'] !== 'madar-config') throw new InvalidArgumentException('Unsupported payload schema.');
     $generation = m3IntIn($payload['generation'], 0, 2100000000, 'Payload generation');
     if (!$allowPreview && ($generation < 1 || $payload['preview'] !== false)) throw new InvalidArgumentException('Published payload must be non-preview with a positive generation.');
     $design = $payload['design'];
@@ -1616,13 +1628,15 @@ function m3ValidatePayloadForActivation(PDO $db, mixed $payload, bool $allowPrev
     $policy = m3ValidateUpdatePolicy($payload['updatePolicy']);
     $search = m3ValidateSearch($payload['search']);
     $rollout = m3ValidateRollout($payload['rollout']);
-    $campaigns = $schema === 2 ? campaignsValidate($payload['campaigns'], $db, true, $withdrawn) : [];
-    $layouts = $schema === 2 ? screensValidate($payload['layouts'], $db, $withdrawn) : screensNone();
-    $style = $schema === 2 ? styleValidate($payload['style'], $db, $withdrawn) : null;
+    $campaigns = $schema >= 2 ? campaignsValidate($payload['campaigns'], $db, true, $withdrawn) : [];
+    $layouts = $schema >= 2 ? screensValidate($payload['layouts'], $db, $withdrawn) : screensNone();
+    $style = $schema >= 2 ? styleValidate($payload['style'], $db, $withdrawn) : null;
     screensQuota($campaigns, $layouts, $style);
+    $looks = $schema >= 3 ? looksValidate($payload[M3_LOOK_KEY], array_column($campaigns, 'id')) : [];
     return [
-        'campaigns' => $campaigns, 'layouts' => $layouts, 'navigation' => $schema === 2 ? screenNavigation($payload['navigation']) : null,
-        'style' => $style, 'words' => $schema === 2 ? wordsValidate($payload['words']) : null,
+        M3_LOOK_KEY => $looks,
+        'campaigns' => $campaigns, 'layouts' => $layouts, 'navigation' => $schema >= 2 ? screenNavigation($payload['navigation']) : null,
+        'style' => $style, 'words' => $schema >= 2 ? wordsValidate($payload['words']) : null,
         'generation' => $generation, 'design' => $design, 'tokens' => $tokens, 'artwork' => $artwork,
         'home' => $home, 'features' => $features, 'updatePolicy' => $policy, 'search' => $search, 'rollout' => $rollout,
     ];
@@ -1700,29 +1714,38 @@ function m3InsertSignedReleaseInTransaction(PDO $db, array $user, array $payload
 }
 
 /**
- * Signs a payload and, when it holds schema 2 content, its twin for older builds. The older one is numbered first, so a phone that updates
- * the app always moves forward. The pair is activated, scheduled, rolled back and revoked as one; it is named by the older number.
+ * Signs a payload and, when it holds newer content, its twins for older builds. The older ones are numbered first, so a phone that updates
+ * the app always moves forward. They are activated, scheduled, rolled back and revoked as one; it is named by the older number.
  */
 function m3StageReleaseInTransaction(PDO $db, array $user, array $payload, string $channel, string $platform, int $minBuild, ?int $maxBuild, string $reason, ?int $basedOn, bool $takesBack = false): array
 {
-    $twins = $payload['schemaVersion'] === M3_SCHEMA_LATEST;
+    // Turning M7 off is enough: no release signed after it carries an icon or a widget look.
+    if (!opsEnabled()) $payload = m3PayloadForOlder($payload, 2);
+    $schema = (int) $payload['schemaVersion'];
     // Stopping and going back carry what readers already have, so they are never held up here.
     if (!$takesBack && ($unknown = m3RouteBuildProblems($payload, $channel, $minBuild)) !== []) throw new InvalidArgumentException(implode(' ', $unknown));
-    if (!$takesBack && (int) $db->query('SELECT COUNT(*) FROM m3_releases')->fetchColumn() + ($twins ? 2 : 1) > M3_MAX_RELEASES) throw new InvalidArgumentException(m2L('سجل الإصدارات ممتلئ، ولا يمكن اعتماد إصدار جديد. الإيقاف والرجوع يعملان.', 'The release history is full, so nothing new can be approved. Stopping and going back still work.'));
+    if (!$takesBack && (int) $db->query('SELECT COUNT(*) FROM m3_releases')->fetchColumn() + $schema > M3_MAX_RELEASES) throw new InvalidArgumentException(m2L('سجل الإصدارات ممتلئ، ولا يمكن اعتماد إصدار جديد. الإيقاف والرجوع يعملان.', 'The release history is full, so nothing new can be approved. Stopping and going back still work.'));
     $row = m3InsertSignedReleaseInTransaction($db, $user, m3PayloadForOlder($payload), $channel, $platform, $minBuild, $maxBuild, $reason, $basedOn);
-    if ($twins) m3InsertSignedReleaseInTransaction($db, $user, $payload, $channel, $platform, $minBuild, $maxBuild, $reason, $basedOn === null ? null : (m3ReleaseTwin($db, $basedOn)['generation'] ?? $basedOn), (int) $row['generation']);
+    for ($for = 2; $for <= $schema; $for++) m3InsertSignedReleaseInTransaction($db, $user, m3PayloadForOlder($payload, $for), $channel, $platform, $minBuild, $maxBuild, $reason, $basedOn === null ? null : (m3ReleaseTwin($db, $basedOn, $for)['generation'] ?? $basedOn), (int) $row['generation']);
     return $row;
 }
 
-/** The schema 2 release that goes with [$generation], or null. */
-function m3ReleaseTwin(PDO $db, int $generation): ?array
+/** The releases for newer builds that go with [$generation], oldest schema first. @return list<array> */
+function m3ReleaseTwins(PDO $db, int $generation): array
 {
-    $q = $db->prepare('SELECT * FROM m3_releases WHERE twin_of=?');
+    $q = $db->prepare('SELECT * FROM m3_releases WHERE twin_of=? ORDER BY generation');
     $q->execute([$generation]);
-    return $q->fetch(PDO::FETCH_ASSOC) ?: null;
+    return $q->fetchAll(PDO::FETCH_ASSOC);
 }
 
-/** A pair is always handled by its older number, whichever of the two was named. */
+/** The newest release that goes with [$generation], or the newest that builds of [$schema] read; null when there is none. */
+function m3ReleaseTwin(PDO $db, int $generation, int $schema = M3_SCHEMA_LATEST): ?array
+{
+    $found = array_filter(m3ReleaseTwins($db, $generation), static fn (array $r): bool => (int) $r['schema_version'] <= $schema);
+    return $found === [] ? null : end($found);
+}
+
+/** A release and its twins are always handled by the oldest number, whichever of them was named. */
 function m3ReleaseLead(PDO $db, int $generation): int
 {
     return (int) (m3ReleaseRow($db, $generation)['twin_of'] ?? $generation);
@@ -1743,7 +1766,7 @@ function m3CreateRelease(PDO $db, array $user, string $channel, string $platform
         m3Prepare($db);
         $draft = m3Draft($db);
         $generation = (int) $db->query('SELECT COALESCE(MAX(generation), 0) + 1 FROM m3_releases')->fetchColumn();
-        $payload = m3BuildPayload($db, $draft['body'], $generation, false, m3DraftSchema($draft['body']));
+        $payload = m3BuildPayload($db, $draft['body'], $generation, false, m3DraftSchema($draft['body'], $db));
         m3ValidatePayloadForActivation($db, $payload, false);
         $bad = array_merge([], ...array_values(campaignProblems($db, $draft['body']['campaigns'] ?? [], campaignToday())), ...array_map(static fn (?array $blocks): array => screenProblems($db, $blocks), array_values($draft['body']['layouts'] ?? [])));
         if ($bad !== []) throw new InvalidArgumentException(implode(' ', $bad));
@@ -1757,8 +1780,8 @@ function m3ActivateReleaseInTransaction(PDO $db, array $user, string $generation
     $generation = (string) m3ReleaseLead($db, (int) $generation);
     $row = m3ReleaseRow($db, (int) $generation);
     if ($row === null) throw new InvalidArgumentException('Release not found.');
-    $twin = m3ReleaseTwin($db, (int) $generation);
-    foreach ($twin === null ? [$row] : [$row, $twin] as $one) {
+    $twins = m3ReleaseTwins($db, (int) $generation);
+    foreach ([$row, ...$twins] as $one) {
         if ($one['status'] !== 'staged') throw new InvalidArgumentException('Only a staged release can be activated.');
         $payload = json_decode((string) $one['payload_json'], true);
         m3ValidatePayloadForActivation($db, $payload, false);
@@ -1768,8 +1791,8 @@ function m3ActivateReleaseInTransaction(PDO $db, array $user, string $generation
         if (!$keyOk) throw new InvalidArgumentException('Release signing key is revoked or ineligible: ' . $keyReason . '.');
         if (!m3VerifyBytes((string) $one['manifest_json'], (string) $one['signature'], $key['jwk'] ?? [])) throw new InvalidArgumentException('Stored release signature is invalid.');
     }
-    $maxPublished = $db->prepare('SELECT COALESCE(MAX(generation), 0) FROM m3_releases WHERE channel=? AND platform=? AND renderer=? AND status<>"revoked" AND generation NOT IN (?, ?)');
-    $maxPublished->execute([$row['channel'], $row['platform'], $row['renderer'], (int) $generation, (int) ($twin['generation'] ?? $generation)]);
+    $maxPublished = $db->prepare('SELECT COALESCE(MAX(generation), 0) FROM m3_releases WHERE channel=? AND platform=? AND renderer=? AND status<>"revoked" AND generation<>? AND COALESCE(twin_of, 0)<>CAST(? AS INTEGER)');
+    $maxPublished->execute([$row['channel'], $row['platform'], $row['renderer'], (int) $generation, (int) $generation]);
     if ((int) $row['generation'] <= (int) $maxPublished->fetchColumn()) throw new InvalidArgumentException('Activation must increase generation for this channel/platform.');
     $alreadyActive = $db->prepare('SELECT 1 FROM m3_releases WHERE channel=? AND platform=? AND renderer=? AND status="published" AND generation=?');
     $alreadyActive->execute([$row['channel'], $row['platform'], $row['renderer'], (int) $generation]);
@@ -1781,7 +1804,7 @@ function m3ActivateReleaseInTransaction(PDO $db, array $user, string $generation
     m3Event($db, m3Actor($user), 'm3.release.activate', 'm3_release', (string) $generation, $reason !== '' ? mb_substr($reason, 0, 240) : 'activated', 'success', (int) $generation);
     $live = m3ReleaseRow($db, (int) $generation) ?? throw new RuntimeException('Release disappeared.');
     m3DeltaBuildInTransaction($db, $live, $now);
-    if ($twin !== null) m3DeltaBuildInTransaction($db, m3ReleaseRow($db, (int) $twin['generation']), $now);
+    foreach ($twins as $twin) m3DeltaBuildInTransaction($db, m3ReleaseRow($db, (int) $twin['generation']), $now);
     return $live;
 }
 
@@ -2109,7 +2132,7 @@ function m3PreviewResponse(PDO $db, string $token, ?array $user, ?int $now = nul
         $body = m3DraftRevisionBody($db, (int) $row['draft_revision']);
         if ($body === null) return ['status' => 404, 'headers' => $headers, 'body' => encode(['error' => 'not_found'])];
         // M5-05: the preview of a campaign shows what its approval would send, not the whole draft.
-        $payload = ($row['campaign'] ?? null) !== null ? campaignPreviewPayload($db, $row, $now) : m3BuildPayload($db, $body, 0, true, m3DraftSchema($body));
+        $payload = ($row['campaign'] ?? null) !== null ? campaignPreviewPayload($db, $row, $now) : m3BuildPayload($db, $body, 0, true, m3DraftSchema($body, $db));
         $schema = $payload['schemaVersion'];
         $payloadJson = m3CanonicalJson($payload);
         if (strlen($payloadJson) > M3_MAX_PAYLOAD_BYTES) throw new InvalidArgumentException('Preview payload exceeds quota.');

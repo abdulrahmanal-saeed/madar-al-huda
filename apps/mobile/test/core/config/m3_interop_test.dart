@@ -7,6 +7,7 @@ import 'package:madar_al_huda/core/config/m3_config.dart';
 import 'package:madar_al_huda/core/config/m3_config_cache_stub.dart';
 import 'package:madar_al_huda/core/config/m3_config_controller.dart';
 import 'package:madar_al_huda/core/config/m3_crypto.dart';
+import 'package:madar_al_huda/core/config/season_look.dart';
 import 'package:madar_al_huda/core/storage/key_value_store.dart';
 import 'package:madar_al_huda/core/storage/storage_providers.dart';
 import 'package:madar_al_huda/core/theme/app_theme.dart';
@@ -178,6 +179,7 @@ void main() {
         'campaign_stopped.json',
         'look_base.json',
         'look_delta.json',
+        'season3.json',
       ];
       final phone = ProviderContainer(
         overrides: [
@@ -186,7 +188,7 @@ void main() {
           m3PinnedKeysProvider.overrideWithValue(keys),
           m3ClientContextProvider.overrideWithValue(client),
           m3ConfigFetcherProvider.overrideWithValue((uri, _) async {
-            expect(uri.queryParameters['schema'], '2');
+            expect(uri.queryParameters['schema'], '3');
             return M3FetchResponse(
               status: 200,
               body: read(answers.removeAt(0)),
@@ -211,7 +213,7 @@ void main() {
       expect(campaign.window.isOpen(DateTime(2027, 3, 8)), isTrue);
       expect(campaign.window.isOpen(DateTime(2027, 3, 9)), isFalse);
       await phone.read(m3ConfigControllerProvider.notifier).refresh();
-      expect(answers, hasLength(3), reason: 'the difference was enough');
+      expect(answers, hasLength(4), reason: 'the difference was enough');
       expect(
         phone
             .read(m3ConfigControllerProvider)
@@ -232,7 +234,7 @@ void main() {
       await phone.read(m3ConfigControllerProvider.notifier).refresh();
       await phone.read(m3ConfigControllerProvider.notifier).refresh();
       final look = phone.read(m3ConfigControllerProvider).runtime;
-      expect(answers, isEmpty);
+      expect(answers, ['season3.json']);
       expect(look.style.look['depth'], 'raised');
       expect(look.style.look['field'], 'line');
       expect(look.style.backgrounds.keys, [M3Screen.library]);
@@ -243,6 +245,29 @@ void main() {
         AppTheme.light(design: look.design.runtime).colorScheme.primary,
         const Color(0xFF0F6A43),
       );
+      // M7-07: the icon of a season, and the same release for version 8.
+      await phone.read(m3ConfigControllerProvider.notifier).refresh();
+      final season = phone.read(m3ConfigControllerProvider).runtime;
+      expect(season.looks, {
+        names['season']: (icon: 'ramadan', widgets: 'ramadan'),
+      });
+      expect(seasonLookRuns(season, DateTime(2027)), [
+        (
+          from: '2027-02-08',
+          to: '2027-03-08',
+          icon: 'ramadan',
+          widgets: 'ramadan',
+        ),
+      ]);
+      final eight = M3EnvelopeVerifier.verifyJson(
+        read('season2.json'),
+        keys: keys,
+        context: client,
+        maxGeneration: 0,
+      );
+      expect(eight.payload['schemaVersion'], 2);
+      expect(eight.payload.containsKey('looks'), isFalse);
+      expect(eight.config.campaigns.single.id, names['season']);
       // A build that cannot read the parts still gets the theme, alone.
       final older = M3EnvelopeVerifier.verifyJson(
         read('look1.json'),
