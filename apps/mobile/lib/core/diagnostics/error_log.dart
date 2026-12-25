@@ -11,14 +11,17 @@ import 'package:path_provider/path_provider.dart';
 import '../localization/l10n_extension.dart';
 import '../widgets/madar_surfaces.dart';
 
-/// Errors kept on the phone only. Nothing is sent anywhere: the user may
-/// read the report and choose to share it from Settings.
+/// Errors kept on the phone. The user may read and share the report; unless
+/// they turn it off, [ErrorSender] also sends a cleaned copy to the dashboard.
 class ErrorLog {
   ErrorLog(this._directory);
 
   final Future<Directory> Function() _directory;
   static const keep = 40;
   Future<void> _writes = Future.value();
+
+  /// Told after each error is kept.
+  void Function()? onRecorded;
 
   Future<File> get _file async =>
       File('${(await _directory()).path}/error-log.jsonl');
@@ -47,7 +50,7 @@ class ErrorLog {
         flush: true,
       );
     });
-    _writes = write.catchError((Object _) {});
+    _writes = write.then((_) => onRecorded?.call()).catchError((Object _) {});
     return _writes;
   }
 

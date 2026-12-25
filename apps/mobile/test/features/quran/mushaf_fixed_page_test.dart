@@ -84,6 +84,19 @@ Finder get _lines => find.descendant(
   matching: find.byType(RichText),
 );
 
+/// The Download center keeps each kind in a closed section.
+Future<void> _openMushafDownloads(WidgetTester tester) async {
+  await tester.tap(
+    find
+        .descendant(
+          of: find.byKey(const Key('downloads-section-mushaf')),
+          matching: find.byType(ListTile),
+        )
+        .first,
+  );
+  await tester.pump(const Duration(milliseconds: 400));
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   late MushafEdition standard;
@@ -302,7 +315,6 @@ void main() {
           tester.getRect(text).width,
           moreOrLessEquals(tester.renderObject<RenderBox>(text).size.width),
         );
-        expect(find.textContaining('Tanzil'), findsWidgets);
       }
     });
 
@@ -500,6 +512,7 @@ void main() {
       final row = find.byKey(const ValueKey('mushaf-download-x.small-print'));
       Finder said(String text) =>
           find.descendant(of: row, matching: find.textContaining(text));
+      await _openMushafDownloads(tester);
       await tester.scrollUntilVisible(
         row,
         200,
@@ -535,6 +548,8 @@ void main() {
             },
             additionalOverrides: [mushafCacheProvider.overrideWithValue(cache)],
           );
+          await tester.pumpAndSettle();
+          await _openMushafDownloads(tester);
           await tester.pumpAndSettle();
         }
 

@@ -13,7 +13,6 @@ import 'package:madar_al_huda/core/config/season_look.dart';
 import 'package:madar_al_huda/core/storage/key_value_store.dart';
 import 'package:madar_al_huda/core/storage/storage_providers.dart';
 import 'package:madar_al_huda/features/prayer/application/prayer_widget_sync.dart';
-import 'package:madar_al_huda/features/settings/application/settings_controller.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/config/m3_test_fixture.dart';
@@ -245,23 +244,6 @@ void main() {
       await show(tester, device());
       await tester.pumpAndSettle();
       expect(phone.plans.single.single.from, '2027-02-08');
-    });
-
-    testWidgets('a reader without seasonal decorations keeps the original', (
-      tester,
-    ) async {
-      answers = [
-        envelope([ramadan], [look('ramadan-1', 'ramadan')]),
-      ];
-      final container = device();
-      await container.read(m3ConfigControllerProvider.notifier).refresh();
-      await show(tester, container);
-      await container
-          .read(settingsControllerProvider.notifier)
-          .setSeasonalDecorations(enabled: false);
-      await tester.pumpAndSettle();
-      expect(phone.plans, hasLength(2));
-      expect(phone.plans.last, isEmpty);
     });
 
     testWidgets('a launcher that refuses never stops the app', (tester) async {

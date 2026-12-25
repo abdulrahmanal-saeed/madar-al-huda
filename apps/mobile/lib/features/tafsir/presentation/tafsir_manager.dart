@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/localization/l10n_extension.dart';
+import '../../../core/localization/numbers.dart';
 import '../../../core/routing/app_routes.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/madar_surfaces.dart';
@@ -334,7 +335,10 @@ class TafsirDownloadCard extends ConsumerWidget {
           installed.isEmpty
               ? l10n.tafsirManagerIntro
               : l10n.tafsirInstalledVersion(
-                  installed.map((entry) => entry.version).toSet().join('، '),
+                  localizedDigits(
+                    installed.map((entry) => entry.version).toSet().join('، '),
+                    Localizations.localeOf(context).languageCode,
+                  ),
                 ),
         ),
         trailing: const Icon(Icons.chevron_right),

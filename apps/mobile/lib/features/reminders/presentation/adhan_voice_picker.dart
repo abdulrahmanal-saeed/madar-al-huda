@@ -1,8 +1,5 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:url_launcher/url_launcher.dart';
 
-import '../../../core/legal/content_sources.dart';
-import '../../../core/localization/l10n_extension.dart';
 import '../data/reminder_scheduler.dart';
 import '../domain/reminder_settings.dart';
 
@@ -81,29 +78,6 @@ class _AdhanVoicePickerState extends State<AdhanVoicePicker> {
         TextButton(
           onPressed: () => _preview(null),
           child: Text(ar ? 'إيقاف المعاينة' : 'Stop preview'),
-        ),
-        TextButton(
-          onPressed: () => showModalBottomSheet<void>(
-            context: context,
-            builder: (context) => SafeArea(
-              child: ListView(
-                shrinkWrap: true,
-                children: [
-                  for (final (author: title, file: path, license: license)
-                      in adhanRecordings)
-                    ListTile(
-                      title: Text(title),
-                      subtitle: Text('$license${context.labelSeparator}MP3'),
-                      onTap: () => launchUrl(
-                        Uri.https('commons.wikimedia.org', '/wiki/File:$path'),
-                        mode: LaunchMode.externalApplication,
-                      ),
-                    ),
-                ],
-              ),
-            ),
-          ),
-          child: Text(ar ? 'مصادر التسجيلات' : 'Recording sources'),
         ),
       ],
     );

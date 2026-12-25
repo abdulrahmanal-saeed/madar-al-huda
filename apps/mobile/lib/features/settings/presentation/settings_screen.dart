@@ -1,12 +1,13 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/config/m3_runtime_scope.dart';
 import '../../../core/content/app_settings.dart'
     show AppFeature, appSettingsProvider;
 import '../../../core/content/content_news.dart';
+import '../../../core/diagnostics/error_sender.dart';
 import '../../../core/localization/l10n_extension.dart';
 import '../../../core/platform/web_app.dart';
 import '../../../core/routing/app_routes.dart';
@@ -18,9 +19,9 @@ import '../../../core/widgets/madar_surfaces.dart';
 import '../../../core/widgets/responsive_content.dart';
 import '../application/settings_controller.dart';
 import '../domain/app_settings.dart';
+import 'privacy_screen.dart';
 import 'settings_account.dart';
 import 'settings_updates.dart';
-import 'sources_screen.dart';
 
 /// Language, appearance, accessibility, guest-mode and about.
 class SettingsScreen extends ConsumerWidget {
@@ -29,7 +30,6 @@ class SettingsScreen extends ConsumerWidget {
   static Key languageOptionKey(AppLanguage l) => ValueKey('language-$l');
   static Key themeOptionKey(AppThemePreference t) => ValueKey('theme-$t');
   static const Key reduceMotionKey = ValueKey('reduce-motion');
-  static const Key seasonalKey = ValueKey('seasonal-decorations');
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -137,21 +137,6 @@ class SettingsScreen extends ConsumerWidget {
                                   controller.setReduceMotion(enabled: enabled),
                             ),
                           ),
-                          const _Divider(),
-                          SwitchListTile(
-                            key: seasonalKey,
-                            secondary: const MadarRowIcon(
-                              Icons.celebration_outlined,
-                            ),
-                            title: Text(l10n.settingsSeasonal),
-                            subtitle: Text(l10n.settingsSeasonalSubtitle),
-                            value: settings.seasonalDecorations,
-                            onChanged: (enabled) => run(
-                              () => controller.setSeasonalDecorations(
-                                enabled: enabled,
-                              ),
-                            ),
-                          ),
                         ],
                       ),
                     ),
@@ -211,21 +196,10 @@ class SettingsScreen extends ConsumerWidget {
                           const ContentNewsTile(),
                           const _Divider(),
                           const PrivacyPolicyTile(),
-                          const _Divider(),
-                          ListTile(
-                            key: const ValueKey('settings-sources'),
-                            leading: const MadarRowIcon(
-                              Icons.library_books_outlined,
-                            ),
-                            title: Text(l10n.sourcesTitle),
-                            subtitle: Text(l10n.sourcesSubtitle),
-                            trailing: const Icon(Icons.chevron_right),
-                            onTap: () => Navigator.of(context).push(
-                              MaterialPageRoute<void>(
-                                builder: (_) => const SourcesScreen(),
-                              ),
-                            ),
-                          ),
+                          if (!kIsWeb) ...[
+                            const _Divider(),
+                            const ErrorSendSwitch(),
+                          ],
                           const _Divider(),
                           ListTile(
                             leading: const MadarRowIcon(Icons.info_outline),
@@ -471,11 +445,9 @@ class PrivacyPolicyTile extends StatelessWidget {
       key: const ValueKey('settings-privacy'),
       leading: const MadarRowIcon(Icons.privacy_tip_outlined),
       title: Text(ar ? 'سياسة الخصوصية' : 'Privacy policy'),
-      trailing: const Icon(Icons.open_in_new),
-      onTap: () async {
-        final uri = Uri.https('quran.abdulrahmanalsaeed.com', '/privacy/');
-        await launchUrl(uri, mode: LaunchMode.externalApplication);
-      },
+      trailing: const Icon(Icons.chevron_right),
+      onTap: () => Navigator.of(context)
+          .push<void>(MaterialPageRoute(builder: (_) => const PrivacyScreen())),
     );
   }
 }

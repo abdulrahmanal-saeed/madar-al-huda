@@ -39,6 +39,34 @@ AssetImage? _bundledCover(String id) => switch (id) {
   _ => null,
 };
 
+/// The line that invites a reader into a journey they have not started. A
+/// journey without one keeps its own description.
+String? _invitation(BuildContext context, JourneyDefinition definition) {
+  if (isQuranJourney(definition.id)) {
+    return journeyCopy(
+      context,
+      'تقرأ.. فهل تفهم؟ اختم القرآن بتفسيره، خطوة كل يوم.',
+      'You read it, but do you understand it? Finish the Quran with its '
+          'tafsir, one step a day.',
+    );
+  }
+  if (ramadanJourney(definition)) {
+    return journeyCopy(
+      context,
+      'لا تنتظر أول ليلة. ادخل رمضان هذه المرة وأنت مستعد.',
+      'Don’t wait for the first night. Enter this Ramadan ready.',
+    );
+  }
+  if (definition.id == _storiesJourneyId) {
+    return journeyCopy(
+      context,
+      '«احكِ لي حكاية».. وعندك ستون حكاية من القرآن.',
+      '“Tell me a story.” You have sixty of them from the Quran.',
+    );
+  }
+  return null;
+}
+
 String journeysTitle(BuildContext context) =>
     journeyCopy(context, 'الرحلات الإيمانية', 'Faith journeys');
 
@@ -438,20 +466,11 @@ class JourneyHomeCard extends StatelessWidget {
       final label = tafsir
           ? journeyCopy(context, 'ختمة التفسير', 'Tafsir')
           : _kindLabel(context, definition.category);
+      final invitation = catalog && !started
+          ? _invitation(context, definition)
+          : null;
       final description = catalog && !started
-          ? tafsir
-                ? journeyCopy(
-                    context,
-                    'اقرأ الآيات وتدبّر معانيها في $count.',
-                    'Read and reflect across $count.',
-                  )
-                : ramadanJourney(definition)
-                ? journeyCopy(
-                    context,
-                    '$count من الاستعداد لرمضان حتى ما بعد العيد.',
-                    '$count from preparation to the days after Eid.',
-                  )
-                : definition.description?.of(language) ?? count
+          ? invitation ?? definition.description?.of(language) ?? count
           : count;
 
       void open() => context.push(summary.entry.route);
@@ -486,6 +505,16 @@ class JourneyHomeCard extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               Text(description),
+              if (invitation != null) ...[
+                const SizedBox(height: AppSpacing.xs),
+                Text(
+                  count,
+                  key: ValueKey('journey-count-${definition.id}'),
+                  style: theme.textTheme.labelMedium?.copyWith(
+                    color: Colors.white70,
+                  ),
+                ),
+              ],
               if (badge != null && day != null) day,
               if (started) ...[
                 const SizedBox(height: AppSpacing.xs),

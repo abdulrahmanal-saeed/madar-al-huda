@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/ops-health.php';
 require_once __DIR__ . '/ops-deploys.php';
+require_once __DIR__ . '/app-errors.php';
 
 /*
  * M7-04 (REQ-209): what needs a person, in one list. An event is one problem, not one message: when it happens again its count grows, and when it comes
@@ -15,7 +16,7 @@ const OPS_SEVERITIES = ['urgent', 'attention', 'info'];
 /** Kind => where it is opened, and whether it is a state that ends by itself (true) or something that happened (false). */
 const OPS_EVENT_KINDS = [
     'health' => ['ops_health', true], 'readings_old' => ['ops_health', true], 'deploy' => ['ops_deploys', true], 'publication' => ['publication', false], 'notification' => ['notifications', false], 'cloud_job' => ['cloud', false],
-    'upload' => ['media_center', true], 'lesson_file' => ['academy', true], 'review_agent' => ['chatgpt', true], 'review_fiqh' => ['fiqh_editor', true], 'tickets' => ['reports', true],
+    'upload' => ['media_center', true], 'lesson_file' => ['academy', true], 'review_agent' => ['chatgpt', true], 'review_fiqh' => ['fiqh_editor', true], 'tickets' => ['reports', true], 'app_errors' => ['app_errors', true],
     'backup_done' => ['ops_recovery', false], 'deploy_done' => ['ops_deploys', false], 'published' => ['publication', false],
 ];
 const OPS_NOTICES = ['backup_done', 'deploy_done', 'published'];
@@ -139,6 +140,12 @@ function opsEventSources(): array
             $rows = fiqhReadyToPublish($db, null, 500);
             return $rows === [] ? [] : [opsFound('review_fiqh', 'info', array_column($rows, 'id'), (string) count($rows))];
         }, true],
+        'app_errors' => [static function (PDO $db, int $now) use ($has): array {
+            // How many kinds wait; a new kind opens the event again after it was closed.
+            if (!$has($db, 'app_errors')) return [];
+            $open = appErrorsOpen($db, $now);
+            return $open === [] ? [] : [opsFound('app_errors', 'attention', $open, (string) count($open))];
+        }, false],
         'tickets' => [static function (PDO $db, int $now) use ($has, $all): array {
             // How many wait, and nothing of what they say or who wrote them.
             if (!$has($db, 'support_tickets', 'reports')) return [];

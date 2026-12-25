@@ -38,7 +38,7 @@ void main() {
               child: RepaintBoundary(
                 key: key,
                 child: VerseCard(
-                  surahName: 'البقرة',
+                  heading: 'سُورَةُ البقرة',
                   verses: [(text: text, family: null)],
                   reference: 'البقرة ٢٠١',
                   link: appLinkFor(AppRoutes.verse(2, 201)),

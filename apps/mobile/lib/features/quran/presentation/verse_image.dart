@@ -49,22 +49,38 @@ enum VerseLook {
 const _width = 360.0;
 const _storyHeight = 640.0;
 
-/// One or more verses as a picture in the app's identity: the arch of its
-/// logo around the verse, and a code that opens it.
+/// One or more verses, or a dua or hadith, as a picture in the app's identity:
+/// the arch of its logo around the text, and a code that opens it.
 class VerseCard extends StatelessWidget {
   const VerseCard({
-    required this.surahName,
+    required this.heading,
     required this.verses,
     required this.reference,
     required this.link,
     this.look = VerseLook.paper,
     this.basmala,
     this.story = false,
+    this.fontFamily = AppTheme.quranFontFamily,
+    this.translation,
+    this.source,
+    this.scanLabel,
     super.key,
   });
 
-  /// The Arabic name, for the heading: «البقرة».
-  final String surahName;
+  /// Over the text: «سُورَةُ البقرة».
+  final String heading;
+
+  /// The letters of the text, when a verse brings none of its own.
+  final String fontFamily;
+
+  /// Said under the text, in English when the app is.
+  final String? translation;
+
+  /// Where the text is from, under it.
+  final String? source;
+
+  /// What the code opens, when it is not a verse.
+  final String? scanLabel;
 
   /// The verses with their numbers, each in the font it is written with.
   final List<({String text, String? family})> verses;
@@ -80,6 +96,20 @@ class VerseCard extends StatelessWidget {
   /// As tall as a phone's screen, for a story; otherwise as the text needs.
   final bool story;
 
+  TextStyle _translationStyle(double size) => TextStyle(
+    fontFamily: AppTheme.fontFamily,
+    fontSize: (size * .55).clamp(8, 15),
+    height: 1.6,
+    color: look.ink,
+  );
+
+  TextStyle get _sourceStyle => TextStyle(
+    fontFamily: AppTheme.fontFamily,
+    fontSize: 12,
+    height: 1.6,
+    color: look.accent,
+  );
+
   @override
   Widget build(BuildContext context) {
     final length = verses.fold(0, (sum, verse) => sum + verse.text.length);
@@ -87,7 +117,7 @@ class VerseCard extends StatelessWidget {
     final printed = verses.any((verse) => verse.family != null);
     final long = length > (printed ? 90 : 420);
     TextStyle style(double size) => TextStyle(
-      fontFamily: AppTheme.quranFontFamily,
+      fontFamily: fontFamily,
       fontSize: size,
       height: 1.95,
       color: look.ink,
@@ -124,6 +154,25 @@ class VerseCard extends StatelessWidget {
           textAlign: TextAlign.center,
           textDirection: TextDirection.rtl,
         ),
+        if (translation != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 10),
+            child: Text(
+              translation!,
+              textAlign: TextAlign.center,
+              textDirection: TextDirection.ltr,
+              style: _translationStyle(size),
+            ),
+          ),
+        if (source != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 12),
+            child: Text(
+              source!,
+              textAlign: TextAlign.center,
+              style: _sourceStyle,
+            ),
+          ),
       ],
     );
     final body = story
@@ -135,12 +184,28 @@ class VerseCard extends StatelessWidget {
                 textDirection: TextDirection.rtl,
               );
               var size = 34.0;
-              for (; size > 8; size -= 1) {
+              double heightOf(InlineSpan span) {
                 painter
-                  ..text = written(size)
+                  ..text = span
                   ..layout(maxWidth: box.maxWidth);
-                final opening = basmala == null ? 0 : size * .8 * 1.95 + 6;
-                if (painter.height + opening <= box.maxHeight) break;
+                return painter.height;
+              }
+
+              for (; size > 8; size -= 1) {
+                var height = heightOf(written(size));
+                if (basmala != null) height += size * .8 * 1.95 + 6;
+                if (translation case final words?) {
+                  height +=
+                      10 +
+                      heightOf(
+                        TextSpan(text: words, style: _translationStyle(size)),
+                      );
+                }
+                if (source case final words?) {
+                  height +=
+                      12 + heightOf(TextSpan(text: words, style: _sourceStyle));
+                }
+                if (height <= box.maxHeight) break;
               }
               painter.dispose();
               return Center(
@@ -160,7 +225,7 @@ class VerseCard extends StatelessWidget {
           mainAxisSize: story ? MainAxisSize.max : MainAxisSize.min,
           children: [
             Text(
-              'سُورَةُ $surahName',
+              heading,
               textAlign: TextAlign.center,
               textDirection: TextDirection.rtl,
               style: TextStyle(
@@ -202,7 +267,12 @@ class VerseCard extends StatelessWidget {
               children: [
                 if (story) Expanded(child: panel) else panel,
                 const SizedBox(height: 14),
-                VerseCardFooter(look: look, reference: reference, link: link),
+                VerseCardFooter(
+                  look: look,
+                  reference: reference,
+                  link: link,
+                  scanLabel: scanLabel,
+                ),
               ],
             ),
           ),
@@ -218,9 +288,11 @@ class VerseCardFooter extends StatelessWidget {
     required this.look,
     required this.reference,
     required this.link,
+    this.scanLabel,
     super.key,
   });
 
+  final String? scanLabel;
   final VerseLook look;
   final String reference;
   final Uri link;
@@ -253,7 +325,7 @@ class VerseCardFooter extends StatelessWidget {
               ),
             ),
             Text(
-              context.l10n.verseShareScan,
+              scanLabel ?? context.l10n.verseShareScan,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               textAlign: TextAlign.left,

@@ -181,10 +181,12 @@ void main() {
       final section = find.byKey(const Key('hadith-book-downloads'));
       expect(section, findsNothing);
       await tester.tap(
-        find.descendant(
-          of: find.byKey(const Key('downloads-tabs')),
-          matching: find.text(arabic ? 'المكتبة' : 'Library'),
-        ),
+        find
+            .descendant(
+              of: find.byKey(const Key('downloads-section-library')),
+              matching: find.byType(ListTile),
+            )
+            .first,
       );
       await tester.pumpAndSettle();
       await tester.ensureVisible(section);

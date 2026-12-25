@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_web_plugins/url_strategy.dart';
+import 'package:http/http.dart' as http;
 import 'package:just_audio/just_audio.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path_provider/path_provider.dart';
@@ -16,12 +17,13 @@ import 'core/audio/audio_playback.dart';
 import 'core/audio/audio_progress.dart';
 import 'core/auth/account_auth.dart';
 import 'core/auth/firebase_account_auth.dart';
+import 'core/config/m3_config.dart';
 import 'core/config/m3_config_controller.dart';
 import 'core/content/content_news.dart';
 import 'core/content/download_notice.dart';
 import 'core/content/feature_preview.dart';
 import 'core/diagnostics/error_log.dart';
-import 'core/legal/content_sources.dart';
+import 'core/diagnostics/error_sender.dart';
 import 'core/storage/key_value_store.dart';
 import 'core/storage/storage_providers.dart';
 import 'core/theme/remote_theme.dart';
@@ -74,7 +76,7 @@ Future<void> runMadar({List<Override> overrides = const []}) async {
   // The website uses clean addresses (/home, /quran …); no effect on phones.
   usePathUrlStrategy();
   WidgetsFlutterBinding.ensureInitialized();
-  // Errors are kept on the phone only; Settings shows them for sharing.
+  // Errors are kept on the phone; Settings shows them for sharing.
   final errorLog = ErrorLog(getApplicationSupportDirectory);
   captureErrors(errorLog);
   _registerFontLicense();
@@ -105,6 +107,21 @@ Future<void> runMadar({List<Override> overrides = const []}) async {
   }
   final store = await _openPreferences();
   final accounts = await initializeAccounts();
+
+  // A release on a phone also sends a cleaned copy to the dashboard, unless
+  // the person turned that off.
+  if (kReleaseMode &&
+      !kIsWeb &&
+      defaultTargetPlatform == TargetPlatform.android) {
+    final sender = ErrorSender(
+      log: errorLog,
+      store: store,
+      client: http.Client(),
+      build: M3ClientContext.current().build,
+    );
+    errorLog.onRecorded = sender.schedule;
+    sender.schedule();
+  }
 
   runApp(
     ProviderScope(
@@ -152,6 +169,8 @@ Future<void> runMadar({List<Override> overrides = const []}) async {
 @visibleForTesting
 final Set<String> storageAllowList = {
   ...SettingsRepository.keys,
+  ErrorSender.enabledKey,
+  ErrorSender.sentKey,
   WorshipLocationController.cityKey,
   WorshipLocationController.placeKey,
   TravelModeController.key,
@@ -266,9 +285,6 @@ void _registerFontLicense() {
       yield LicenseEntryWithLineBreaks([
         name,
       ], await rootBundle.loadString('assets/fonts/$folder/OFL.txt'));
-    }
-    for (final source in contentSources) {
-      yield LicenseEntryWithLineBreaks([source.name], source.en);
     }
   });
 }

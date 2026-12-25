@@ -1,7 +1,6 @@
 import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/localization/l10n_extension.dart';
 import '../../../core/localization/numbers.dart';
@@ -367,19 +366,6 @@ class MushafPageViewState extends ConsumerState<MushafPageView> {
                     ),
                   ),
                 ],
-                if (qcf == null &&
-                    (first.ayah == 1 || source != MushafSource.tanzil))
-                  Center(
-                    child: TextButton(
-                      onPressed: () => launchUrl(
-                        Uri.https('tanzil.net', '/docs/Text_License'),
-                        mode: LaunchMode.externalApplication,
-                      ),
-                      child: Text(
-                        locale == 'ar' ? 'النص، Tanzil' : 'Text · Tanzil',
-                      ),
-                    ),
-                  ),
                 Row(
                   children: [
                     Expanded(child: Divider(color: border)),

@@ -421,10 +421,12 @@ void main() {
         initialLocation: AppRoutes.downloads,
       );
       await tester.tap(
-        find.descendant(
-          of: find.byKey(const Key('downloads-tabs')),
-          matching: find.text('Library'),
-        ),
+        find
+            .descendant(
+              of: find.byKey(const Key('downloads-section-library')),
+              matching: find.byType(ListTile),
+            )
+            .first,
       );
       await tester.pumpAndSettle();
       final install = find.byKey(const Key('hadith-install-$_bookId'));

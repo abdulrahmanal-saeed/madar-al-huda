@@ -427,12 +427,6 @@ class AppLocalizationsAr extends AppLocalizations {
       'تقليل الرسوم المتحركة وانتقالات الشاشات';
 
   @override
-  String get settingsSeasonal => 'الزينة الموسمية';
-
-  @override
-  String get settingsSeasonalSubtitle => 'ألوان وزينة رمضان والأعياد والمواسم';
-
-  @override
   String get settingsAccount => 'الحساب';
 
   @override
@@ -463,9 +457,6 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get settingsAboutBody => 'مجاني دائمًا، بلا إعلانات ولا اشتراكات.';
-
-  @override
-  String get settingsLicenses => 'تراخيص البرمجيات مفتوحة المصدر';
 
   @override
   String get settingsSaveError => 'تعذّر حفظ التفضيل. حاول مرة أخرى.';
@@ -1611,6 +1602,9 @@ class AppLocalizationsAr extends AppLocalizations {
   String get verseShareScan => 'امسح الكود لفتح الآية';
 
   @override
+  String get shareScanApp => 'امسح الكود لفتح التطبيق';
+
+  @override
   String get readerShareImage => 'مشاركة كصورة';
 
   @override
@@ -2188,7 +2182,14 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get errorReportPrivacy =>
-      'محفوظ على هاتفك فقط. شاركه مع المطوّر إن أردت؛ لا يُرسل شيء تلقائيًا.';
+      'محفوظ على هاتفك. يمكنك مشاركته كاملًا مع المطوّر.';
+
+  @override
+  String get errorReportSend => 'إرسال تقارير الأخطاء تلقائيًا';
+
+  @override
+  String get errorReportSendBody =>
+      'تساعدنا على إصلاح المشكلات. بلا اسمك أو بريدك أو موقعك أو ما تكتبه.';
 
   @override
   String get errorReportShare => 'مشاركة التقرير';
@@ -2200,12 +2201,6 @@ class AppLocalizationsAr extends AppLocalizations {
   String errorReportCount(String count) {
     return '$count مسجّلة على هاتفك';
   }
-
-  @override
-  String get downloadsStoriesTab => 'القصص';
-
-  @override
-  String get downloadsLibraryTab => 'المكتبة';
 
   @override
   String get firstRunAccountTitle => 'مرحبًا بك في مدار الهدى';
@@ -4494,6 +4489,9 @@ class AppLocalizationsAr extends AppLocalizations {
   String get toolsLearning => 'التعلم';
 
   @override
+  String get toolsJourneys => 'الرحلات الإيمانية';
+
+  @override
   String get toolsMore => 'المزيد';
 
   @override
@@ -5149,15 +5147,6 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get sunnahSourceTitle => 'المصدر';
-
-  @override
-  String get sourcesTitle => 'المصادر والتراخيص';
-
-  @override
-  String get sourcesSubtitle => 'من أين جاء النص والتلاوات والتسجيلات';
-
-  @override
-  String get sourcesAdhan => 'تسجيلات الأذان';
 
   @override
   String get academyStartLesson => 'ابدأ الدرس';

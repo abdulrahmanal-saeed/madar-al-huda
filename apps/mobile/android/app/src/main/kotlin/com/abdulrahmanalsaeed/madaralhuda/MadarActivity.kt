@@ -78,6 +78,19 @@ class MadarActivity : AudioServiceActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         val messenger = flutterEngine.dartExecutor.binaryMessenger
+        // The phone's model and Android level, for the error reports.
+        MethodChannel(messenger, "madar/device").setMethodCallHandler { call, result ->
+            if (call.method == "describe") {
+                result.success(
+                    mapOf(
+                        "model" to "${Build.MANUFACTURER} ${Build.MODEL}",
+                        "sdk" to Build.VERSION.SDK_INT,
+                    ),
+                )
+            } else {
+                result.notImplemented()
+            }
+        }
         MethodChannel(messenger, "madar/content_news").setMethodCallHandler { call, result ->
             when (call.method) {
                 "configure" -> {

@@ -14,7 +14,6 @@ class SettingsRepository {
   static const String languageKey = 'settings.language';
   static const String themeKey = 'settings.theme';
   static const String reduceMotionKey = 'settings.reduceMotion';
-  static const String seasonalKey = 'settings.seasonalDecorations';
 
   /// Current on-disk format. Increment together with a migration.
   static const String schemaVersion = '1';
@@ -25,7 +24,6 @@ class SettingsRepository {
     languageKey,
     themeKey,
     reduceMotionKey,
-    seasonalKey,
   };
 
   /// Loads settings. Missing or unrecognised values fall back to defaults,
@@ -34,7 +32,6 @@ class SettingsRepository {
     language: AppLanguage.fromStorage(_store.getString(languageKey)),
     theme: AppThemePreference.fromStorage(_store.getString(themeKey)),
     reduceMotion: _store.getBool(reduceMotionKey) ?? false,
-    seasonalDecorations: _store.getBool(seasonalKey) ?? true,
   );
 
   // Each save writes the schema marker *before* the value. If the marker
@@ -56,11 +53,6 @@ class SettingsRepository {
   Future<void> saveReduceMotion({required bool enabled}) async {
     await _ensureSchemaMarker();
     await _store.setBool(reduceMotionKey, value: enabled);
-  }
-
-  Future<void> saveSeasonalDecorations({required bool enabled}) async {
-    await _ensureSchemaMarker();
-    await _store.setBool(seasonalKey, value: enabled);
   }
 
   Future<void> _ensureSchemaMarker() async {

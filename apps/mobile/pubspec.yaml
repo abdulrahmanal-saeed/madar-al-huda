@@ -104,6 +104,7 @@ flutter:
     - assets/brand/
     - assets/brand/shortcuts/
     - assets/images/
+    - assets/legal/privacy.json
     - assets/fonts/notosansarabic/OFL.txt
     - assets/fonts/notokufiarabic/OFL.txt
     - assets/fonts/notonaskharabic/OFL.txt

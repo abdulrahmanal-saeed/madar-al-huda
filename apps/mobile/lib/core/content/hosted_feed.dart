@@ -88,6 +88,20 @@ class HostedFeed {
   Future<({String body, String? etag})?> fetchJson(Uri url, String? etag) =>
       _fetch(url, etag).timeout(_timeout);
 
+  /// One published picture, or null when the server does not answer with a
+  /// picture of at most [max] bytes.
+  Future<List<int>?> fetchPicture(Uri url, {required int max}) async {
+    final response = await _client
+        .get(url)
+        .timeout(const Duration(seconds: 20));
+    final type = response.headers['content-type'] ?? '';
+    return response.statusCode == 200 &&
+            type.startsWith('image/') &&
+            response.bodyBytes.length <= max
+        ? response.bodyBytes
+        : null;
+  }
+
   Future<({String body, String? etag})?> _fetch(Uri url, String? etag) async {
     final request = http.Request('GET', url)
       ..followRedirects = false

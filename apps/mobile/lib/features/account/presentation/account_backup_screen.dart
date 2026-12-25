@@ -2,16 +2,14 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/auth/account_auth.dart';
 import '../../../core/localization/l10n_extension.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/madar_surfaces.dart';
 import '../../../core/widgets/responsive_content.dart';
+import '../../settings/presentation/privacy_screen.dart';
 import '../application/account_sync.dart';
-
-final privacyPolicyUri = Uri.https('quran.abdulrahmanalsaeed.com', '/privacy/');
 
 final _usedByAnotherProvider = FutureProvider.autoDispose<bool>((ref) {
   ref.watch(signedInUserProvider);
@@ -118,9 +116,10 @@ class _AccountBackupScreenState extends ConsumerState<AccountBackupScreen> {
                       alignment: AlignmentDirectional.centerStart,
                       child: TextButton(
                         onPressed: () => unawaited(
-                          launchUrl(
-                            privacyPolicyUri,
-                            mode: LaunchMode.externalApplication,
+                          Navigator.of(context).push<void>(
+                            MaterialPageRoute(
+                              builder: (_) => const PrivacyScreen(),
+                            ),
                           ),
                         ),
                         child: Text(l10n.accountPrivacyPolicy),

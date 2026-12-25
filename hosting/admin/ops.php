@@ -7,8 +7,8 @@ declare(strict_types=1);
  */
 
 /** Every monitoring page. A page is in the menu only while M7 is on (opsPages()). */
-const OPS_PAGES = ['ops_health' => 'صحة المشروع', 'ops_recovery' => 'النسخ والاستعادة', 'ops_deploys' => 'الإصدارات والنشر', 'ops_inbox' => 'صندوق المتابعة'];
-const OPS_SECTIONS = ['ops_health', 'ops_recovery', 'ops_deploys', 'ops_inbox'];
+const OPS_PAGES = ['ops_health' => 'صحة المشروع', 'ops_recovery' => 'النسخ والاستعادة', 'ops_deploys' => 'الإصدارات والنشر', 'ops_inbox' => 'صندوق المتابعة', 'app_errors' => 'أخطاء التطبيق'];
+const OPS_SECTIONS = ['ops_health', 'ops_recovery', 'ops_deploys', 'ops_inbox', 'app_errors'];
 
 const OPS_SITE = 'https://quran.abdulrahmanalsaeed.com';
 /** How long a worker may be silent before it counts as stopped: three turns of a five-minute cron. */

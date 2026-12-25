@@ -272,10 +272,6 @@
   "@settingsReduceMotion": {"description": "Accessibility toggle title."},
   "settingsReduceMotionSubtitle": "Minimize animations and screen transitions",
   "@settingsReduceMotionSubtitle": {"description": "Accessibility toggle description."},
-  "settingsSeasonal": "Seasonal decorations",
-  "@settingsSeasonal": {"description": "Toggle title: seasonal look of the app."},
-  "settingsSeasonalSubtitle": "Colours and garlands of Ramadan, Eid and other seasons",
-  "@settingsSeasonalSubtitle": {"description": "Toggle description: seasonal look of the app."},
   "settingsAccount": "Account",
   "@settingsAccount": {"description": "Settings group: account."},
   "settingsGuestMode": "Guest mode",
@@ -296,8 +292,6 @@
   "@settingsAbout": {"description": "Settings group: about the app."},
   "settingsAboutBody": "Free forever, with no ads and no subscriptions.",
   "@settingsAboutBody": {"description": "About text: product promise."},
-  "settingsLicenses": "Open-source licenses",
-  "@settingsLicenses": {"description": "Opens the open-source licenses page."},
   "settingsSaveError": "Couldn't save your preference. Please try again.",
   "@settingsSaveError": {"description": "Shown when saving a setting fails."},
 
@@ -1504,6 +1498,8 @@
   "@verseShareScan": {
     "description": "Scan to open the verse"
   },
+  "shareScanApp": "Scan to open the app",
+  "@shareScanApp": {"description":"Under the code on a shared picture of a dua or hadith."},
   "readerShareImage": "Share as image",
   "@readerShareImage": {"description":"Shares the verse as a picture."},
   "locationChange": "Change",
@@ -1852,18 +1848,18 @@
   "@errorReportTitle": {"description":"Settings row."},
   "errorReportNone": "No errors recorded",
   "@errorReportNone": {"description":"No errors."},
-  "errorReportPrivacy": "Kept on this phone only. Share it with the developer if you want; nothing is sent by itself.",
+  "errorReportPrivacy": "Kept on your phone. You can share the full report with the developer.",
   "@errorReportPrivacy": {"description":"Privacy note."},
+  "errorReportSend": "Send error reports automatically",
+  "@errorReportSend": { "description": "Error report automatic sending" },
+  "errorReportSendBody": "Helps us fix problems. No name, email, location or anything you type.",
+  "@errorReportSendBody": { "description": "Error report automatic sending" },
   "errorReportShare": "Share the report",
   "@errorReportShare": {"description":"Share."},
   "errorReportClear": "Clear",
   "@errorReportClear": {"description":"Clear."},
   "errorReportCount": "{count} recorded on this phone",
   "@errorReportCount": {"description":"Error count.","placeholders":{"count":{"type":"String"}}},
-  "downloadsStoriesTab": "Stories",
-  "@downloadsStoriesTab": {"description":"Downloads tab."},
-  "downloadsLibraryTab": "Library",
-  "@downloadsLibraryTab": {"description":"Downloads tab."},
   "firstRunAccountTitle": "Welcome to Madar Al-Huda",
   "@firstRunAccountTitle": {"description":"Welcome heading on the first-run account screen."},
   "firstRunAccountBody": "Sign in to keep your prayer, Academy and khatma progress and take it to any device. You can start as a guest and sign in later.",
@@ -3303,6 +3299,10 @@
   "@toolsLearning": {
     "description": "Group of tools"
   },
+  "toolsJourneys": "Faith journeys",
+  "@toolsJourneys": {
+    "description": "The tools page entry that opens the faith journeys."
+  },
   "toolsMore": "More",
   "@toolsMore": {
     "description": "Group of tools"
@@ -3985,12 +3985,6 @@
   "@sunnahHintKahf": {"description": "Under Surah Al-Kahf"},
   "sunnahSourceTitle": "Source",
   "@sunnahSourceTitle": {"description": "Title of the source popup"},
-  "sourcesTitle": "Sources and licences",
-  "@sourcesTitle": {"description": "Settings entry and page title"},
-  "sourcesSubtitle": "Where the text, recitations and recordings come from",
-  "@sourcesSubtitle": {"description": "Under the sources entry"},
-  "sourcesAdhan": "Adhan recordings",
-  "@sourcesAdhan": {"description": "Heading on the sources page"},
   "academyStartLesson": "Start the lesson",
   "@academyStartLesson": {"description": "Button on a lesson not yet begun"},
   "academyStartTrack": "Start {track}",

@@ -238,11 +238,26 @@ void main() {
     );
     Finder row() =>
         find.byKey(const ValueKey('downloads-reciter-mp3quran-121'));
-    Future<void> reach() => tester.scrollUntilVisible(
-      row(),
-      200,
-      scrollable: find.byType(Scrollable).first,
-    );
+    Future<void> reach() async {
+      // The recitations are in a section of their own, closed at first.
+      if (row().evaluate().isEmpty) {
+        await tester.tap(
+          find
+              .descendant(
+                of: find.byKey(const Key('downloads-section-recitations')),
+                matching: find.byType(ListTile),
+              )
+              .first,
+        );
+        await tester.pumpAndSettle();
+      }
+      await tester.scrollUntilVisible(
+        row(),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+    }
+
     Finder says(String done, String all) => find.descendant(
       of: row(),
       matching: find.text(en.downloadsReciterProgress(done, all)),

@@ -2,8 +2,10 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../app/deep_links.dart';
 import '../../../core/localization/l10n_extension.dart';
 import '../../../core/localization/numbers.dart';
+import '../../../core/routing/app_routes.dart';
 import '../../../core/theme/app_look.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_tokens.dart';
@@ -11,6 +13,7 @@ import '../../../core/widgets/madar_loader.dart';
 import '../../../core/widgets/madar_surfaces.dart';
 import '../../../core/widgets/reading_design.dart';
 import '../../../core/widgets/responsive_content.dart';
+import '../../quran/presentation/text_share.dart';
 import '../data/hadith_app_data.dart';
 import '../data/local/hadith_user_store.dart';
 import '../domain/hadith_preview.dart';
@@ -239,17 +242,37 @@ class _DayActions extends ConsumerWidget {
           key: const Key('hadith-day-share'),
           icon: Icons.share_outlined,
           label: l10n.hadithShare,
-          onPressed: () async {
-            try {
-              await const MethodChannel('madar/share')
-                  .invokeMethod<void>('shareText', shareText());
-            } on Exception {
-              if (context.mounted) {
-                ScaffoldMessenger.of(
-                  context,
-                ).showSnackBar(SnackBar(content: Text(l10n.readerShareFailed)));
-              }
-            }
+          onPressed: () {
+            final translation = language == 'ar'
+                ? ''
+                : record.text.exactly(language);
+            final source = [
+              record.takhrij.pick(language),
+              for (final grading in record.gradings)
+                [
+                  grading.grade.pick(language),
+                  grading.scholar.pick(language),
+                ].where((part) => part.isNotEmpty).join(' — '),
+              if (translation.isNotEmpty)
+                ...hadithCreditLines(
+                  record,
+                  language,
+                  l10n.hadithSourceVersion,
+                ),
+            ].where((line) => line.isNotEmpty).join('\n');
+            showTextShare(
+              context,
+              heading: l10n.hadithOfTheDay,
+              body: record.text.ar.isEmpty
+                  ? record.text.pick(language)
+                  : record.text.ar,
+              translation: translation.isEmpty ? null : translation,
+              source: source.isEmpty ? null : source,
+              reference: l10n.hadithOfTheDay,
+              link: appLinkFor(AppRoutes.hadith),
+              text: shareText(),
+              fileName: 'hadith-of-the-day.png',
+            );
           },
         ),
         CardAction(
