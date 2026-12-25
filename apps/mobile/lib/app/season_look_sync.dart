@@ -6,7 +6,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/config/m3_config_controller.dart';
 import '../core/config/season_look.dart';
-import '../features/settings/application/settings_controller.dart';
 import 'season_view.dart';
 
 /// Takes the coming season looks to the phone. The default does nothing, so
@@ -53,12 +52,6 @@ final class PhoneSeasonLooks implements SeasonLookTarget {
 final seasonLookPlanProvider = Provider<List<SeasonLookRun>?>((ref) {
   final config = ref.watch(m3ConfigControllerProvider);
   if (config.isPreview) return null;
-  // A reader without seasonal decorations keeps the original icon too.
-  if (!ref.watch(
-    settingsControllerProvider.select((s) => s.seasonalDecorations),
-  )) {
-    return const [];
-  }
   if (config.source == M3ConfigSource.bundled) return null;
   return seasonLookRuns(config.runtime, ref.watch(localDayProvider));
 });

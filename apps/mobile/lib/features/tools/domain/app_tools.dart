@@ -8,6 +8,7 @@ import '../../../core/content/app_settings.dart';
 import '../../../core/localization/app_locales.dart';
 import '../../../core/platform/web_app.dart';
 import '../../../core/routing/app_routes.dart';
+import '../../journeys/application/journeys_catalog.dart';
 
 enum ToolGroup { prayer, quran, remembrance, learning, more }
 
@@ -240,6 +241,17 @@ final _all = [
     label: (l) => l.sectionStoriesTitle,
     feature: AppFeature.stories,
   ),
+  if (journeysHomeEnabled)
+    AppTool(
+      id: 'journeys',
+      group: ToolGroup.learning,
+      route: AppRoutes.journeys,
+      // It lives in Home's branch, so the dock stays.
+      push: false,
+      icon: Icons.route_outlined,
+      label: (l) => l.toolsJourneys,
+      words: ['رحلة', 'ختمة', 'journey'],
+    ),
   AppTool(
     id: 'zakat',
     group: ToolGroup.more,

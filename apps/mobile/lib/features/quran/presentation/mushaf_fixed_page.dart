@@ -3,7 +3,6 @@ import 'dart:math' as math;
 
 import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/localization/l10n_extension.dart';
 import '../../../core/localization/numbers.dart';
@@ -669,18 +668,14 @@ class _FallbackNote extends StatelessWidget {
   final TextStyle? style;
 
   @override
-  Widget build(BuildContext context) => InkWell(
-    onTap: () => launchUrl(
-      Uri.https('tanzil.net', '/docs/Text_License'),
-      mode: LaunchMode.externalApplication,
-    ),
-    child: Center(
-      child: FittedBox(
-        fit: BoxFit.scaleDown,
-        child: Text(
-          arabic ? 'الصفحة لم تُحمَّل بعد وتظهر بخط بديل، والنص من Tanzil' : 'Page not downloaded yet, shown in a fallback script · Text: Tanzil',
-          style: style,
-        ),
+  Widget build(BuildContext context) => Center(
+    child: FittedBox(
+      fit: BoxFit.scaleDown,
+      child: Text(
+        arabic
+            ? 'الصفحة لم تُحمَّل بعد وتظهر بخط بديل'
+            : 'Page not downloaded yet, shown in a fallback script',
+        style: style,
       ),
     ),
   );

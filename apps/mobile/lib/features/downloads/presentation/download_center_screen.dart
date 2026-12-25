@@ -19,6 +19,10 @@ import '../../academy/presentation/academy_offline_card.dart';
 import '../../adhkar/data/adhkar_catalog.dart';
 import '../../books/presentation/saved_books.dart';
 import '../../hadith/presentation/hadith_book_downloads.dart';
+import '../../journeys/application/journeys_catalog.dart';
+import '../../journeys/data/journey_reading.dart';
+import '../../journeys/presentation/journey_download_card.dart';
+import '../../journeys/presentation/journeys_screens.dart';
 import '../../learning/data/learning_catalog.dart';
 import '../../learning/data/learning_files.dart';
 import '../../learning/data/prophet_stories.dart';
@@ -28,8 +32,6 @@ import '../../quran/data/hosted_mushaf.dart';
 import '../../quran/data/mushaf_source.dart';
 import '../../quran/data/offline_recitations.dart';
 import '../../tafsir/presentation/tafsir_manager.dart';
-
-enum _DownloadsTab { recitations, stories, library }
 
 /// Shows what is installed and what can be downloaded for offline use.
 class DownloadCenterScreen extends ConsumerStatefulWidget {
@@ -41,8 +43,14 @@ class DownloadCenterScreen extends ConsumerStatefulWidget {
 }
 
 class _DownloadCenterScreenState extends ConsumerState<DownloadCenterScreen> {
-  _DownloadsTab _tab = _DownloadsTab.recitations;
   String _query = '';
+  final _search = TextEditingController();
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -86,16 +94,34 @@ class _DownloadCenterScreenState extends ConsumerState<DownloadCenterScreen> {
 
     Widget heading(String text) => Padding(
       padding: const EdgeInsets.fromLTRB(
+        AppSpacing.lg,
+        AppSpacing.md,
+        AppSpacing.lg,
         AppSpacing.xs,
-        AppSpacing.xl,
-        AppSpacing.xs,
-        AppSpacing.sm,
       ),
       child: Text(
         text,
-        style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
       ),
     );
+
+    final arabic = language == 'ar';
+    final savedReaders = readers.where((r) => savedFor(r) > 0).length;
+    final journeys =
+        ref.watch(offlineJourneysProvider).asData?.value ?? const [];
+    var keptJourneys = 0;
+    for (final journey in journeys) {
+      final kept = ref
+          .watch(journeyReadingStateProvider(journey.id))
+          .asData
+          ?.value;
+      if (kept?.complete == true) keptJourneys++;
+    }
+    final seasonSections = [
+      for (final section in librarySections)
+        if (section.seasons.isNotEmpty) section,
+    ];
+    final hasStories = stories != null && stories.isNotEmpty;
 
     return Scaffold(
       appBar: AppBar(title: Text(l10n.downloadsTitle)),
@@ -110,76 +136,102 @@ class _DownloadCenterScreenState extends ConsumerState<DownloadCenterScreen> {
                   const SizedBox(height: AppSpacing.md),
                   const _DeviceSummary(),
                   const CollectionDownloadStatus(),
-                  const SizedBox(height: AppSpacing.lg),
-                  const MushafDownloads(),
-                  const SizedBox(height: AppSpacing.lg),
-                  SegmentedButton<_DownloadsTab>(
-                    key: const Key('downloads-tabs'),
-                    showSelectedIcon: false,
-                    segments: [
-                      ButtonSegment(
-                        value: _DownloadsTab.recitations,
-                        icon: const Icon(Icons.headphones_outlined),
-                        label: Text(l10n.downloadsRecitations),
-                      ),
-                      if (stories != null && stories.isNotEmpty)
-                        ButtonSegment(
-                          value: _DownloadsTab.stories,
-                          icon: const Icon(Icons.auto_stories_outlined),
-                          label: Text(l10n.downloadsStoriesTab),
-                        ),
-                      ButtonSegment(
-                        value: _DownloadsTab.library,
-                        icon: const Icon(Icons.library_books_outlined),
-                        label: Text(l10n.downloadsLibraryTab),
-                      ),
-                    ],
-                    selected: {_tab},
-                    onSelectionChanged: (value) =>
-                        setState(() => _tab = value.single),
+                  const SizedBox(height: AppSpacing.sm),
+                  _Section(
+                    name: 'mushaf',
+                    icon: Icons.menu_book_outlined,
+                    category: MadarCategory.quran,
+                    title: arabic ? 'المصحف' : 'Mushaf',
+                    summary: arabic
+                        ? 'المصحف المطبوع صفحة صفحة'
+                        : 'The printed pages',
+                    children: const [MushafDownloads(framed: false)],
                   ),
-                  if (_tab == _DownloadsTab.recitations) ...[
-                    if (allReaders > 6) ...[
-                      const SizedBox(height: AppSpacing.md),
-                      TextField(
-                        key: const Key('downloads-search'),
-                        onChanged: (value) => setState(() => _query = value),
-                        decoration: InputDecoration(
-                          prefixIcon: const Icon(Icons.search),
-                          hintText: l10n.recitationSearchReciter,
-                          isDense: true,
-                          border: const OutlineInputBorder(
-                            borderRadius: BorderRadius.all(Radius.circular(28)),
+                  _Section(
+                    name: 'recitations',
+                    icon: Icons.headphones_outlined,
+                    category: MadarCategory.quran,
+                    title: l10n.downloadsRecitations,
+                    summary: savedReaders == 0
+                        ? (arabic
+                              ? 'لم تحمّل تلاوة بعد'
+                              : 'No recitation saved yet')
+                        : (arabic
+                              ? 'المحمّل: ${number(savedReaders)} من القرّاء'
+                              : 'Saved reciters: ${number(savedReaders)}'),
+                    onChanged: (open) {
+                      if (open) return;
+                      _search.clear();
+                      setState(() => _query = '');
+                    },
+                    children: [
+                      if (allReaders > 6)
+                        Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: AppSpacing.lg,
+                          ),
+                          child: TextField(
+                            key: const Key('downloads-search'),
+                            controller: _search,
+                            onChanged: (value) =>
+                                setState(() => _query = value),
+                            decoration: InputDecoration(
+                              prefixIcon: const Icon(Icons.search),
+                              hintText: l10n.recitationSearchReciter,
+                              isDense: true,
+                              border: const OutlineInputBorder(
+                                borderRadius: BorderRadius.all(
+                                  Radius.circular(28),
+                                ),
+                              ),
+                            ),
                           ),
                         ),
-                      ),
+                      if (readers.isEmpty)
+                        ListTile(title: Text(l10n.downloadsNoReciters)),
+                      for (final reader in readers)
+                        _ReciterRow(
+                          reader: reader,
+                          saved: saved,
+                          busy: busy,
+                          number: number,
+                        ),
                     ],
-                    heading(l10n.downloadsRecitations),
-                    MadarCard(
-                      padding: EdgeInsets.zero,
-                      child: Column(
-                        children: [
-                          if (readers.isEmpty)
-                            ListTile(title: Text(l10n.downloadsNoReciters)),
-                          for (final reader in readers)
-                            _ReciterRow(
-                              reader: reader,
-                              saved: saved,
-                              busy: busy,
-                              number: number,
-                            ),
-                        ],
-                      ),
+                  ),
+                  if (journeys.isNotEmpty)
+                    _Section(
+                      name: 'journeys',
+                      icon: Icons.tour_outlined,
+                      category: MadarCategory.library,
+                      title: journeysTitle(context),
+                      summary: arabic
+                          ? '${number(keptJourneys)} من '
+                                '${number(journeys.length)} محمّلة'
+                          : '${number(keptJourneys)} of '
+                                '${number(journeys.length)} saved',
+                      children: [
+                        for (final journey in journeys)
+                          JourneyDownloadCard(
+                            journeyId: journey.id,
+                            title: isQuranJourney(journey.id)
+                                ? (arabic ? 'رحلة مع القرآن' : 'Quran Journey')
+                                : journey.definition.title.of(language),
+                            framed: false,
+                          ),
+                      ],
                     ),
-                  ],
-                  if (_tab == _DownloadsTab.stories &&
-                      stories != null &&
-                      stories.isNotEmpty) ...[
-                    heading(l10n.downloadsStories),
-                    MadarCard(
-                      padding: EdgeInsets.zero,
-                      child: Column(
-                        children: [
+                  if (hasStories || seasonSections.isNotEmpty)
+                    _Section(
+                      name: 'stories',
+                      icon: Icons.auto_stories_outlined,
+                      category: MadarCategory.library,
+                      title: arabic ? 'القصص والسيرة' : 'Stories and Sirah',
+                      summary: arabic
+                          ? 'حلقات صوتية ومرئية'
+                          : 'Audio and video episodes',
+                      children: [
+                        if (hasStories) ...[
+                          heading(l10n.downloadsStories),
                           for (final series in stories)
                             _SeriesRow(
                               series: series,
@@ -187,15 +239,36 @@ class _DownloadCenterScreenState extends ConsumerState<DownloadCenterScreen> {
                               number: number,
                             ),
                         ],
-                      ),
+                        for (final section in seasonSections) ...[
+                          heading(arabic ? section.title.ar : section.title.en),
+                          for (final series in section.seasons)
+                            _SeriesRow(
+                              series: series,
+                              includeVideo: true,
+                              busy: busy,
+                              number: number,
+                            ),
+                        ],
+                      ],
                     ),
-                  ],
-                  if (_tab == _DownloadsTab.library) ...[
-                    heading(l10n.downloadsLibrary),
-                    const TafsirDownloadCard(),
-                    MadarCard(
-                      padding: EdgeInsets.zero,
-                      child: ListTile(
+                  _Section(
+                    name: 'library',
+                    icon: Icons.library_books_outlined,
+                    category: MadarCategory.library,
+                    title: arabic
+                        ? 'الحديث والتفسير والكتب'
+                        : 'Hadith, tafsir and books',
+                    summary: libraryFeed != null
+                        ? l10n.downloadsLibrarySaved
+                        : l10n.downloadsLibraryMissing,
+                    children: [
+                      const Padding(
+                        padding: EdgeInsets.symmetric(
+                          horizontal: AppSpacing.sm,
+                        ),
+                        child: TafsirDownloadCard(),
+                      ),
+                      ListTile(
                         leading: MadarRowIcon(
                           libraryFeed != null
                               ? Icons.offline_pin
@@ -221,39 +294,41 @@ class _DownloadCenterScreenState extends ConsumerState<DownloadCenterScreen> {
                           child: Text(l10n.downloadsUpdate),
                         ),
                       ),
-                    ),
-                    if (managedReleaseEnabled) ...[
-                      heading(l10n.sectionHadithTitle),
-                      const HadithBookDownloads(),
-                    ],
-                    if (ref.watch(appSettingsProvider).academyEnabled) ...[
-                      heading(l10n.sectionAcademyTitle),
-                      const AcademyOfflineCard(),
-                    ],
-                    const SavedBooks(),
-                    for (final section in librarySections)
-                      if (section.seasons.isNotEmpty) ...[
-                        heading(
-                          language == 'ar'
-                              ? section.title.ar
-                              : section.title.en,
-                        ),
-                        MadarCard(
-                          padding: EdgeInsets.zero,
-                          child: Column(
-                            children: [
-                              for (final series in section.seasons)
-                                _SeriesRow(
-                                  series: series,
-                                  includeVideo: true,
-                                  busy: busy,
-                                  number: number,
-                                ),
-                            ],
+                      if (managedReleaseEnabled) ...[
+                        heading(l10n.sectionHadithTitle),
+                        const Padding(
+                          padding: EdgeInsets.symmetric(
+                            horizontal: AppSpacing.sm,
                           ),
+                          child: HadithBookDownloads(),
                         ),
                       ],
-                  ],
+                      const Padding(
+                        padding: EdgeInsets.symmetric(
+                          horizontal: AppSpacing.sm,
+                        ),
+                        child: SavedBooks(),
+                      ),
+                    ],
+                  ),
+                  if (ref.watch(appSettingsProvider).academyEnabled)
+                    _Section(
+                      name: 'academy',
+                      icon: Icons.school_outlined,
+                      category: MadarCategory.library,
+                      title: l10n.sectionAcademyTitle,
+                      summary: arabic
+                          ? 'الدروس للقراءة دون إنترنت'
+                          : 'Lessons to read offline',
+                      children: const [
+                        Padding(
+                          padding: EdgeInsets.symmetric(
+                            horizontal: AppSpacing.sm,
+                          ),
+                          child: AcademyOfflineCard(),
+                        ),
+                      ],
+                    ),
                 ],
               ),
             ),
@@ -262,6 +337,46 @@ class _DownloadCenterScreenState extends ConsumerState<DownloadCenterScreen> {
       ),
     );
   }
+}
+
+/// One kind of download, closed until its owner is tapped. What is inside is
+/// built only while it is open.
+class _Section extends StatelessWidget {
+  const _Section({
+    required this.name,
+    required this.icon,
+    required this.category,
+    required this.title,
+    required this.summary,
+    required this.children,
+    this.onChanged,
+  });
+
+  final String name;
+  final IconData icon;
+  final MadarCategory category;
+  final String title;
+  final String summary;
+  final List<Widget> children;
+  final ValueChanged<bool>? onChanged;
+
+  @override
+  Widget build(BuildContext context) => MadarCard(
+    padding: EdgeInsets.zero,
+    margin: const EdgeInsets.only(top: AppSpacing.sm),
+    child: ExpansionTile(
+      key: Key('downloads-section-$name'),
+      leading: MadarRowIcon(icon, category: category),
+      title: Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
+      subtitle: Text(summary),
+      shape: const Border(),
+      collapsedShape: const Border(),
+      childrenPadding: const EdgeInsets.only(bottom: AppSpacing.sm),
+      expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
+      onExpansionChanged: onChanged,
+      children: children,
+    ),
+  );
 }
 
 class _DeviceSummary extends StatelessWidget {
@@ -596,7 +711,10 @@ final _mushafDownloadListProvider =
 
 /// The printed Mushaf editions, saved page by page for reading offline.
 class MushafDownloads extends ConsumerStatefulWidget {
-  const MushafDownloads({super.key});
+  const MushafDownloads({this.framed = true, super.key});
+
+  /// Off inside a section that already carries the Mushaf's title and card.
+  final bool framed;
 
   @override
   ConsumerState<MushafDownloads> createState() => _MushafDownloadsState();
@@ -623,114 +741,121 @@ class _MushafDownloadsState extends ConsumerState<MushafDownloads> {
     final theme = Theme.of(context);
     final state = ref.watch(mushafDownloadProvider);
     final downloads = ref.read(mushafDownloadProvider.notifier);
-    return MadarCard(
-      key: const Key('mushaf-downloads'),
-      padding: EdgeInsets.zero,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            ListTile(
-              leading: const MadarRowIcon(
-                Icons.menu_book_outlined,
-                category: MadarCategory.quran,
-              ),
-              title: Text(arabic ? 'المصحف بدون إنترنت' : 'Mushaf offline'),
-              subtitle: Text(
-                arabic
-                    ? 'كل صفحة تفتحها تُحفظ على جهازك. حمّل المصحف كاملًا ليعمل كله دون اتصال.'
-                    : 'Every page you open is kept on your phone. Download the whole Mushaf to read it all offline.',
-              ),
+    final body = Padding(
+      padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          ListTile(
+            leading: widget.framed
+                ? const MadarRowIcon(
+                    Icons.menu_book_outlined,
+                    category: MadarCategory.quran,
+                  )
+                : null,
+            title: widget.framed
+                ? Text(arabic ? 'المصحف بدون إنترنت' : 'Mushaf offline')
+                : null,
+            subtitle: Text(
+              arabic
+                  ? 'كل صفحة تفتحها تُحفظ على جهازك. حمّل المصحف كاملًا ليعمل كله دون اتصال.'
+                  : 'Every page you open is kept on your phone. Download the whole Mushaf to read it all offline.',
             ),
-            for (final (:source, :offered) in ref.watch(
-              _mushafDownloadListProvider,
-            ))
-              Builder(
-                builder: (context) {
-                  final entry = state[source];
-                  final saved = entry?.saved ?? 0;
-                  // A stopped edition is listed only to free its space.
-                  if (!offered && saved == 0) return const SizedBox.shrink();
-                  final running = entry?.running ?? false;
-                  final complete = saved >= source.pages;
-                  final megabytes = switch (source.hosted) {
-                    final edition? => (edition.bytes / (1024 * 1024)).ceil(),
-                    null => null,
-                  };
-                  final pages = arabic
-                      ? '${number(saved)} من ${number(source.pages)} صفحة'
-                      : '${number(saved)} of ${number(source.pages)} pages';
-                  final status = !offered
-                      ? (arabic
-                            ? 'متوقف الآن، ملفاته محفوظة على جهازك'
-                            : 'Paused now · its files are kept on your phone')
-                      : entry == null
-                      // Counting reads every saved page; until it ends, zero
-                      // would look like a lost download.
-                      ? (arabic
-                            ? 'جارٍ فحص الصفحات المحفوظة…'
-                            : 'Checking saved pages…')
-                      : complete
-                      ? (arabic ? 'محمّل بالكامل' : 'Fully downloaded')
-                      : megabytes == null
-                      ? pages
-                      : arabic
-                      ? '$pages، ${number(megabytes)} ميجابايت'
-                      : '$pages · ${number(megabytes)} MB';
-                  return Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      ListTile(
-                        key: ValueKey('mushaf-download-${source.name}'),
-                        title: Text(arabic ? source.ar : source.en),
-                        subtitle: Text(
-                          entry?.failed == true
-                              ? (arabic
-                                    ? '$status، توقف التحميل، تحقق من الاتصال'
-                                    : '$status · Stopped, check your connection')
-                              : status,
-                        ),
-                        trailing: entry == null
-                            ? null
-                            : complete || !offered
-                            ? IconButton(
-                                tooltip: arabic ? 'حذف من الجهاز' : 'Remove',
-                                onPressed: () =>
-                                    unawaited(downloads.remove(source)),
-                                icon: const Icon(Icons.delete_outline),
-                              )
-                            : running
-                            ? IconButton(
-                                tooltip: arabic ? 'إيقاف' : 'Pause',
-                                onPressed: () => downloads.stop(source),
-                                icon: const Icon(Icons.pause_circle_outline),
-                              )
-                            : IconButton(
-                                tooltip: arabic ? 'تحميل' : 'Download',
-                                onPressed: () =>
-                                    unawaited(downloads.start(source)),
-                                icon: const Icon(Icons.download_outlined),
-                              ),
+          ),
+          for (final (:source, :offered) in ref.watch(
+            _mushafDownloadListProvider,
+          ))
+            Builder(
+              builder: (context) {
+                final entry = state[source];
+                final saved = entry?.saved ?? 0;
+                // A stopped edition is listed only to free its space.
+                if (!offered && saved == 0) return const SizedBox.shrink();
+                final running = entry?.running ?? false;
+                final complete = saved >= source.pages;
+                final megabytes = switch (source.hosted) {
+                  final edition? => (edition.bytes / (1024 * 1024)).ceil(),
+                  null => null,
+                };
+                final pages = arabic
+                    ? '${number(saved)} من ${number(source.pages)} صفحة'
+                    : '${number(saved)} of ${number(source.pages)} pages';
+                final status = !offered
+                    ? (arabic
+                          ? 'متوقف الآن، ملفاته محفوظة على جهازك'
+                          : 'Paused now · its files are kept on your phone')
+                    : entry == null
+                    // Counting reads every saved page; until it ends, zero
+                    // would look like a lost download.
+                    ? (arabic
+                          ? 'جارٍ فحص الصفحات المحفوظة…'
+                          : 'Checking saved pages…')
+                    : complete
+                    ? (arabic ? 'محمّل بالكامل' : 'Fully downloaded')
+                    : megabytes == null
+                    ? pages
+                    : arabic
+                    ? '$pages، ${number(megabytes)} ميجابايت'
+                    : '$pages · ${number(megabytes)} MB';
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    ListTile(
+                      key: ValueKey('mushaf-download-${source.name}'),
+                      title: Text(arabic ? source.ar : source.en),
+                      subtitle: Text(
+                        entry?.failed == true
+                            ? (arabic
+                                  ? '$status، توقف التحميل، تحقق من الاتصال'
+                                  : '$status · Stopped, check your connection')
+                            : status,
                       ),
-                      if (running)
-                        Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: AppSpacing.lg,
-                          ),
-                          child: LinearProgressIndicator(
-                            value: saved / source.pages,
-                            backgroundColor:
-                                theme.colorScheme.surfaceContainerHighest,
-                          ),
+                      trailing: entry == null
+                          ? null
+                          : complete || !offered
+                          ? IconButton(
+                              tooltip: arabic ? 'حذف من الجهاز' : 'Remove',
+                              onPressed: () =>
+                                  unawaited(downloads.remove(source)),
+                              icon: const Icon(Icons.delete_outline),
+                            )
+                          : running
+                          ? IconButton(
+                              tooltip: arabic ? 'إيقاف' : 'Pause',
+                              onPressed: () => downloads.stop(source),
+                              icon: const Icon(Icons.pause_circle_outline),
+                            )
+                          : IconButton(
+                              tooltip: arabic ? 'تحميل' : 'Download',
+                              onPressed: () =>
+                                  unawaited(downloads.start(source)),
+                              icon: const Icon(Icons.download_outlined),
+                            ),
+                    ),
+                    if (running)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.lg,
                         ),
-                    ],
-                  );
-                },
-              ),
-          ],
-        ),
+                        child: LinearProgressIndicator(
+                          value: saved / source.pages,
+                          backgroundColor:
+                              theme.colorScheme.surfaceContainerHighest,
+                        ),
+                      ),
+                  ],
+                );
+              },
+            ),
+        ],
       ),
     );
+    return widget.framed
+        ? MadarCard(
+            key: const Key('mushaf-downloads'),
+            padding: EdgeInsets.zero,
+            child: body,
+          )
+        : KeyedSubtree(key: const Key('mushaf-downloads'), child: body);
   }
 }

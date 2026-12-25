@@ -13,6 +13,7 @@ import '../../../core/widgets/responsive_content.dart';
 import '../../quran/data/mushaf_edition.dart';
 import '../application/journeys_catalog.dart';
 import '../data/journey_calendar_store.dart';
+import '../data/journey_reading.dart';
 import '../data/journey_text_scale.dart';
 import '../data/journeys_store.dart';
 import '../data/remote_journeys.dart';
@@ -23,6 +24,7 @@ import '../domain/journey_pacing.dart';
 import '../domain/journey_schedule.dart';
 import 'journey_blocks.dart';
 import 'journey_calendar_labels.dart';
+import 'journey_download_card.dart';
 import 'journey_lesson_view.dart';
 import 'journey_sections.dart';
 import 'journeys_screens.dart';
@@ -160,6 +162,10 @@ class JourneyPlanScreen extends ConsumerWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 _StatusCard(summary: summary),
+                Padding(
+                  padding: const EdgeInsets.only(top: AppSpacing.sm),
+                  child: JourneyDownloadCard(journeyId: definition.id),
+                ),
                 if (today.isNotEmpty) ...[
                   const SizedBox(height: AppSpacing.lg),
                   _Heading(
@@ -651,6 +657,9 @@ class JourneySessionScreen extends ConsumerWidget {
       journeyName,
       localizedDigits('$number', language),
     );
+    final savedPictures =
+        ref.watch(journeySavedPicturesProvider(journeyId)).asData?.value ??
+        const <String, Uri>{};
     final scale = ref.watch(journeyTextScaleProvider);
     final media = MediaQuery.of(context);
     return Scaffold(
@@ -708,7 +717,9 @@ class JourneySessionScreen extends ConsumerWidget {
                             lesson: lesson,
                             language: words!.lessonLanguage(language),
                             placement: placement,
-                            picture: (file) => journeyPicture(journeyId, file),
+                            picture: (file) =>
+                                savedPictures[file] ??
+                                journeyPicture(journeyId, file),
                           ),
                           if (_related(slot.session.blocks).isNotEmpty)
                             const JourneyLessonRelatedHeading(),

@@ -168,9 +168,9 @@ class HadithBookDownloads extends ConsumerWidget {
                 : entry.id,
             subtitle: [
               if (installed[entry.id] case final have?) ...[
-                l10n.hadithInstalledVersion(have.version),
+                l10n.hadithInstalledVersion(digits(have.version)),
                 if (compareHadithVersions(have.version, entry.version) < 0)
-                  l10n.hadithNewVersion(entry.version),
+                  l10n.hadithNewVersion(digits(entry.version)),
               ],
             ].join(context.labelSeparator),
             entry: entry,
@@ -184,7 +184,7 @@ class HadithBookDownloads extends ConsumerWidget {
               title: have.title.pick(language).isNotEmpty
                   ? have.title.pick(language)
                   : have.id,
-              subtitle: l10n.hadithInstalledVersion(have.version),
+              subtitle: l10n.hadithInstalledVersion(digits(have.version)),
             ),
         if (manifest.isLoading)
           const Padding(

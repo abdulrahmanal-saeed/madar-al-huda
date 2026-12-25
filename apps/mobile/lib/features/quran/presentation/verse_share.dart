@@ -385,7 +385,7 @@ class _ShareSheetState extends ConsumerState<_ShareSheet> {
                   VerseShareKind.picture => _preview(
                     VerseCard(
                       key: const ValueKey('verse-card'),
-                      surahName: widget.surah.arabicName,
+                      heading: 'سُورَةُ ${widget.surah.arabicName}',
                       verses: written!,
                       basmala: widget.edition.openingBasmala(
                         widget.surah.id,

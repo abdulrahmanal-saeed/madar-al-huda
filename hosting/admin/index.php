@@ -10,6 +10,9 @@ header('Referrer-Policy: no-referrer');
 if (($_GET['privacy'] ?? '') === '1') {
     require __DIR__ . '/privacy-public.php';
 }
+if (($_GET['feed'] ?? '') === 'privacy') {
+    require __DIR__ . '/privacy-feed.php';
+}
 require __DIR__ . '/content.php';
 require __DIR__ . '/bulk.php';
 require_once __DIR__ . '/content-news.php';
@@ -139,6 +142,7 @@ try {
         reportsTable($db);
         receiveReport($db);
     }
+    if (isset($_GET['client_error']) && opsEnabled()) receiveAppError($db);
     // M6-07: a sender follows their own report with its number and code.
     if (isset($_GET['ticket']) && !isset($_GET['section']) && supportEnabled()) serveSupport($db);
     if (isset($_GET['support']) && supportEnabled()) require __DIR__ . '/support-public.php';

@@ -241,6 +241,10 @@ class JourneySessionContent {
   }
 }
 
+/// The name of the copy of one session's words kept on the device.
+String journeySessionCacheName(String journeyId, String sessionId) =>
+    'madar-journey-$journeyId-$sessionId';
+
 /// One session's released words, kept on the device after the first read so
 /// a session opened once can be read again offline.
 final journeySessionContentProvider = FutureProvider.autoDispose
@@ -255,7 +259,7 @@ final journeySessionContentProvider = FutureProvider.autoDispose
           .watch(hostedFeedProvider)
           .load<JourneySessionContent?>(
             url: journeySessionUrl(key.journeyId, key.sessionId),
-            cacheName: 'madar-journey-${key.journeyId}-${key.sessionId}',
+            cacheName: journeySessionCacheName(key.journeyId, key.sessionId),
             decode: (raw) => JourneySessionContent.parse(
               raw,
               journeyId: key.journeyId,

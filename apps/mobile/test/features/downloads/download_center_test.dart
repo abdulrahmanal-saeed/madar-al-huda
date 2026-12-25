@@ -9,7 +9,6 @@ import 'package:madar_al_huda/core/localization/app_locales.dart';
 import 'package:madar_al_huda/core/routing/app_routes.dart';
 import 'package:madar_al_huda/core/storage/key_value_store.dart';
 import 'package:madar_al_huda/features/downloads/data/download_usage.dart';
-import 'package:madar_al_huda/features/downloads/presentation/download_center_screen.dart';
 import 'package:madar_al_huda/features/hadith/data/hadith_app_data.dart';
 import 'package:madar_al_huda/features/hadith/data/packages/hadith_package.dart';
 import 'package:madar_al_huda/features/hadith/domain/hadith_records.dart'
@@ -205,7 +204,21 @@ void main() {
     final l10n = lookupAppLocalizations(const Locale('en'));
     expect(find.text(l10n.downloadsTitle), findsOneWidget);
     expect(find.byKey(const ValueKey('downloads-used')), findsNothing);
+    // Each kind of download is a section, closed until it is tapped.
+    Future<void> toggle(String name) async {
+      final section = find.byKey(Key('downloads-section-$name'));
+      final header = find
+          .descendant(of: section, matching: find.byType(ListTile))
+          .first;
+      await tester.ensureVisible(header);
+      await tester.pumpAndSettle();
+      await tester.tap(header);
+      await _settleIo(tester);
+    }
+
     final row = find.byKey(ValueKey('downloads-reciter-${reader.key}'));
+    expect(row, findsNothing);
+    await toggle('recitations');
     expect(
       find.descendant(
         of: row,
@@ -213,20 +226,13 @@ void main() {
       ),
       findsOneWidget,
     );
-    // The Library tab only shows real downloadable content.
+    // The library section only shows real downloadable content.
     expect(find.text(l10n.downloadsOnlineOnlyBody), findsNothing);
-    await tester.tap(
-      find.descendant(
-        of: find.byType(DownloadCenterScreen),
-        matching: find.text(l10n.downloadsLibraryTab),
-      ),
-    );
-    await tester.pumpAndSettle();
+    await toggle('library');
     expect(find.text(l10n.downloadsOnlineOnly), findsNothing);
     expect(find.text(l10n.downloadsOnlineOnlyBody), findsNothing);
     expect(find.byKey(const Key('hadith-book-downloads')), findsOneWidget);
-    await tester.tap(find.text(l10n.downloadsRecitations).first);
-    await tester.pumpAndSettle();
+    await toggle('library');
 
     final remove = find.descendant(
       of: row,

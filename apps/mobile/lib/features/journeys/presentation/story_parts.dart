@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/theme/app_look.dart';
@@ -51,6 +53,12 @@ class StoryPicture extends StatelessWidget {
               color: scheme.surfaceContainerHigh,
               child: switch (url) {
                 null => instead,
+                // A downloaded story reads its picture from the phone.
+                final url when url.isScheme('file') => Image.file(
+                  File.fromUri(url),
+                  fit: BoxFit.cover,
+                  errorBuilder: (_, _, _) => instead,
+                ),
                 final url => Image.network(
                   url.toString(),
                   fit: BoxFit.cover,

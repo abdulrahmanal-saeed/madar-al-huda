@@ -848,18 +848,6 @@ abstract class AppLocalizations {
   /// **'Minimize animations and screen transitions'**
   String get settingsReduceMotionSubtitle;
 
-  /// Toggle title: seasonal look of the app.
-  ///
-  /// In en, this message translates to:
-  /// **'Seasonal decorations'**
-  String get settingsSeasonal;
-
-  /// Toggle description: seasonal look of the app.
-  ///
-  /// In en, this message translates to:
-  /// **'Colours and garlands of Ramadan, Eid and other seasons'**
-  String get settingsSeasonalSubtitle;
-
   /// Settings group: account.
   ///
   /// In en, this message translates to:
@@ -919,12 +907,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Free forever, with no ads and no subscriptions.'**
   String get settingsAboutBody;
-
-  /// Opens the open-source licenses page.
-  ///
-  /// In en, this message translates to:
-  /// **'Open-source licenses'**
-  String get settingsLicenses;
 
   /// Shown when saving a setting fails.
   ///
@@ -2978,6 +2960,12 @@ abstract class AppLocalizations {
   /// **'Scan to open the verse'**
   String get verseShareScan;
 
+  /// Under the code on a shared picture of a dua or hadith.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan to open the app'**
+  String get shareScanApp;
+
   /// Shares the verse as a picture.
   ///
   /// In en, this message translates to:
@@ -3917,8 +3905,20 @@ abstract class AppLocalizations {
   /// Privacy note.
   ///
   /// In en, this message translates to:
-  /// **'Kept on this phone only. Share it with the developer if you want; nothing is sent by itself.'**
+  /// **'Kept on your phone. You can share the full report with the developer.'**
   String get errorReportPrivacy;
+
+  /// Error report automatic sending
+  ///
+  /// In en, this message translates to:
+  /// **'Send error reports automatically'**
+  String get errorReportSend;
+
+  /// Error report automatic sending
+  ///
+  /// In en, this message translates to:
+  /// **'Helps us fix problems. No name, email, location or anything you type.'**
+  String get errorReportSendBody;
 
   /// Share.
   ///
@@ -3937,18 +3937,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{count} recorded on this phone'**
   String errorReportCount(String count);
-
-  /// Downloads tab.
-  ///
-  /// In en, this message translates to:
-  /// **'Stories'**
-  String get downloadsStoriesTab;
-
-  /// Downloads tab.
-  ///
-  /// In en, this message translates to:
-  /// **'Library'**
-  String get downloadsLibraryTab;
 
   /// Welcome heading on the first-run account screen.
   ///
@@ -7670,6 +7658,12 @@ abstract class AppLocalizations {
   /// **'Learning'**
   String get toolsLearning;
 
+  /// The tools page entry that opens the faith journeys.
+  ///
+  /// In en, this message translates to:
+  /// **'Faith journeys'**
+  String get toolsJourneys;
+
   /// Group of tools
   ///
   /// In en, this message translates to:
@@ -8803,24 +8797,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Source'**
   String get sunnahSourceTitle;
-
-  /// Settings entry and page title
-  ///
-  /// In en, this message translates to:
-  /// **'Sources and licences'**
-  String get sourcesTitle;
-
-  /// Under the sources entry
-  ///
-  /// In en, this message translates to:
-  /// **'Where the text, recitations and recordings come from'**
-  String get sourcesSubtitle;
-
-  /// Heading on the sources page
-  ///
-  /// In en, this message translates to:
-  /// **'Adhan recordings'**
-  String get sourcesAdhan;
 
   /// Button on a lesson not yet begun
   ///

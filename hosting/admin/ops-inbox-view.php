@@ -20,6 +20,7 @@ const OPS_EVENT_NAMES = [
     'review_agent' => [['طلبات نشر تنتظر قرارك', 'Publication requests wait for you'], ['أرسلها مساعد متصل. العدد: ', 'Sent by a connected assistant. Count: '], ['اقبل أو ارفض من صفحة ChatGPT و Claude.', 'Accept or refuse on the ChatGPT and Claude page.']],
     'review_fiqh' => [['مسائل فقهية جاهزة للمراجعة', 'Fiqh issues are ready for review'], ['مسودات مكتملة لم تُنشر. العدد: ', 'Whole drafts that are not published. Count: '], ['راجعها من إدارة الفقه المقارن.', 'Review them in the comparative fiqh editor.']],
     'tickets' => [['رسائل دعم جديدة', 'New support messages'], ['لم يفتحها أحد. العدد: ', 'Nobody has opened them. Count: '], ['افتح الدعم. نص الرسائل لا يظهر هنا.', 'Open Support. Messages are never shown here.']],
+    'app_errors' => [['أخطاء من هواتف المستخدمين', 'Errors from people’s phones'], ['أنواع أخطاء لم تُحل. العدد: ', 'Kinds of error not solved. Count: '], ['افتح أخطاء التطبيق.', 'Open App errors.']],
     'backup_done' => [['نسخة احتياطية اكتملت', 'A backup finished'], ['نسخة قاعدة البيانات رُفعت وتأكدت.', 'The database copy was uploaded and verified.'], ['لا شيء مطلوب.', 'Nothing to do.']],
     'deploy_done' => [['نشر اكتمل', 'A deployment finished'], ['الخادم سجل نهاية نشر ناجح.', 'The server recorded the end of a deployment.'], ['لا شيء مطلوب.', 'Nothing to do.']],
     'published' => [['محتوى نُشر في موعده', 'Something was published on time'], ['', ''], ['لا شيء مطلوب.', 'Nothing to do.']],

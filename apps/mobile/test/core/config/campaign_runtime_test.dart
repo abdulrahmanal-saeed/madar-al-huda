@@ -20,8 +20,6 @@ import 'package:madar_al_huda/core/theme/app_theme.dart';
 import 'package:madar_al_huda/core/theme/brand_colors.dart';
 import 'package:madar_al_huda/core/theme/brand_season.dart';
 import 'package:madar_al_huda/features/home/presentation/home_screen.dart';
-import 'package:madar_al_huda/features/settings/data/settings_repository.dart';
-import 'package:madar_al_huda/features/settings/presentation/settings_screen.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../helpers/pump_app.dart';
@@ -635,8 +633,12 @@ void main() {
       expect(find.text('Read today b1').hitTestable(), findsNothing);
     });
 
-    testWidgets('the reader turns decorations off in Settings', (tester) async {
+    testWidgets('decorations stay on; Settings has no switch for them', (
+      tester,
+    ) async {
+      // A phone that turned them off under the old switch shows them again.
       final store = InMemoryKeyValueStore();
+      await store.setBool('settings.seasonalDecorations', value: false);
       await pumpMadarApp(
         tester,
         store: store,
@@ -647,24 +649,7 @@ void main() {
         ],
       );
       expect(find.byKey(const ValueKey('season-garland')), findsOneWidget);
-      await tester.scrollUntilVisible(
-        find.byKey(SettingsScreen.seasonalKey),
-        200,
-        scrollable: pageScrollable.first,
-      );
-      await tester.ensureVisible(find.byKey(SettingsScreen.seasonalKey));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(SettingsScreen.seasonalKey));
-      await tester.pumpAndSettle();
-      expect(find.byKey(const ValueKey('season-garland')), findsNothing);
-      expect(store.values[SettingsRepository.seasonalKey], isFalse);
-
-      // It holds after a restart, and the banner's words are still there.
-      await open(tester, during, store: store);
-      expect(find.byKey(const ValueKey('season-garland')), findsNothing);
-      expect(find.text('A blessed month'), findsNothing);
-      expect(find.text('Read today b1'), findsOneWidget);
-      expect(primary(tester), BrandColors.lightScheme.primary);
+      expect(find.byIcon(Icons.celebration_outlined), findsNothing);
     });
 
     testWidgets('large text and a narrow phone keep every word', (

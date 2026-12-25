@@ -10,7 +10,6 @@ import '../core/config/m3_config.dart';
 import '../core/config/m3_config_controller.dart';
 import '../core/config/m3_design.dart';
 import '../core/theme/brand_season.dart';
-import '../features/settings/application/settings_controller.dart';
 import 'preview_asks.dart';
 
 /// Today by this device's own clock. It changes at midnight, and when the app
@@ -76,7 +75,7 @@ class SeasonView {
   final Map<String, Uint8List> artwork;
   final M3Campaign? campaign;
 
-  /// False when the reader turned seasonal decorations off.
+  /// False only in a dashboard preview that asks for no decorations.
   final bool decorated;
 
   Map<String, Color>? colors({required bool dark}) => !decorated
@@ -154,9 +153,7 @@ final seasonViewProvider = Provider<SeasonView>((ref) {
   final config = ref.watch(m3ConfigControllerProvider);
   final runtime = ref.watch(m3RuntimeConfigProvider);
   var day = ref.watch(localDayProvider);
-  var decorations = ref.watch(
-    settingsControllerProvider.select((s) => s.seasonalDecorations),
-  );
+  var decorations = true;
   if (config.isPreview) {
     final asked = ref.watch(previewAddressProvider).queryParameters;
     day = DateTime.tryParse(asked['m3_day'] ?? '') ?? day;

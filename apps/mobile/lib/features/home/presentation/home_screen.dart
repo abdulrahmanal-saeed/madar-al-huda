@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../app/app_tabs.dart';
+import '../../../app/deep_links.dart';
 import '../../../app/screen_blocks.dart';
 import '../../../app/season_view.dart';
 import '../../../core/audio/audio_playback.dart';
@@ -45,6 +46,7 @@ import '../../prayer/domain/iqama.dart';
 import '../../prayer/domain/prayer_schedule.dart';
 import '../../prayer/presentation/next_prayer_card.dart';
 import '../../quran/data/mushaf_edition.dart';
+import '../../quran/presentation/text_share.dart';
 import '../../ramadan/presentation/ramadan_screen.dart';
 import '../../reminders/application/reminder_settings_controller.dart';
 import '../../settings/presentation/settings_updates.dart';
@@ -1059,20 +1061,19 @@ class _DuaOfDay extends ConsumerWidget {
                   },
                 ),
                 CardAction(
+                  key: const Key('home-dua-share'),
                   icon: Icons.share_outlined,
                   label: l10n.hadithShare,
-                  onPressed: () async {
-                    try {
-                      await const MethodChannel('madar/share')
-                          .invokeMethod<void>('shareText', shareText);
-                    } on Exception {
-                      if (context.mounted) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(content: Text(l10n.readerShareFailed)),
-                        );
-                      }
-                    }
-                  },
+                  onPressed: () => showTextShare(
+                    context,
+                    heading: l10n.homeDuaOfDay,
+                    body: dua.ar,
+                    translation: ar ? null : dua.en,
+                    reference: source,
+                    link: appLinkFor(AppRoutes.home),
+                    text: shareText,
+                    fileName: 'dua-of-the-day.png',
+                  ),
                 ),
               ],
             ),

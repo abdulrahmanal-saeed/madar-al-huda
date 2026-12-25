@@ -432,13 +432,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'Minimize animations and screen transitions';
 
   @override
-  String get settingsSeasonal => 'Seasonal decorations';
-
-  @override
-  String get settingsSeasonalSubtitle =>
-      'Colours and garlands of Ramadan, Eid and other seasons';
-
-  @override
   String get settingsAccount => 'Account';
 
   @override
@@ -470,9 +463,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get settingsAboutBody =>
       'Free forever, with no ads and no subscriptions.';
-
-  @override
-  String get settingsLicenses => 'Open-source licenses';
 
   @override
   String get settingsSaveError =>
@@ -1628,6 +1618,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get verseShareScan => 'Scan to open the verse';
 
   @override
+  String get shareScanApp => 'Scan to open the app';
+
+  @override
   String get readerShareImage => 'Share as image';
 
   @override
@@ -2197,7 +2190,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get errorReportPrivacy =>
-      'Kept on this phone only. Share it with the developer if you want; nothing is sent by itself.';
+      'Kept on your phone. You can share the full report with the developer.';
+
+  @override
+  String get errorReportSend => 'Send error reports automatically';
+
+  @override
+  String get errorReportSendBody =>
+      'Helps us fix problems. No name, email, location or anything you type.';
 
   @override
   String get errorReportShare => 'Share the report';
@@ -2209,12 +2209,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String errorReportCount(String count) {
     return '$count recorded on this phone';
   }
-
-  @override
-  String get downloadsStoriesTab => 'Stories';
-
-  @override
-  String get downloadsLibraryTab => 'Library';
 
   @override
   String get firstRunAccountTitle => 'Welcome to Madar Al-Huda';
@@ -4499,6 +4493,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get toolsLearning => 'Learning';
 
   @override
+  String get toolsJourneys => 'Faith journeys';
+
+  @override
   String get toolsMore => 'More';
 
   @override
@@ -5160,16 +5157,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get sunnahSourceTitle => 'Source';
-
-  @override
-  String get sourcesTitle => 'Sources and licences';
-
-  @override
-  String get sourcesSubtitle =>
-      'Where the text, recitations and recordings come from';
-
-  @override
-  String get sourcesAdhan => 'Adhan recordings';
 
   @override
   String get academyStartLesson => 'Start the lesson';
