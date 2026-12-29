@@ -16,6 +16,7 @@ import '../../../core/content/library_defaults.dart';
 import '../../../core/localization/app_locales.dart';
 import '../../../core/localization/l10n_extension.dart';
 import '../../../core/localization/numbers.dart';
+import '../../../core/platform/app_screen.dart';
 import '../../../core/routing/app_routes.dart';
 import '../../../core/storage/key_value_store.dart';
 import '../../../core/storage/storage_providers.dart';
@@ -100,6 +101,10 @@ class _ReminderSyncState extends ConsumerState<ReminderSync> {
         FlutterErrorDetails(exception: error, stack: stack),
       );
     }
+  }
+
+  void _planAgain() {
+    if (mounted) setState(() => _planned = null);
   }
 
   void _open(String route) {
@@ -327,7 +332,12 @@ class _ReminderSyncState extends ConsumerState<ReminderSync> {
           unawaited(_audioCache);
         }
         try {
-          await ref.read(reminderSchedulerProvider).replaceAll(reminders);
+          final scheduler = ref.read(reminderSchedulerProvider);
+          final told = await tellPhone(
+            () => scheduler.replaceAll(reminders),
+            again: _planAgain,
+          );
+          if (!told) return;
           _plannedAt = DateTime.now();
           _plannedOffset = _plannedAt?.timeZoneOffset;
         } on Object catch (error, stack) {

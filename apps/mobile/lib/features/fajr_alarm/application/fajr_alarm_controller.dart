@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/localization/app_locales.dart';
 import '../../../core/localization/l10n_extension.dart';
 import '../../../core/localization/numbers.dart';
+import '../../../core/platform/app_screen.dart';
 import '../../../core/storage/storage_providers.dart';
 import '../../prayer/application/prayer_preferences.dart';
 import '../../prayer/domain/prayer_schedule.dart';
@@ -177,6 +178,21 @@ class _FajrAlarmSyncState extends ConsumerState<FajrAlarmSync> {
     super.dispose();
   }
 
+  Future<void> _send(FajrAlarmDevice device, Map<String, Object?>? plan) async {
+    try {
+      await tellPhone(() => device.plan(plan), again: _sendAgain);
+    } on Object catch (error, stack) {
+      _sent = null;
+      FlutterError.reportError(
+        FlutterErrorDetails(exception: error, stack: stack),
+      );
+    }
+  }
+
+  void _sendAgain() {
+    if (mounted) setState(() => _sent = null);
+  }
+
   @override
   Widget build(BuildContext context) {
     final device = ref.watch(fajrAlarmDeviceProvider);
@@ -194,14 +210,7 @@ class _FajrAlarmSyncState extends ConsumerState<FajrAlarmSync> {
       final signature = '$plan';
       if (signature != _sent) {
         _sent = signature;
-        unawaited(
-          device.plan(plan).catchError((Object error, StackTrace stack) {
-            _sent = null;
-            FlutterError.reportError(
-              FlutterErrorDetails(exception: error, stack: stack),
-            );
-          }),
-        );
+        unawaited(_send(device, plan));
       }
     }
     return widget.child;
