@@ -19,7 +19,8 @@ $mails = static function () use ($mailbox): array {
     return $out;
 };
 $site = new M4Site('support');
-$site->enrol();
+$site->get('section=support');
+
 $site->db()->exec("INSERT OR REPLACE INTO admin_settings(key, value) VALUES('report_email', 'box@example.com')");
 $png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
 /** As a stranger: no cookies. Everything a stranger is ever answered is kept, and searched at the end. */
@@ -121,7 +122,8 @@ $site->close();
 // ---- Before M6 is turned on, everything is as it was
 putenv('MADAR_M6=0');
 $site = new M4Site('support-off');
-$site->enrol();
+$site->get('section=reports');
+
 $site->db()->exec("INSERT OR REPLACE INTO admin_settings(key, value) VALUES('report_email', 'box@example.com')");
 $mails();
 $old = $tell(['message' => 'بلاغ والمركز متوقف', 'contact' => 'mark-contact@example.com']);

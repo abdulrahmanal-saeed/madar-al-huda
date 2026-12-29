@@ -6,7 +6,7 @@ require __DIR__ . '/m4_http_support.php';
 function oh(bool $ok, string $message): void { if (!$ok) throw new RuntimeException('FAILED: ' . $message); }
 foreach (['MADAR_M1=1', 'MADAR_M2=1', 'MADAR_M3=1', 'MADAR_M6=1', 'MADAR_M7=1'] as $e) putenv($e);
 $site = new M4Site('ops-recovery');
-$site->enrol();
+
 $say = static fn (string $m) => $m . ': ' . $site->status . ' ' . $site->complaints();
 $page = $site->get('section=ops_recovery');
 oh($site->status === 200 && substr_count($page, '<li class="ops-card') === 8 && str_contains($page, 'لا شيء مؤكد') && str_contains($page, 'لم تُجرَ أي تجربة'), $say('nothing is copied and nothing was tried'));

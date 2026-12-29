@@ -288,11 +288,6 @@ if ($active && m1Enabled() && !m1Session($db)) {
     $_SESSION = ['csrf' => bin2hex(random_bytes(32))];
     $active = false;
 }
-if ($active && m1Enabled() && empty($_SESSION['mfa_at']) &&
-    ($section !== 'account' || array_diff(array_keys($_GET), ['section']))) {
-    header('Location: ' . route('account'), true, 303);
-    exit;
-}
 if ($active) {
     $_SESSION['seen_at'] = time();
     if (is_string($_GET['job'] ?? null)) {
@@ -355,10 +350,6 @@ if (in_array($_GET['cloud_oauth'] ?? '', ['authorize', 'callback'], true)) {
         http_response_code(403);
         header('Content-Type: text/plain; charset=utf-8');
         echo 'سجّل الدخول بحساب المالك ثم أعد محاولة الربط.';
-        exit;
-    }
-    if (m1Enabled() && (empty($user['totp_secret']) || ($_SESSION['mfa_at'] ?? 0) < time()-600)) {
-        http_response_code(403);
         exit;
     }
     if ($_SERVER['REQUEST_METHOD'] !== 'GET') {
@@ -556,7 +547,6 @@ const CONFIRMATIONS = [
     'release_required' => 'سيتغيّر نوع هذا الإصدار. الإصدار الإجباري يمنع الأجهزة الأقدم من استخدام التطبيق حتى تُحدِّث. هل تريد المتابعة؟',
     'release_play_minimum' => 'نسخ Google Play الأقدم من الرقم المحدد لن تفتح حتى تُحدِّث من المتجر. هل تريد المتابعة؟',
     'release_withdraw' => 'سيُسحب هذا الإصدار ويعود الإصدار السابق هو المتاح للتنزيل. الأجهزة التي حدّثت بالفعل لن تعود للإصدار السابق. هل تريد المتابعة؟',
-    'totp_disable' => 'سيُوقف التحقق بخطوتين، ويكفي بعدها كلمة المرور للدخول. هل تريد المتابعة؟',
     'report_delete' => 'سيُحذف هذا البلاغ نهائيًا. هل تريد المتابعة؟',
 ];
 $notice = $_SESSION['notice'] ?? null;
@@ -595,11 +585,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 m1Log($db, (int) ($signedIn['id'] ?? 0), $signedIn ? 'login.ok' : 'login.failed', $loginTrace);
             }
             if ($signedIn === null) {
-                throw new InvalidArgumentException('بيانات الدخول أو رمز التحقق غير صحيحة، أو تجاوزت عدد المحاولات.');
+                throw new InvalidArgumentException('بيانات الدخول غير صحيحة، أو تجاوزت عدد المحاولات.');
             }
             session_regenerate_id(true);
             if (m1Enabled()) {
-                $_SESSION = ['m1_trace' => $loginTrace, 'generation' => $signedIn['generation'] ?? 0, 'mfa_at' => $signedIn['totp_secret'] ? time() : 0];
+                $_SESSION = ['m1_trace' => $loginTrace, 'generation' => $signedIn['generation'] ?? 0];
             }
             $_SESSION['user'] = (int) $signedIn['id'];
             $_SESSION['signed_at'] = time();
@@ -619,11 +609,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         } elseif (($section === 'fiqh_editor' && !in_array($action, ['fiqh_draft_save', 'fiqh_metadata_save', 'fiqh_sources_bulk', 'fiqh_publish', 'fiqh_publish_bulk', 'fiqh_archive', 'fiqh_import_preview', 'fiqh_import_commit', 'fiqh_autosave', 'logout'], true))
             || ($section !== 'fiqh_editor' && in_array($action, ['fiqh_draft_save', 'fiqh_metadata_save', 'fiqh_sources_bulk', 'fiqh_publish', 'fiqh_publish_bulk', 'fiqh_archive', 'fiqh_import_preview', 'fiqh_import_commit', 'fiqh_autosave'], true))) {
             throw new InvalidArgumentException('Invalid fiqh editor action');
-        } elseif (str_starts_with($action, 'hadith_') !== ($section === 'hadith_editor' && !in_array($action, ['logout', 'password_change', 'totp_enable', 'totp_disable'], true))) {
+        } elseif (str_starts_with($action, 'hadith_') !== ($section === 'hadith_editor' && !in_array($action, ['logout', 'password_change'], true))) {
             throw new InvalidArgumentException('Invalid hadith action');
-        } elseif (str_starts_with($action, 'academy_') !== ($section === 'academy' && !in_array($action, ['logout', 'password_change', 'totp_enable', 'totp_disable'], true))) {
+        } elseif (str_starts_with($action, 'academy_') !== ($section === 'academy' && !in_array($action, ['logout', 'password_change'], true))) {
             throw new InvalidArgumentException('Invalid academy action');
-        } elseif (str_starts_with($action, 'tafsir_') !== ($section === 'tafsir' && !in_array($action, ['logout', 'password_change', 'totp_enable', 'totp_disable'], true))) {
+        } elseif (str_starts_with($action, 'tafsir_') !== ($section === 'tafsir' && !in_array($action, ['logout', 'password_change'], true))) {
             throw new InvalidArgumentException('Invalid tafsir action');
         } elseif (str_starts_with($action, 'qtj_')) {
             if ($section !== 'tafsir_journey') throw new InvalidArgumentException('Invalid Tafsir Journey section');
@@ -635,7 +625,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 header('Location: ' . route($section, $topic), true, 303);
                 exit;
             }
-        } elseif ($section === 'minbar' && !str_starts_with($action, 'minbar_') && !in_array($action, ['logout','password_change','totp_enable','totp_disable'], true)) {
+        } elseif ($section === 'minbar' && !str_starts_with($action, 'minbar_') && !in_array($action, ['logout','password_change'], true)) {
             throw new InvalidArgumentException('الإجراء غير متاح في منبر الجمعة.');
         } elseif (str_starts_with($action, 'minbar_')) {
             if ($section !== 'minbar') throw new InvalidArgumentException('افتح منبر الجمعة أولًا.');
@@ -1118,7 +1108,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             };
         } elseif (in_array($action, ['user_add', 'user_role', 'user_disable', 'user_enable', 'user_reset'], true)) {
             $_SESSION['notice'] = changeUsers($db, $user, $action);
-        } elseif (in_array($action, ['password_change', 'totp_enable', 'totp_disable'], true)) {
+        } elseif (in_array($action, ['password_change'], true)) {
             $_SESSION['notice'] = changeAccount($db, $user, $action);
         } elseif (in_array($action, ['agent_key_create', 'agent_key_limits', 'agent_key_revoke', 'agent_publish_approve', 'agent_publish_reject', 'agent_publish_mode'], true)) {
             $_SESSION['notice'] = changeAgent($db, $user, $action);
@@ -1294,9 +1284,6 @@ $adminText = static fn (string $label): string => adminTranslateLabel($label, $a
         <label>اسم المستخدم<input name="username" dir="ltr" autocomplete="username" placeholder="owner"></label>
       <?php endif; ?>
       <label>كلمة المرور<input type="password" name="password" required <?= $setup ? 'minlength="12" autocomplete="new-password"' : 'autocomplete="current-password"' ?>></label>
-      <?php if (!$setup): ?>
-        <label>رمز التحقق (إن فعّلته)<input name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="8" dir="ltr"></label>
-      <?php endif; ?>
       <?php if ($setup): ?>
         <label>تأكيد كلمة المرور<input type="password" name="confirm_password" required minlength="12" autocomplete="new-password"></label>
       <?php endif; ?>

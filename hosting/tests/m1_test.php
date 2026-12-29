@@ -18,7 +18,7 @@ $db->exec("CREATE TABLE admin (id INTEGER PRIMARY KEY,password TEXT);
 usersTable($db);
 auditTable($db);
 agentTables($db);
-$secret = newTotpSecret();
+$secret = 'SYNTHETICOLDCODESECRET';
 $password = bin2hex(random_bytes(12));
 foreach ([1=>'owner',2=>'reviewer',3=>'editor'] as $id=>$role) {
     $db->prepare('INSERT INTO users(id,username,role,password,totp_secret,created) VALUES(?,?,?,?,?,?)')
@@ -41,16 +41,18 @@ putenv('MADAR_M1=1');
 m1Boot($db);
 m1Boot($db);
 $_SERVER['REMOTE_ADDR'] = '127.0.0.1';
-$_POST = ['username'=>'owner','password'=>$password,'code'=>totpCode($secret,intdiv(time(),30))];
-hcheck(signIn($db)['generation'] === 0 && signIn($db) === null, 'TOTP and replay');
+$_POST = ['username'=>'owner','password'=>$password];
+hcheck(signIn($db)['generation'] === 0 && signIn($db)['generation'] === 0, 'the password is enough, also for an account that once had a code');
+$_POST['password'] = 'wrong';
+hcheck(signIn($db) === null, 'a wrong password is not');
 $login = static function(int $uid) use ($db): void {
-    $_SESSION = ['user'=>$uid,'mfa_at'=>time(),'generation'=>m1Epoch($db,$uid)];
+    $_SESSION = ['user'=>$uid,'generation'=>m1Epoch($db,$uid)];
 };
 $login(1);
-$_SESSION['mfa_at'] -= 601;
+m1Authorize($db,'publish','daily');
+$_SESSION['generation']++;
 hreject(fn()=>m1Authorize($db,'publish','daily'));
-$login(3);
-$_SESSION['mfa_at'] = 0;
+$_SESSION = [];
 hreject(fn()=>m1Authorize($db,'save','daily'));
 $login(3);
 hreject(fn()=>m1Authorize($db,'publish','daily'));
@@ -186,7 +188,7 @@ foreach (['academy'=>'academy_publish','fiqh'=>'fiqh_publish','tafsir'=>'tafsir_
 $log = json_encode($db->query('SELECT * FROM m1_log')->fetchAll(),JSON_THROW_ON_ERROR);
 hcheck(!str_contains($log,$secret) && !str_contains($log,$password) && !str_contains($log,$rawKey),'no login or connector material');
 $_POST = ['password'=>'SYNTHETIC_PASSWORD_MARKER','new_password'=>'SYNTHETIC_NEW_PASSWORD','confirm_password'=>'SYNTHETIC_NEW_PASSWORD','code'=>'123456'];
-hcheck(!str_contains(auditDetail('password_change') . auditDetail('totp_enable'), 'SYNTHETIC'), 'credential fields excluded from audit detail');
+hcheck(!str_contains(auditDetail('password_change') . auditDetail('login'), 'SYNTHETIC'), 'credential fields excluded from audit detail');
 $marker = 'SYNTHETIC_SECRET_MARKER';
 $logPath = tempnam(sys_get_temp_dir(), 'madar-m1-log-');
 ini_set('log_errors', '1');

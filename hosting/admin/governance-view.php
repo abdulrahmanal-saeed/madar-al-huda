@@ -21,7 +21,6 @@ if (!defined('MADAR_ADMIN')) {
       <div class="row">
         <span>
           <strong dir="ltr"><?= e($account['username']) ?></strong> · <?= e(ROLES[$account['role']] ?? $account['role']) ?>
-          <?= $account['totp_secret'] ? ' · <span class="badge">تحقق بخطوتين</span>' : '' ?>
           <?= $account['disabled'] ? ' · <span class="badge">موقوف</span>' : '' ?>
         </span>
         <?php if ((int) $account['id'] !== (int) $user['id']): ?>
@@ -34,7 +33,7 @@ if (!defined('MADAR_ADMIN')) {
                 <select name="permission" aria-label="صلاحية الحساب">
                   <option value="">إلغاء الجلسات فقط</option>
                   <?php foreach (ACTION_ROLES as $permission => $roles):
-                      if (!in_array($account['role'], $roles, true) || in_array($permission, ['logout','totp_enable'], true)) continue; ?>
+                      if (!in_array($account['role'], $roles, true) || $permission === 'logout') continue; ?>
                     <option value="<?= e($permission) ?>"><?= e($permission) ?><?= in_array($permission, $restrictions, true) ? ' (محظور)' : '' ?></option>
                   <?php endforeach; ?>
                 </select>

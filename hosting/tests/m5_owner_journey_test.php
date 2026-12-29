@@ -21,7 +21,7 @@ file_put_contents($pemFile, $pem);
 register_shutdown_function(static fn () => @unlink($pemFile));
 foreach (['MADAR_M1=1', 'MADAR_M2=1', 'MADAR_M3=1', "MADAR_M3_SIGNING_KEY=$pemFile"] as $e) putenv($e);
 $site = new M4Site('journey');
-$site->enrol();
+
 $www = "{$site->tmp}/site";
 $db = $site->db();
 mkdir("$www/uploads", 0700, true);

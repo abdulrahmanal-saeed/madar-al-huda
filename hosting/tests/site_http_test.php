@@ -6,7 +6,7 @@ require __DIR__ . '/m4_http_support.php';
 function sh(bool $ok, string $message): void { if (!$ok) throw new RuntimeException('FAILED: ' . $message); }
 foreach (['MADAR_M1=1', 'MADAR_M2=1', 'MADAR_M3=1', 'MADAR_M6=1'] as $e) putenv($e);
 $site = new M4Site('website');
-$site->enrol();
+
 $db = $site->db();
 $web = "{$site->tmp}/site";
 $public = dirname(__DIR__) . '/public-web';

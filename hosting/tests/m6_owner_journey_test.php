@@ -13,7 +13,7 @@ function jq(bool $ok, string $message): void { if (!$ok) throw new RuntimeExcept
 foreach (['MADAR_M1=1', 'MADAR_M2=1', 'MADAR_M3=1', 'MADAR_M6=1'] as $e) putenv($e);
 putenv('MADAR_NEWS_LIVE'); putenv('MADAR_SUPPORT_RETENTION');
 $site = new M4Site('m6journey');
-$site->enrol();
+
 $db = $site->db();
 $web = "{$site->tmp}/site";
 $source = dirname(__DIR__) . '/public-web';

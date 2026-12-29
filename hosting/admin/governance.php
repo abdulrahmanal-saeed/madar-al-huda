@@ -55,8 +55,6 @@ const ACTION_ROLES = [
     'user_enable' => ['owner'],
     'user_reset' => ['owner'],
     'password_change' => ['owner', 'reviewer', 'editor'],
-    'totp_enable' => ['owner', 'reviewer', 'editor'],
-    'totp_disable' => ['owner', 'reviewer', 'editor'],
     'logout' => ['owner', 'reviewer', 'editor'],
     'report_settings' => ['owner'],
     'report_done' => ['owner'],
@@ -361,7 +359,7 @@ function allowedAction(array $user, string $action, string $section): bool
     if (in_array($action, $user['denied'] ?? [], true)) return false;
     $roles = ACTION_ROLES[$action] ?? ['owner'];
     // Account actions work from any page; the rest need the page too.
-    $anywhere = in_array($action, ['logout', 'password_change', 'totp_enable', 'totp_disable'], true);
+    $anywhere = in_array($action, ['logout', 'password_change'], true);
     return in_array($user['role'], $roles, true) && ($anywhere || canSee($user, $section));
 }
 
@@ -518,7 +516,7 @@ function auditDetail(string $action): string
     if (str_starts_with($action, 'hadith_')) $keys = ['kind', 'id', 'revision', 'to_revision'];
     foreach ($keys as $key) {
         $value = $_POST[$key] ?? null;
-        if (is_string($value) && $value !== '' && !in_array($action, ['login', 'password_change', 'totp_enable', 'totp_disable'], true)) {
+        if (is_string($value) && $value !== '' && !in_array($action, ['login', 'password_change'], true)) {
             $parts[] = "$key=" . mb_substr($value, 0, 80);
         }
     }
@@ -627,10 +625,9 @@ function changeUsers(PDO $db, array $owner, string $action): string
             if (!is_string($password) || strlen($password) < 12 || strlen($password) > 72) {
                 throw new InvalidArgumentException('كلمة المرور المؤقتة ١٢ حرفًا على الأقل.');
             }
-            // A reset also removes the lost phone's two-step setup.
-            $db->prepare('UPDATE users SET password = ?, totp_secret = NULL, totp_last = 0 WHERE id = ?')
+            $db->prepare('UPDATE users SET password = ? WHERE id = ?')
                 ->execute([password_hash($password, PASSWORD_DEFAULT), $id]);
-            return 'أُعيد تعيين كلمة مرور ' . $row['username'] . ' وأُوقف تحققه بخطوتين.';
+            return 'أُعيد تعيين كلمة مرور ' . $row['username'] . '.';
     }
     throw new InvalidArgumentException('الإجراء غير متاح.');
 }
