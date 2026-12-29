@@ -29,7 +29,7 @@ function opsAgentTools(): array
         ['name' => 'issue_get', 'description' => 'Everything known about one issue from issues_list: for an app error its type, message, place in the code, stack, builds and phone models; for an event its history, facts and the next step.',
             'inputSchema' => ['type' => 'object', 'properties' => ['id' => ['type' => 'string', 'maxLength' => 60]], 'required' => ['id'], 'additionalProperties' => false], 'annotations' => ['readOnlyHint' => true]],
         ['name' => 'issue_mark', 'description' => 'Record that an issue was taken, solved or opened again. It mends nothing: mark it solved only after the cause was really dealt with, and only after the owner said yes. Write in the note what was done. A solved app error comes back by itself if a newer build has it; an event comes back if its cause is still there after a day.',
-            'inputSchema' => ['type' => 'object', 'properties' => ['id' => ['type' => 'string', 'maxLength' => 60], 'mark' => ['type' => 'string', 'enum' => OPS_AGENT_MARKS], 'note' => ['type' => 'string', 'maxLength' => 200], 'ownerConfirmed' => ['type' => 'boolean']],
+            'inputSchema' => ['type' => 'object', 'properties' => ['id' => ['type' => 'string', 'maxLength' => 60], 'mark' => ['type' => 'string', 'enum' => OPS_AGENT_MARKS], 'times' => ['type' => 'integer', 'minimum' => 1, 'description' => 'Needed for solved: the number of times issue_get gave, so that a fault that came again since is not closed unseen.'], 'note' => ['type' => 'string', 'maxLength' => 200], 'ownerConfirmed' => ['type' => 'boolean']],
                 'required' => ['id', 'mark', 'ownerConfirmed'], 'additionalProperties' => false], 'annotations' => ['readOnlyHint' => false, 'destructiveHint' => false, 'idempotentHint' => true]],
     ];
 }
@@ -97,6 +97,10 @@ function opsAgentCall(PDO $db, array $key, string $tool, array $args, ?int $now 
     if (!in_array($mark, OPS_AGENT_MARKS, true)) throw new AgentError('mark is one of: ' . implode(', ', OPS_AGENT_MARKS) . '.');
     $note = trim((string) preg_replace('/[\x00-\x1f\x7f]+/u', ' ', is_string($args['note'] ?? null) ? $args['note'] : ''));
     if (mb_strlen($note) > 200) throw new AgentError('The note is longer than 200 characters.');
+    if ($mark === 'solved' && ($error === null ? $event['state'] !== 'resolved' : $error['done_at'] === null)) {
+        if (!is_int($args['times'] ?? null)) throw new AgentError('times is needed: the number issue_get gave.');
+        if ($args['times'] !== (int) ($error ?? $event)['n']) throw new AgentError('It happened again since you read it. Call issue_get, tell the owner, and ask again.');
+    }
     if ($error !== null) {
         if ($mark === 'taken') throw new AgentError('An app error is solved or reopened; it is not taken.');
         $done = $mark === 'solved';

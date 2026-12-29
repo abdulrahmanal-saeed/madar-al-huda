@@ -40,7 +40,12 @@ oaNo(static fn () => $call('issue_mark', ['id' => $cloud, 'mark' => 'solved']), 
 oaNo(static fn () => $call('issue_mark', ['id' => $cloud, 'mark' => 'deleted', 'ownerConfirmed' => true]), 'mark is one of');
 oaNo(static fn () => $call('issue_mark', ['id' => $cloud, 'mark' => 'reopened', 'ownerConfirmed' => true, 'note' => str_repeat('x', 201)]), 'longer than 200');
 $call('issue_mark', ['id' => $cloud, 'mark' => 'taken', 'ownerConfirmed' => true]);
-$done = $call('issue_mark', ['id' => $cloud, 'mark' => 'solved', 'ownerConfirmed' => true, 'note' => "ربط الحساب\nمن جديد"]);
+$seen = $call('issue_get', ['id' => $cloud])['times'];
+oaNo(static fn () => $call('issue_mark', ['id' => $cloud, 'mark' => 'solved', 'ownerConfirmed' => true]), 'times is needed');
+$db->exec('UPDATE ops_events SET n = n + 1 WHERE id = ' . (int) substr($cloud, 6));
+oaNo(static fn () => $call('issue_mark', ['id' => $cloud, 'mark' => 'solved', 'times' => $seen, 'ownerConfirmed' => true]), 'happened again');
+oa($call('issue_get', ['id' => $cloud])['state'] === 'taken', 'a fault that came again stays open');
+$done = $call('issue_mark', ['id' => $cloud, 'mark' => 'solved', 'times' => $seen + 1, 'ownerConfirmed' => true, 'note' => "ربط الحساب\nمن جديد"]);
 oa($done['state'] === 'solved' && $done['causeStillThere'] && $event('cloud_job:backup_db')['state'] === 'resolved', 'closed, and honest about the cause');
 oa($call('issue_mark', ['id' => $cloud, 'mark' => 'solved', 'ownerConfirmed' => true])['state'] === 'solved', 'twice is once');
 oa(str_contains($call('issue_get', ['id' => $cloud])['history'][0]['note'], 'synthetic: ربط الحساب من جديد'), 'the history names the assistant');
@@ -51,7 +56,8 @@ $call('issue_mark', ['id' => $cloud, 'mark' => 'reopened', 'ownerConfirmed' => t
 oa($event('cloud_job:backup_db')['state'] === 'open' && $event('cloud_job:backup_db')['episodes'] === 2, 'opened again');
 
 // An error of the app: solved for the builds seen, back with a newer one.
-$call('issue_mark', ['id' => $error['id'], 'mark' => 'solved', 'ownerConfirmed' => true]);
+oaNo(static fn () => $call('issue_mark', ['id' => $error['id'], 'mark' => 'solved', 'times' => $error['times'] + 1, 'ownerConfirmed' => true]), 'happened again');
+$call('issue_mark', ['id' => $error['id'], 'mark' => 'solved', 'times' => $error['times'], 'ownerConfirmed' => true]);
 appErrorKeep($db, $fault, 'sender', $now + 1); oa($call('issue_get', ['id' => $error['id']])['state'] === 'solved', 'an old build does not bring it back');
 appErrorKeep($db, ['build' => 14] + $fault, 'sender', $now + 2); oa($call('issue_get', ['id' => $error['id']])['state'] === 'open', 'a newer build does');
 oaNo(static fn () => $call('issue_mark', ['id' => $error['id'], 'mark' => 'taken', 'ownerConfirmed' => true]), 'not taken');
