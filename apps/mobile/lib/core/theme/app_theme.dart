@@ -116,6 +116,8 @@ abstract final class AppTheme {
     if (everyday) scheme = _violetFirst(scheme);
     final ink = black && !highContrast;
     if (ink) {
+      // Dominant orange in assets/brand/loader-orbit.png.
+      const orbitOrange = Color(0xfff15c3b);
       scheme = scheme.copyWith(
         surface: const Color(0xff100e17),
         surfaceDim: const Color(0xff100e17),
@@ -127,17 +129,17 @@ abstract final class AppTheme {
         surfaceBright: const Color(0xff423a4d),
         onSurface: const Color(0xfff7f3ff),
         onSurfaceVariant: const Color(0xffd1cbdc),
-        primary: const Color(0xffe4c583),
-        onPrimary: const Color(0xff241b0f),
-        primaryContainer: const Color(0xff463820),
-        onPrimaryContainer: const Color(0xffffe4ae),
+        primary: orbitOrange,
+        onPrimary: const Color(0xff100e17),
+        primaryContainer: const Color(0xff50251f),
+        onPrimaryContainer: const Color(0xffffdbd1),
         secondary: const Color(0xffd3bffa),
         onSecondary: const Color(0xff211637),
         secondaryContainer: const Color(0xff392f4e),
         onSecondaryContainer: const Color(0xffeee4ff),
         outline: const Color(0xffa597b0),
         outlineVariant: const Color(0xff50465b),
-        surfaceTint: const Color(0xffe4c583),
+        surfaceTint: orbitOrange,
       );
     }
     return _build(
