@@ -1342,7 +1342,7 @@ $adminText = static fn (string $label): string => adminTranslateLabel($label, $a
         <div class="top-menu-list">
           <p><bdi><?= e($user['username']) ?></bdi> · <?= e(adminTranslateLabel(ROLES[$user['role']] ?? $user['role'], $adminLang)) ?></p>
           <?php foreach ($adminNav['account']['pages']['account']['links'] ?? [] as $link): ?>
-            <a href="<?= e($link['href']) ?>"<?= $link['id'] === $adminCurrent ? ' aria-current="page"' : '' ?>><?= e($link['id'] === 'account' ? ($adminLang === 'en' ? 'Password & two-step sign-in' : 'كلمة المرور والتحقق بخطوتين') : $link['label']) ?></a>
+            <a href="<?= e($link['href']) ?>"<?= $link['id'] === $adminCurrent ? ' aria-current="page"' : '' ?>><?= e($link['id'] === 'account' ? ($adminLang === 'en' ? 'Password' : 'كلمة المرور') : $link['label']) ?></a>
           <?php endforeach; ?>
           <a class="site-link" href="/"><?= e($adminLang === 'en' ? 'Open the website' : 'افتح الموقع') ?></a>
           <?php if (m2Enabled()): ?>
