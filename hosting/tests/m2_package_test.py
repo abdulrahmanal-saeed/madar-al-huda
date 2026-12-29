@@ -2,7 +2,6 @@
 from __future__ import annotations
 import base64
 import hashlib
-import hmac
 import http.cookiejar
 import json
 import os
@@ -11,7 +10,6 @@ import re
 import shutil
 import socket
 import sqlite3
-import struct
 import subprocess
 import sys
 import tempfile
@@ -32,15 +30,6 @@ def check(cond: bool, message: str) -> None:
 
 def run(cmd, **kw):
     return subprocess.run(cmd, cwd=kw.pop("cwd", ROOT), check=kw.pop("check", True), capture_output=True, **kw)
-
-
-def totp(secret: str) -> str:
-    padded = secret + "=" * ((8 - len(secret) % 8) % 8)
-    key = base64.b32decode(padded)
-    digest = hmac.new(key, struct.pack(">Q", int(time.time() // 30)), hashlib.sha1).digest()
-    offset = digest[19] & 0x0F
-    value = ((digest[offset] & 0x7F) << 24) | (digest[offset + 1] << 16) | (digest[offset + 2] << 8) | digest[offset + 3]
-    return f"{value % 1000000:06d}"
 
 
 def free_port() -> int:
@@ -156,7 +145,7 @@ echo json_encode($out, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
             cookie = set_cookie.split(";", 1)[0]
             csrf = re.search(r'name="csrf" value="([^"]+)"', page)
             check(csrf is not None and 'name="password"' in page, "login form has CSRF and password fields")
-            form = urllib.parse.urlencode({"csrf": csrf.group(1), "action": "login", "username": "owner", "password": password, "code": totp(secret)}).encode()
+            form = urllib.parse.urlencode({"csrf": csrf.group(1), "action": "login", "username": "owner", "password": password}).encode()
             status, _, body, post_cookie = http_req("POST", "/admin/?section=design_studio", form, cookie)
             if post_cookie:
                 cookie = post_cookie.split(";", 1)[0]

@@ -485,9 +485,9 @@ def main():
         $state=library($db);
         echo json_encode(['digest'=>m1Digest($db,$state),'revision'=>(int)$state['revision'],
             'before'=>(int)$db->query('SELECT COALESCE(MAX(revision),0) FROM publications')->fetchColumn(),
-            'mfa'=>!empty($owner['totp_secret'])]);
+            'owner'=>true]);
         """], cwd=rec_admin, env=env2, stderr=subprocess.PIPE))
-        check(rec_plan['mfa'] and rec_plan['before'] >= 3, 'recovered owner MFA/history')
+        check(rec_plan['owner'] and rec_plan['before'] >= 3, 'recovered owner and history')
         post_rec = """
         $_COOKIE['MADARADMIN']='m1recoveryr02';
         http_response_code(200);

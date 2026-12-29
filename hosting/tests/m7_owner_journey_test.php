@@ -14,7 +14,7 @@ foreach (['MADAR_M1=1', 'MADAR_M2=1', 'MADAR_M3=1', 'MADAR_M6=1', 'MADAR_M7=1'] 
 $secrets = ['ENV-KEY-71X', 'JOB-ERROR-72X', 'TICKET-TEXT-73X', 'someone74x@example.test', 'PROOF-75X', 'RUN-NAME-76X'];
 putenv("MADAR_M7_SYNTHETIC_KEY={$secrets[0]}");
 $site = new M4Site('m7journey');
-$site->enrol();
+
 $db = $site->db();
 $say = static fn (string $m): string => $m . ': ' . $site->status . ' ' . $site->location() . ' ' . $site->complaints();
 $seen = [];   // every monitoring answer, for the search at the end

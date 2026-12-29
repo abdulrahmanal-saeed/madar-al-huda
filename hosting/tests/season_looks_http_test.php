@@ -13,7 +13,7 @@ file_put_contents($pemFile, $pem);
 register_shutdown_function(static fn () => @unlink($pemFile));
 foreach (['MADAR_M1=1', 'MADAR_M2=1', 'MADAR_M3=1', 'MADAR_M7=1', "MADAR_M3_SIGNING_KEY=$pemFile"] as $e) putenv($e);
 $site = new M4Site('looks');
-$site->enrol();
+
 $db = $site->db();
 $fill = static function (array $form, array $values): array {
     foreach ($form[1] as &$f) if (array_key_exists($f[0], $values)) { $f[1] = $values[$f[0]]; unset($values[$f[0]]); }

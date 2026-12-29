@@ -13,15 +13,12 @@ Never touches production, Hostinger, Drive, Supabase, Play or real devices.
 from __future__ import annotations
 
 from argparse import ArgumentParser
-import base64
 import hashlib
-import hmac
 import json
 import os
 from pathlib import Path
 import shutil
 import socket
-import struct
 import subprocess
 import sys
 import tempfile
@@ -50,15 +47,6 @@ def free_port() -> int:
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
         return int(sock.getsockname()[1])
-
-
-def totp_code(secret: str, step: int | None = None) -> str:
-    key = base64.b32decode(secret.upper() + "=" * (-len(secret) % 8))
-    counter = int(time.time() // 30) if step is None else step
-    digest = hmac.new(key, struct.pack(">Q", counter), hashlib.sha1).digest()
-    offset = digest[-1] & 0x0F
-    value = (struct.unpack(">I", digest[offset : offset + 4])[0] & 0x7FFFFFFF) % 1_000_000
-    return f"{value:06d}"
 
 
 def find_flutter(explicit: str | None) -> str:
@@ -444,7 +432,6 @@ def main() -> int:
                 page.goto(base_url + "/admin/", wait_until="domcontentloaded")
                 page.fill('input[name="username"]', "owner")
                 page.fill('input[name="password"]', OWNER_PASSWORD)
-                page.fill('input[name="code"]', totp_code(seed_info["totpSecret"]))
                 page.locator('form:has(input[name="username"]) button').click()
                 page.wait_for_load_state("domcontentloaded")
                 admin_response = page.goto(base_url + "/admin/?section=m3_release", wait_until="domcontentloaded")

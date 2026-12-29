@@ -6,7 +6,7 @@ require __DIR__ . '/m4_http_support.php';
 function oh(bool $ok, string $message): void { if (!$ok) throw new RuntimeException('FAILED: ' . $message); }
 foreach (['MADAR_M1=1', 'MADAR_M2=1', 'MADAR_M3=1', 'MADAR_M6=1', 'MADAR_M7=1'] as $e) putenv($e);
 $site = new M4Site('ops-health');
-$site->enrol();
+
 $worker = static function () use (&$site): array { exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg("{$site->tmp}/site/admin/publication-worker.php") . ' 2>&1', $out, $code); return [$code, implode("\n", $out)]; };
 $say = static fn (string $m) => $m . ': ' . $site->status . ' ' . $site->complaints();
 
@@ -57,7 +57,7 @@ $site->close();
 // Without M7 the dashboard is the one of M6
 putenv('MADAR_M7');
 $site = new M4Site('ops-off');
-$site->enrol();
+
 $page = $site->get('section=ops_health');
 oh(!str_contains($page, 'ops-card') && !str_contains($page, 'ops.css') && !str_contains($page, 'المراقبة'), 'no page, no style, no menu');
 [$code, $out] = $worker();

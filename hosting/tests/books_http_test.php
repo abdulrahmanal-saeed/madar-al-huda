@@ -5,7 +5,7 @@ foreach (['MADAR_M1=1', 'MADAR_M2=1', 'MADAR_M3=1', 'MADAR_M7=1'] as $e) putenv(
 require __DIR__ . '/m4_http_support.php';
 function bh(bool $ok, string $message): void { if (!$ok) throw new RuntimeException('FAILED: ' . $message); }
 $site = new M4Site('books');
-$site->enrol();
+
 $db = $site->db();
 $fill = static function (array $form, array $values): array { foreach ($form[1] as &$f) if (array_key_exists($f[0], $values)) { $f[1] = $values[$f[0]]; unset($values[$f[0]]); } unset($f); foreach ($values as $k => $v) $form[1][] = [$k, $v]; return $form; };
 $pdf = static function (int $pages, string $extra = ''): string { return "%PDF-1.4\n2 0 obj\n<< /Type /Pages /Count $pages >>\nendobj\n9 0 obj\n<< /Length 40000 >>\nstream\n" . str_repeat("made up page $pages ", 2500) . "\nendstream\nendobj\n{$extra}startxref\n9\n%%EOF\n"; };
@@ -101,7 +101,7 @@ $site->close();
 // ---- Off: as before M7.
 putenv('MADAR_M7=0');
 $site = new M4Site('booksoff');
-$site->enrol();
+
 bh(!str_contains($site->get('section=library_catalog'), 'section=books'), 'no menu entry while M7 is off');
 bh(json_decode($site->get('feed=books'), true) === null, 'and no feed');
 $site->close();

@@ -6,7 +6,7 @@ require __DIR__ . '/m4_http_support.php';
 function oh(bool $ok, string $message): void { if (!$ok) throw new RuntimeException('FAILED: ' . $message); }
 foreach (['MADAR_M1=1', 'MADAR_M2=1', 'MADAR_M3=1', 'MADAR_M6=1', 'MADAR_M7=1'] as $e) putenv($e);
 $site = new M4Site('ops-inbox');
-$site->enrol();
+
 $say = static fn (string $m) => $m . ': ' . $site->status . ' ' . $site->complaints();
 $now = time();
 $db = $site->db();
@@ -44,7 +44,7 @@ $db->exec("UPDATE users SET role = 'owner' WHERE id = 1");
 $db = null; $site->close();
 // Off: no bell, no page, and no tables.
 putenv('MADAR_M7');
-$off = new M4Site('ops-inbox-off'); $off->enrol();
+$off = new M4Site('ops-inbox-off');
 $page = $off->get('section=ops_inbox');
 oh(!str_contains($page, 'ops-') && !str_contains($off->get('section=home'), 'ops-bell') && $off->db()->query("SELECT COUNT(*) FROM sqlite_master WHERE name LIKE 'ops_%'")->fetchColumn() == 0, 'M7 off leaves no trace');
 $off->close();

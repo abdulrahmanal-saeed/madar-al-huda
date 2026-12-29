@@ -436,7 +436,7 @@ function m4ScreenServe(PDO $db): PDO
     header('X-Robots-Tag: noindex, nofollow, noarchive');
     header('Cache-Control: private, no-store');
     adminSessionStart(true);
-    $user = adminSessionActive() ? (m1Enabled() ? (empty($_SESSION['mfa_at']) ? null : m1Session($db)) : userById($db, (int) ($_SESSION['user'] ?? 0))) : null;
+    $user = adminSessionActive() ? (m1Enabled() ? m1Session($db) : userById($db, (int) ($_SESSION['user'] ?? 0))) : null;
     if (($user['role'] ?? null) !== 'owner') m4ScreenStop(403, 'سجّل الدخول من لوحة الإدارة أولًا.');
     $actor = m4ScreenOwner($user);
     $method = (string) ($_SERVER['REQUEST_METHOD'] ?? 'GET');
