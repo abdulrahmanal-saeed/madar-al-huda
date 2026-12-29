@@ -11,6 +11,12 @@ const OWNER_SECTIONS = ['appearance', 'app_settings', 'widget_content', 'library
 
 /** Actions and the roles allowed to take them. */
 const ACTION_ROLES = [
+    'minbar_publish'=>['owner'],
+    'minbar_save' => ['owner','reviewer','editor'],
+    'minbar_import' => ['owner','reviewer','editor'],
+    'minbar_source' => ['owner'],
+    'minbar_approve' => ['owner','reviewer'],
+    'minbar_archive' => ['owner','reviewer'],
     'm1_access' => ['owner'],
     'm1_review' => ['owner','reviewer'],
     'm1_text_restore' => ['owner','reviewer','editor'],
@@ -379,6 +385,10 @@ function audit(PDO $db, string $user, string $action, string $section, string $d
 }
 
 const AUDIT_ACTIONS = [
+    'minbar_publish'=>'نشر خطبة في التطبيق',
+    'minbar_save' => 'حفظ خطبة', 'minbar_import' => 'استيراد مسودة خطبة',
+    'minbar_source' => 'تعديل حالة مصدر الخطب', 'minbar_approve' => 'اعتماد خطبة',
+    'minbar_archive' => 'أرشفة خطبة',
     'm4_screen_open' => 'فتح معاينة خاصة كما يراها المستخدم', 'm4_screen_view' => 'عرض شاشة في المعاينة الخاصة', 'm4_screen_cover' => 'السماح بصورة خارجية داخل المعاينة الخاصة',
     'm4_screen_confirm' => 'اعتماد شاشة في المعاينة الخاصة', 'm4_screen_close' => 'إغلاق المعاينة الخاصة وحذف نسختها',
     'm4_publish_preview' => 'معاينة إجراء يغيّر ما يراه المستخدمون (لم يُنفذ)', 'm4_publish_cancel' => 'إلغاء معاينة نشر بلا أثر',

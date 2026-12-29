@@ -4,6 +4,7 @@ Project-level roadmap and statuses: [../plan/README.md](../plan/README.md) and [
 
 | ID | Task | Owner | Status | Acceptance |
 |---|---|---|---|---|
+| MINBAR | Friday sermons, Black theme and Sunnah links | Codex | Implementation, pending CI | Keep shell navigation, isolate drafts, test opt-in reminder and reading links |
 | MHD-000 | Establish repo and specification baseline | ChatGPT | DONE | Docs, branch, PR exist and links verified |
 | MHD-001 | Build Flutter Android skeleton with Arabic/English (`P00-06`) | Coding agent (Claude Code) | REVIEW | Debug build, navigation, RTL/LTR smoke tests — implemented on branch `claude/serene-galileo-f2ia01`, [PR #4](https://github.com/abdulrahmanal-saeed/madar-al-huda/pull/4) merged. Pending device/emulator AR/EN and TalkBack/copy checks; see IMPLEMENTATION.md |
 | MHD-009 | Architecture/ERD/RLS design review (`P00-05`) | ChatGPT | DONE | [Issue #13](https://github.com/abdulrahmanal-saeed/madar-al-huda/issues/13); architecture pack merged via [PR #14](https://github.com/abdulrahmanal-saeed/madar-al-huda/pull/14); no live database deployment |

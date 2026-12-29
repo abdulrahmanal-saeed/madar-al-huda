@@ -63,6 +63,18 @@ class LibraryHubScreen extends ConsumerWidget {
         entries.any((entry) => entry is BuiltinEntry && entry.id == 'radio');
     final settings = ref.watch(appSettingsProvider);
     final tiles = [
+      _LibraryTile(
+        key: const ValueKey('library-minbar'),
+        route: AppRoutes.libraryMinbar,
+        icon: Icons.mosque_outlined,
+        title: Localizations.localeOf(context).languageCode == 'ar'
+            ? 'منبر الجمعة'
+            : 'Friday sermons',
+        subtitle: Localizations.localeOf(context).languageCode == 'ar'
+            ? 'خطب الأسبوع والأرشيف'
+            : 'This week and archive',
+        tone: 0,
+      ),
       for (final entry in entries)
         if (!(entry is BuiltinEntry &&
             ((entry.id == 'hadith' && !settings.shows(AppFeature.hadith)) ||

@@ -373,7 +373,7 @@ class _FirstRunFlowState extends ConsumerState<FirstRunFlow> {
               key: const Key('first-run-light'),
               label: l10n.themeLight,
               icon: Icons.light_mode_outlined,
-              selected: !dark,
+              selected: !dark && settings.theme != AppThemePreference.black,
               onTap: () => controller.setTheme(AppThemePreference.light),
             ),
             option(
@@ -382,6 +382,15 @@ class _FirstRunFlowState extends ConsumerState<FirstRunFlow> {
               icon: Icons.dark_mode_outlined,
               selected: dark,
               onTap: () => controller.setTheme(AppThemePreference.dark),
+            ),
+            option(
+              key: const Key('first-run-black'),
+              label: Localizations.localeOf(context).languageCode == 'ar'
+                  ? 'أسود'
+                  : 'Black',
+              icon: Icons.brightness_1,
+              selected: settings.theme == AppThemePreference.black,
+              onTap: () => controller.setTheme(AppThemePreference.black),
             ),
           ],
         ),

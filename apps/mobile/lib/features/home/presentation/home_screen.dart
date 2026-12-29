@@ -41,6 +41,7 @@ import '../../adhkar/data/quran_dua_index.dart';
 import '../../hadith/presentation/hadith_learning.dart';
 import '../../journeys/presentation/journeys_screens.dart';
 import '../../library/presentation/library_promo_carousel.dart';
+import '../../minbar/minbar_screen.dart';
 import '../../prayer/application/prayer_preferences.dart';
 import '../../prayer/domain/iqama.dart';
 import '../../prayer/domain/prayer_schedule.dart';
@@ -228,6 +229,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         )
       else if (showPrayer)
         rise(const _PrayerSetupHero()),
+      MinbarHomeCard(now: now),
       ?today,
       gap,
       rise(_QuickAccess(settings: settings)),
@@ -305,10 +307,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         ),
                 ),
               ),
+              MinbarHomeCard(now: now),
               ?today,
             ];
           }
-          if (showPrayer) return [rise(const _PrayerSetupHero())];
+          if (showPrayer) {
+            return [rise(const _PrayerSetupHero()), MinbarHomeCard(now: now)];
+          }
           return const [];
         case 'ramadan':
           if (schedule == null ||

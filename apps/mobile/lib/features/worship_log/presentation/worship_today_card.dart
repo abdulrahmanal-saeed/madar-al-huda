@@ -243,12 +243,18 @@ class _SunnahRow extends ConsumerWidget {
     final l10n = context.l10n;
     final theme = Theme.of(context);
     final language = Localizations.localeOf(context).languageCode;
+    final verseRoute = switch (hint.merit) {
+      'sunnah-kahf' => AppRoutes.verse(18, 1),
+      'last-verses-at-night' => AppRoutes.verse(2, 285),
+      _ => null,
+    };
+    void details() => openAdhkarPage(context, MeritDetailScreen(entry: merit));
     final sunnah = hint.sunnah;
     final done = sunnah != null && (log?.sunnah(day, sunnah) ?? false);
     return InkWell(
       key: ValueKey('sunnah-${hint.merit}'),
       borderRadius: AppRadii.lgAll,
-      onTap: () => openAdhkarPage(context, MeritDetailScreen(entry: merit)),
+      onTap: verseRoute == null ? details : () => context.push(verseRoute),
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
         child: Row(
@@ -281,7 +287,14 @@ class _SunnahRow extends ConsumerWidget {
                 ],
               ),
             ),
-            if (merit.source case final source?)
+            if (verseRoute != null)
+              IconButton(
+                key: ValueKey('sunnah-source-${hint.merit}'),
+                tooltip: l10n.sunnahSourceTitle,
+                icon: const Icon(Icons.info_outline, size: 20),
+                onPressed: details,
+              )
+            else if (merit.source case final source?)
               IconButton(
                 key: ValueKey('sunnah-source-${hint.merit}'),
                 tooltip: l10n.sunnahSourceTitle,

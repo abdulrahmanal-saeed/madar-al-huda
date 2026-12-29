@@ -20,6 +20,7 @@ class ReminderSettings {
     this.bedtime = false,
     this.bedtimeMinutes = defaultBedtimeMinutes,
     this.kahf = false,
+    this.minbar = false,
     this.dailyDua = false,
     this.hadithOfDay = false,
     this.duaEveryHours = 0,
@@ -72,6 +73,7 @@ class ReminderSettings {
       bedtime: flag('bedtime'),
       bedtimeMinutes: number('bedtimeMinutes', defaultBedtimeMinutes, 0, day),
       kahf: flag('kahf'),
+      minbar: flag('minbar'),
       dailyDua: flag('dailyDua'),
       hadithOfDay: flag('hadithOfDay'),
       duaEveryHours: every is int && duaIntervals.contains(every) ? every : 0,
@@ -147,6 +149,7 @@ class ReminderSettings {
   /// Minutes after midnight.
   final int bedtimeMinutes;
   final bool kahf;
+  final bool minbar;
   final bool dailyDua;
 
   /// A hadith from the installed books each morning.
@@ -229,6 +232,7 @@ class ReminderSettings {
       afterPrayer ||
       bedtime ||
       kahf ||
+      minbar ||
       dailyDua ||
       hadithOfDay ||
       duaEveryHours > 0 ||
@@ -262,6 +266,7 @@ class ReminderSettings {
     'bedtime': bedtime,
     'bedtimeMinutes': bedtimeMinutes,
     'kahf': kahf,
+    'minbar': minbar,
     'dailyDua': dailyDua,
     'hadithOfDay': hadithOfDay,
     'duaEveryHours': duaEveryHours,
@@ -303,6 +308,7 @@ class ReminderSettings {
     bool? bedtime,
     int? bedtimeMinutes,
     bool? kahf,
+    bool? minbar,
     bool? dailyDua,
     bool? hadithOfDay,
     int? duaEveryHours,
@@ -338,6 +344,7 @@ class ReminderSettings {
     bedtime: bedtime ?? this.bedtime,
     bedtimeMinutes: bedtimeMinutes ?? this.bedtimeMinutes,
     kahf: kahf ?? this.kahf,
+    minbar: minbar ?? this.minbar,
     dailyDua: dailyDua ?? this.dailyDua,
     hadithOfDay: hadithOfDay ?? this.hadithOfDay,
     duaEveryHours: duaEveryHours ?? this.duaEveryHours,

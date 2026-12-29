@@ -2,6 +2,8 @@
 abstract final class AppRoutes {
   // Tab roots (one StatefulShellBranch each, in navigation order).
   static const String home = '/home';
+  static const String minbar = '$home/minbar';
+  static const String libraryMinbar = '$library/minbar';
 
   /// The owner's gallery of parts, open during a private preview only.
   static const String lookGallery = '/preview/look';

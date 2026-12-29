@@ -64,6 +64,7 @@ void main() {
         'system',
         'light',
         'dark',
+        'black',
       ]);
     });
   });

@@ -289,6 +289,7 @@ class _ReminderSyncState extends ConsumerState<ReminderSync> {
           days: 32,
           iqama: iqama,
           journey: journey,
+          arabicMinbar: language == 'ar',
           hijriAdjust: hijriAdjust,
           duaIds: dailyDuas.map((dua) => dua.id).toList(),
           hadithIds: hadithIds,

@@ -34,6 +34,7 @@ class ReminderSettingsSections extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
+    final minbarArabic = Localizations.localeOf(context).languageCode == 'ar';
     final theme = Theme.of(context);
     final language = Localizations.localeOf(context).languageCode;
     final journeyWhenAr = settings.journeyAfterIsha
@@ -301,6 +302,15 @@ class ReminderSettingsSections extends StatelessWidget {
           ],
         ]),
         section(l10n.remindersWorshipSection, [
+          toggle(
+            key: const ValueKey('reminder-minbar'),
+            title: minbarArabic ? 'منبر الجمعة' : 'Friday sermons',
+            subtitle: minbarArabic
+                ? 'الخميس الساعة ٧ مساءً'
+                : 'Thursday at 7 PM',
+            value: settings.minbar,
+            apply: (on) => settings.copyWith(minbar: on),
+          ),
           toggle(
             key: const ValueKey('reminder-friday'),
             title: l10n.remindersFriday,

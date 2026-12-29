@@ -28,7 +28,8 @@ enum AppLanguage {
 enum AppThemePreference {
   system('system', ThemeMode.system),
   light('light', ThemeMode.light),
-  dark('dark', ThemeMode.dark);
+  dark('dark', ThemeMode.dark),
+  black('black', ThemeMode.dark);
 
   const AppThemePreference(this.storageValue, this.themeMode);
 
