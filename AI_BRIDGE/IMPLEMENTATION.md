@@ -1,5 +1,9 @@
 # Implementation log
 
+## 2026-12-29 — Friday sermons and reading shortcuts
+
+Minbar uses the existing navigation shell and library feeds. Scheduled collection writes Egypt and UAE drafts only. Owner release and revision checks are covered by hosting/tests/minbar_sync_test.php. Python collector fixtures cover extraction and rejection. Mobile regression tests cover preferences, shell navigation, filtering and the Thursday reminder. Black uses its own stored value. The Sunnah reading shortcuts target 18:1 and 2:285. See docs/seo-geo/minbar.md for source limits and rollback.
+
 ## 2026-12-13 — Review queue states are filters with counts
 
 The six state chips at the top of the review queue now carry the number of rows in each state and act as filters (`?section=review&state=…`). The active chip is highlighted, empty states are dimmed, and a filter with no rows says so. Counts read the same state chip every section already renders, so no module renames a stored value. To make a count cover its whole section instead of a sample, the library diff, pending publish requests and ready Fiqh issues now return all rows before the existing first-page slice. Tests run: `php hosting/tests/admin_status_test.php`, `php hosting/tests/admin_nav_test.php`, `php hosting/tests/admin_mobile_test.php`, `php hosting/tests/admin_structured_test.php`, `php hosting/tests/review_selection_test.php`. **Not done:** not merged or deployed; no live data changed.

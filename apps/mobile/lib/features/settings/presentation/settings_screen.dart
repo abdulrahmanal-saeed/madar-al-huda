@@ -234,6 +234,10 @@ class SettingsScreen extends ConsumerWidget {
         AppThemePreference.system => context.l10n.themeSystem,
         AppThemePreference.light => context.l10n.themeLight,
         AppThemePreference.dark => context.l10n.themeDark,
+        AppThemePreference.black =>
+          Localizations.localeOf(context).languageCode == 'ar'
+              ? 'أسود'
+              : 'Black',
       };
 }
 

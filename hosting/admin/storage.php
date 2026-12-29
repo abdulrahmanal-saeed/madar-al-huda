@@ -301,6 +301,8 @@ function libraryPublicPayload(PDO $db, array $payload): array
     $schema = hasOwnAdhkar($payload['library'] ?? $payload) ? FEED_SCHEMA_OWN_ADHKAR : FEED_SCHEMA_VERSION;
     $payload = ['schemaVersion' => $schema] + $payload;
     require_once __DIR__ . '/fiqh-public.php';
+    require_once __DIR__ . '/minbar.php';
+    $payload = minbarProjection($db,$payload);
     return articleVisiblePayload(worshipProject(defaultsProject(quranResourcesProject(hadithProviderProject(fiqhLibraryFeedProjection($db, $payload))))));
 }
 

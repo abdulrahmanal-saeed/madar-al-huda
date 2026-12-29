@@ -36,6 +36,7 @@ import '../features/learning/presentation/lessons_screen.dart';
 import '../features/learning/presentation/prophet_stories_screen.dart';
 import '../features/library/presentation/library_hub_screen.dart';
 import '../features/library/presentation/links_section_screen.dart';
+import '../features/minbar/minbar_screen.dart';
 import '../features/names/names_screen.dart';
 import '../features/prayer/presentation/prayer_month_screen.dart';
 import '../features/prayer/presentation/prayer_times_screen.dart';
@@ -65,6 +66,17 @@ import 'not_found_screen.dart';
 import 'route_unavailable_screen.dart';
 
 /// Route path → screen for one sub-route, relative to its tab root.
+GoRoute _minbar(String path) => GoRoute(
+  path: 'minbar',
+  builder: (_, _) => MinbarScreen(path: path),
+  routes: [
+    GoRoute(
+      path: ':id',
+      builder: (_, state) => SermonReader(id: state.pathParameters['id']!),
+    ),
+  ],
+);
+
 GoRoute _child(String fullPath, String parent, Widget screen) => GoRoute(
   path: fullPath.substring(parent.length + 1),
   builder: (_, _) => screen,
@@ -139,6 +151,7 @@ GoRouter buildAppRouter({
               GoRoute(
                 path: AppRoutes.home,
                 builder: (_, _) => const HomeScreen(),
+                routes: [_minbar(AppRoutes.minbar)],
               ),
               // Faith journeys open from Home and keep the dock, like the
               // prayer pages below.
@@ -371,6 +384,7 @@ GoRouter buildAppRouter({
                 path: AppRoutes.library,
                 builder: (_, _) => const LibraryHubScreen(),
                 routes: [
+                  _minbar(AppRoutes.libraryMinbar),
                   _child(
                     AppRoutes.hadith,
                     AppRoutes.library,

@@ -1,0 +1,54 @@
+<?php
+declare(strict_types=1);
+require __DIR__.'/minbar_test.php';
+require __DIR__.'/../admin/minbar-sync.php';
+$db=new PDO('sqlite::memory:');
+auditTable($db);
+minbarSchema($db);
+$today=new DateTimeImmutable('2026-12-29');
+$text=str_repeat('مثال تجريبي ',32);
+$eg=['source'=>'eg','url'=>'https://awkafonline.gov.eg/friday-sermon/post/33/1/test',
+    'friday'=>'2026-12-25','title'=>'مثال','first_part'=>$text,'second_part'=>$text];
+$ae=['source'=>'ae','url'=>'https://www.awqaf.gov.ae/friday-khutba-details/275']+$eg;
+$pack=fn($r)=>['records'=>[$r],'errors'=>[]];
+$batch=['eg'=>$pack($eg),'ae'=>$pack($ae)];
+checkMb(minbarSync($db,$batch,$today)===['eg'=>['added'],'ae'=>['added']]);
+checkMb(minbarSync($db,$batch,$today)===['eg'=>['same'],'ae'=>['same']]);
+checkMb(minbarFind($db,1)['state']==='draft');
+minbarChange($db,$owner,'minbar_approve',['id'=>'1','version'=>'1','checked'=>'yes']);
+$change=['title'=>'عنوان آخر']+$eg;
+$results=minbarSync($db,['eg'=>$pack($change),'ae'=>['records'=>[],'errors'=>['archive']]],$today);
+checkMb($results===['eg'=>['changed'],'ae'=>['archive']]);
+checkMb(minbarFind($db,1)['state']==='approved' && minbarFind($db,1)['title']===$eg['title']);
+checkMb(str_contains(renderMb($db,$owner,'import'),'مراجعة تغيير'));
+checkMb(str_contains(renderMb($db,$owner,'1'),'عنوان آخر'));
+$pending=$db->query('SELECT pending FROM minbar_origin WHERE sermon_id=1')->fetchColumn();
+$update=['id'=>'1','version'=>'2','review_change'=>hash('sha256',$pending)]+$change;
+rejectMb(fn()=>minbarChange($db,$editor,'minbar_save',['review_change'=>'stale']+$update));
+minbarChange($db,$editor,'minbar_save',$update);
+checkMb(minbarFind($db,1)['state']==='draft');
+checkMb(minbarSync($db,['eg'=>$pack($change)],$today)['eg']===['same']);
+checkMb(minbarSync($db,['eg'=>$pack(['url'=>$eg['url'].'2']+$eg)],$today)['eg']===['conflict']);
+foreach ([['source'=>'madinah'],['second_part'=>''],['state'=>'approved'],['friday'=>'2025-12-26'],['url'=>'https://example.org/']] as $bad) {
+    checkMb(minbarSync($db,['eg'=>$pack($bad+$eg)],$today)['eg']===['format']);
+}
+minbarChange($db,$owner,'minbar_source',['source'=>'ae','enabled'=>'0']);
+checkMb(minbarEnabled($db)===['eg']);
+checkMb(minbarSync($db,$batch,$today)['ae']===['disabled']);
+checkMb((int)$db->query('SELECT COUNT(*) FROM minbar_sermons')->fetchColumn()===2);
+$db=new PDO('sqlite::memory:');
+auditTable($db);
+minbarSchema($db);
+minbarSync($db,['eg'=>$pack($eg)],$today);
+$visible=fn()=>minbarProjection($db,['library'=>['minbar'=>['injected']]])['library']['minbar']??[];
+checkMb($visible()===[]);
+minbarChange($db,$owner,'minbar_approve',['id'=>'1','version'=>'1','checked'=>'yes']);
+checkMb($visible()===[]);
+$release=['id'=>'1','version'=>'2','rights'=>'yes'];
+rejectMb(fn()=>minbarChange($db,$editor,'minbar_publish',$release));
+rejectMb(fn()=>minbarChange($db,$owner,'minbar_publish',['rights'=>'']+$release));
+minbarChange($db,$owner,'minbar_publish',$release);
+checkMb(count($visible())===1 && $visible()[0]['status']==='published');
+minbarChange($db,$owner,'minbar_archive',['id'=>'1','version'=>'3']);
+checkMb($visible()===[]);
+echo "Minbar sync OK\n";

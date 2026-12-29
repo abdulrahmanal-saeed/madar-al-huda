@@ -35,6 +35,7 @@ enum ReminderKind {
   duha,
   season,
   journey,
+  minbar,
 }
 
 /// A day of the Hijri year with its own reminder.
@@ -92,6 +93,7 @@ extension ReminderKindStyle on ReminderKind {
     ReminderKind.ayah => ReminderFamily.quran,
     ReminderKind.review ||
     ReminderKind.streak ||
+    ReminderKind.minbar ||
     ReminderKind.journey => ReminderFamily.learning,
     ReminderKind.jumuah ||
     ReminderKind.qiyam ||
@@ -144,7 +146,7 @@ extension ReminderKindStyle on ReminderKind {
     ReminderKind.qiyam => 'reminder_moon',
     ReminderKind.duha => 'reminder_sun',
     ReminderKind.season => 'reminder_star',
-    ReminderKind.journey => 'reminder_book',
+    ReminderKind.minbar || ReminderKind.journey => 'reminder_book',
   };
 }
 
@@ -342,6 +344,7 @@ List<PlannedReminder> planReminders({
   List<ReminderVerse> dailyVerses = const [],
   IqamaOffsets? iqama,
   JourneyReminder? journey,
+  bool arabicMinbar = true,
   int hijriAdjust = 0,
   int days = 7,
 }) {
@@ -510,6 +513,20 @@ List<PlannedReminder> planReminders({
           AppRoutes.adhkarGroup(WorshipMoment.bedtime.groupId),
         );
       }
+    }
+    if (settings.minbar &&
+        date.weekday == DateTime.thursday &&
+        !_quiet(19 * 60, settings)) {
+      add(
+        98,
+        clock(19 * 60),
+        ReminderKind.minbar,
+        arabicMinbar ? 'منبر الجمعة' : 'Friday sermons',
+        arabicMinbar
+            ? 'تصفّح خطب الجمعة واختر المنبر الذي تتابعه'
+            : 'Browse Friday sermons and choose a source',
+        AppRoutes.minbar,
+      );
     }
     if (settings.kahf && date.weekday == DateTime.friday) {
       add(

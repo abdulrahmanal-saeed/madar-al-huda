@@ -53,7 +53,7 @@ navCheck(count($ids) === count(array_unique($ids)), 'no page is linked twice');
 
 // Library sections: one link each, in the app's order; duas sits with the adhkar, radio has nothing to edit.
 $libraryLinks = array_values(array_filter($ownerNav['library']['groups']['المكتبة'], static fn (array $i): bool => !$i['extra']));
-navCheck(array_column($libraryLinks, 'label') === ['السيرة النبوية', 'الحديث', 'قصص الأنبياء', 'قصص الصحابة', 'أسماء الله الحسنى', 'الفقه المقارن', 'المقالات', 'x', 'x', 'ترتيب أقسام المكتبة', 'x'],
+navCheck(array_column($libraryLinks, 'label') === ['السيرة النبوية', 'الحديث', 'قصص الأنبياء', 'قصص الصحابة', 'أسماء الله الحسنى', 'الفقه المقارن', 'المقالات', 'x', 'x', 'x', 'ترتيب أقسام المكتبة', 'x'],
     'library links follow the app order: ' . implode('، ', array_column($libraryLinks, 'label')));
 navCheck($libraryLinks[0]['href'] === './?section=library_sections&edit=seerah', 'a custom section opens its own page directly');
 navCheck($libraryLinks[2]['hidden'] === true && $libraryLinks[1]['hidden'] === false, 'a section hidden in the app is marked');

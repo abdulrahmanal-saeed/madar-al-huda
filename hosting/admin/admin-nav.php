@@ -98,7 +98,7 @@ function adminNavigation(array $sections, array $librarySections, callable $canS
         $library[] = $item;
     }
     // Pages that edit library content but are not one of the app's library tiles.
-    foreach (['reciters', 'tafsir'] as $section) $library[] = $page($section);
+    foreach (['minbar', 'reciters', 'tafsir'] as $section) $library[] = $page($section);
     // Library management pages live with the library content.
     $library[] = $page('library_sections');
     $library[] = $page('library_promo');
@@ -241,6 +241,7 @@ function adminLanguage(array $cookies, array $query = []): string
 }
 
 const ADMIN_SHELL_EN = [
+    'منبر الجمعة' => 'Friday sermons',
     'الرئيسية' => 'Home', 'المراجعة' => 'Review', 'الأذكار والأدعية' => 'Adhkar & Duas',
     'المكتبة' => 'Library', 'الرحلات الإيمانية' => 'Faith Journeys', 'الأكاديمية' => 'Academy',
     'المعرفة' => 'Knowledge', 'الاستيراد' => 'Import', 'التطبيق' => 'App', 'النظام' => 'System',

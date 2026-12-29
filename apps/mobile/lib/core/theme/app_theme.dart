@@ -53,6 +53,7 @@ abstract final class AppTheme {
   );
 
   static ThemeData dark({
+    bool black = false,
     bool reduceMotion = false,
     RemoteTheme? remote,
     BrandSeason season = BrandSeason.regular,
@@ -69,6 +70,7 @@ abstract final class AppTheme {
     highContrast,
     campaign,
     look,
+    black: black,
   );
 
   static ThemeData _forMode(
@@ -79,8 +81,9 @@ abstract final class AppTheme {
     DesignRuntimeConfig? design,
     bool highContrast,
     Map<String, Color>? campaign,
-    AppLook look,
-  ) {
+    AppLook look, {
+    bool black = false,
+  }) {
     final profile = season.profile(dark: dark);
     // High contrast is the reader's own need: it outranks every campaign.
     final own = highContrast ? null : campaign;
@@ -111,12 +114,45 @@ abstract final class AppTheme {
         ? (dark ? _remoteDark(remote) : _remoteLight(remote))
         : palette.scheme;
     if (everyday) scheme = _violetFirst(scheme);
+    final ink = black && !highContrast;
+    if (ink) {
+      scheme = scheme.copyWith(
+        surface: const Color(0xff100e17),
+        surfaceDim: const Color(0xff100e17),
+        surfaceContainerLowest: const Color(0xff181421),
+        surfaceContainerLow: const Color(0xff1b1726),
+        surfaceContainer: const Color(0xff231e30),
+        surfaceContainerHigh: const Color(0xff2c2639),
+        surfaceContainerHighest: const Color(0xff393145),
+        surfaceBright: const Color(0xff423a4d),
+        onSurface: const Color(0xfff7f3ff),
+        onSurfaceVariant: const Color(0xffd1cbdc),
+        primary: const Color(0xffe4c583),
+        onPrimary: const Color(0xff241b0f),
+        primaryContainer: const Color(0xff463820),
+        onPrimaryContainer: const Color(0xffffe4ae),
+        secondary: const Color(0xffd3bffa),
+        onSecondary: const Color(0xff211637),
+        secondaryContainer: const Color(0xff392f4e),
+        onSecondaryContainer: const Color(0xffeee4ff),
+        outline: const Color(0xffa597b0),
+        outlineVariant: const Color(0xff50465b),
+        surfaceTint: const Color(0xffe4c583),
+      );
+    }
     return _build(
       scheme,
       warmAction: everyday && _isWarm(scheme.secondary),
       reduceMotion: reduceMotion,
       radius: tokens?.cardRadius ?? remote?.radius,
-      chrome: palette.chrome,
+      chrome: ink
+          ? const BrandChrome(
+              heroStart: Color(0xff292237),
+              heroEnd: Color(0xff181421),
+              heroInk: Color(0xfffaf6ff),
+              splash: Color(0xff100e17),
+            )
+          : palette.chrome,
       tokens: tokens,
       look: look,
     );

@@ -1,0 +1,73 @@
+name: Friday sermon drafts
+on:
+  schedule:
+    - cron: '17 5 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: minbar-daily
+  cancel-in-progress: false
+
+jobs:
+  sources:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    outputs:
+      sources: ${{ steps.read.outputs.sources }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - id: read
+        env:
+          HOST: ${{ secrets.HOSTINGER_SSH_HOST }}
+          SSH_USER: ${{ secrets.HOSTINGER_SSH_USER }}
+          KEY: ${{ secrets.HOSTINGER_SSH_KEY }}
+        run: bash hosting/tools/minbar-remote.sh enabled
+
+  collect:
+    needs: sources
+    if: needs.sources.outputs.sources != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    outputs:
+      payload: ${{ steps.fetch.outputs.payload }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: |
+          python3 -m venv "$RUNNER_TEMP/minbar"
+          source "$RUNNER_TEMP/minbar/bin/activate"
+          pip install beautifulsoup4==4.15.0 requests==2.34.2 playwright==1.60.0
+          python -m unittest discover -s hosting/tests -p 'minbar_collect_test.py'
+          if [[ " $SOURCES " == *" ae "* ]]; then python -m playwright install --with-deps chromium; fi
+        env:
+          SOURCES: ${{ needs.sources.outputs.sources }}
+      - id: fetch
+        env:
+          SOURCES: ${{ needs.sources.outputs.sources }}
+        run: |
+          set -euo pipefail
+          read -ra codes <<< "$SOURCES"
+          "$RUNNER_TEMP/minbar/bin/python" hosting/tools/minbar_collect.py "$RUNNER_TEMP/drafts.json" --sources "${codes[@]}"
+          payload=$(gzip -c "$RUNNER_TEMP/drafts.json" | base64 -w0)
+          test "${#payload}" -lt 120000
+          echo "payload=$payload" >> "$GITHUB_OUTPUT"
+
+  save:
+    needs: collect
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - env:
+          HOST: ${{ secrets.HOSTINGER_SSH_HOST }}
+          SSH_USER: ${{ secrets.HOSTINGER_SSH_USER }}
+          KEY: ${{ secrets.HOSTINGER_SSH_KEY }}
+          PAYLOAD: ${{ needs.collect.outputs.payload }}
+        run: bash hosting/tools/minbar-remote.sh import

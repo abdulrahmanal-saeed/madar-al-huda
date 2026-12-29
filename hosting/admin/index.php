@@ -33,6 +33,7 @@ require __DIR__ . '/agent.php';
 require __DIR__ . '/catalog-admin.php';
 require __DIR__ . '/fiqh-admin.php';
 require __DIR__ . '/fiqh-public.php';
+require_once __DIR__ . '/minbar.php';
 require __DIR__ . '/articles-public.php';
 require __DIR__ . '/fiqh-web.php';
 require __DIR__ . '/hadith-admin.php';
@@ -227,6 +228,7 @@ function fieldValue(mixed $value): string
 }
 
 $sections = [
+    'minbar' => 'منبر الجمعة',
     'home' => 'الرئيسية', 'review' => 'قائمة المراجعة', 'import_wizard' => 'معالج الاستيراد',
     'daily' => 'أذكار اليوم', 'daily_duas' => 'دعاء اليوم', 'merits' => 'فضائل الذكر',
     'hisn' => 'حصن المسلم', 'duas' => 'الأدعية القرآنية',
@@ -631,6 +633,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 header('Location: ' . route($section, $topic), true, 303);
                 exit;
             }
+        } elseif ($section === 'minbar' && !str_starts_with($action, 'minbar_') && !in_array($action, ['logout','password_change','totp_enable','totp_disable'], true)) {
+            throw new InvalidArgumentException('الإجراء غير متاح في منبر الجمعة.');
+        } elseif (str_starts_with($action, 'minbar_')) {
+            if ($section !== 'minbar') throw new InvalidArgumentException('افتح منبر الجمعة أولًا.');
+            minbarSchema($db);
+            $input = $_POST;
+            if ($action === 'minbar_import' && ($_FILES['minbar_file']['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE) {
+                $upload = $_FILES['minbar_file'];
+                if ($upload['error'] !== UPLOAD_ERR_OK || $upload['size'] > 1000000 || !is_uploaded_file($upload['tmp_name']) || field('record') !== '') {
+                    throw new InvalidArgumentException('اختر ملف JSON واحدًا حتى ١ ميجابايت أو الصق البيانات، وليس الاثنين.');
+                }
+                $input['record'] = file_get_contents($upload['tmp_name']);
+            }
+            $target = minbarChange($db, $user, $action, $input);
+            $_SESSION['notice'] = 'حُفظ التغيير في لوحة التحكم.';
+            header('Location: ' . route('minbar', '', $target), true, 303);
+            exit;
         } elseif ($action === 'review_selected_preview') {
             if ($section !== 'review') throw new InvalidArgumentException('افتح قائمة المراجعة أولًا.');
             require_once __DIR__ . '/review-selection.php';
@@ -1214,7 +1233,7 @@ if ($active) {
     }
     $rows = in_array($section, BOOK_SECTIONS, true)
         ? ($draft['library'][$section] ?? [])
-        : (in_array($section, ['home', 'review', 'import_wizard', 'stories', 'history', 'reciters', 'releases', 'appearance', 'library_sections', 'account', 'app_settings', 'widget_content', 'library_promo', 'story_titles', 'episode_texts', 'adhkar_groups', 'users', 'audit', 'reports', 'chatgpt', 'cloud', 'fiqh_editor', 'hadith_editor', 'academy', 'catalog', 'relationships', 'topics', 'graph', 'import_center', 'tafsir', 'tafsir_journey', 'journeys', 'design_studio', 'workspace', 'bulk_center', 'recycle_bin', 'cms_registry', 'm3_release', 'pilot', 'media_center', 'publication', 'campaigns', 'screens', 'app_look', 'site', 'notifications', ...OPS_SECTIONS, 'books', 'library_catalog', 'quran_catalog', 'defaults_catalog', 'worship_catalog'], true)
+        : (in_array($section, ['home', 'review', 'minbar', 'import_wizard', 'stories', 'history', 'reciters', 'releases', 'appearance', 'library_sections', 'account', 'app_settings', 'widget_content', 'library_promo', 'story_titles', 'episode_texts', 'adhkar_groups', 'users', 'audit', 'reports', 'chatgpt', 'cloud', 'fiqh_editor', 'hadith_editor', 'academy', 'catalog', 'relationships', 'topics', 'graph', 'import_center', 'tafsir', 'tafsir_journey', 'journeys', 'design_studio', 'workspace', 'bulk_center', 'recycle_bin', 'cms_registry', 'm3_release', 'pilot', 'media_center', 'publication', 'campaigns', 'screens', 'app_look', 'site', 'notifications', ...OPS_SECTIONS, 'books', 'library_catalog', 'quran_catalog', 'defaults_catalog', 'worship_catalog'], true)
             ? [] : contentRows($draft, $section, $topic));
     $current = null;
     foreach ($rows as $index => $row) {
@@ -1378,14 +1397,14 @@ $adminText = static fn (string $label): string => adminTranslateLabel($label, $a
   <main id="admin-content" tabindex="-1">
     <header class="section-head">
       <div><h1><?= e($adminText($sections[$section])) ?></h1>
-        <?php if (!in_array($section, ['review', 'import_wizard', 'stories', 'releases', 'reports', 'chatgpt', 'cloud', 'fiqh_editor', 'hadith_editor', 'academy', 'catalog', 'relationships', 'topics', 'graph', 'import_center', 'tafsir_journey', 'journeys', 'design_studio', 'workspace', 'bulk_center', 'recycle_bin', 'cms_registry', 'm3_release', 'pilot', 'media_center', 'publication', 'campaigns', 'screens', 'app_look', 'site', 'notifications', ...OPS_SECTIONS, 'books', 'library_catalog', 'quran_catalog', 'defaults_catalog', 'worship_catalog'], true)): ?>
+        <?php if (!in_array($section, ['review', 'minbar', 'import_wizard', 'stories', 'releases', 'reports', 'chatgpt', 'cloud', 'fiqh_editor', 'hadith_editor', 'academy', 'catalog', 'relationships', 'topics', 'graph', 'import_center', 'tafsir_journey', 'journeys', 'design_studio', 'workspace', 'bulk_center', 'recycle_bin', 'cms_registry', 'm3_release', 'pilot', 'media_center', 'publication', 'campaigns', 'screens', 'app_look', 'site', 'notifications', ...OPS_SECTIONS, 'books', 'library_catalog', 'quran_catalog', 'defaults_catalog', 'worship_catalog'], true)): ?>
           <div class="section-meta">
             <span class="badge <?= $dirty ? 'warn' : 'published' ?>"><?= $dirty ? 'مسودة غير منشورة' : 'المكتبة محدثة' ?></span>
             <span>حجم المسودة <?= e(feedSizeLabel(strlen($state['draft']))) ?></span>
           </div>
         <?php endif; ?>
       </div>
-      <?php if ($dirty && !in_array($section, ['home', 'review', 'import_wizard', 'stories', 'releases', 'reports', 'chatgpt', 'cloud', 'fiqh_editor', 'hadith_editor', 'academy', 'catalog', 'relationships', 'topics', 'graph', 'import_center', 'tafsir_journey', 'journeys', 'design_studio', 'workspace', 'bulk_center', 'recycle_bin', 'cms_registry', 'm3_release', 'pilot', 'media_center', 'publication', 'campaigns', 'screens', 'app_look', 'site', 'notifications', ...OPS_SECTIONS, 'books', 'library_catalog', 'quran_catalog', 'defaults_catalog', 'worship_catalog'], true)): ?>
+      <?php if ($dirty && !in_array($section, ['home', 'review', 'minbar', 'import_wizard', 'stories', 'releases', 'reports', 'chatgpt', 'cloud', 'fiqh_editor', 'hadith_editor', 'academy', 'catalog', 'relationships', 'topics', 'graph', 'import_center', 'tafsir_journey', 'journeys', 'design_studio', 'workspace', 'bulk_center', 'recycle_bin', 'cms_registry', 'm3_release', 'pilot', 'media_center', 'publication', 'campaigns', 'screens', 'app_look', 'site', 'notifications', ...OPS_SECTIONS, 'books', 'library_catalog', 'quran_catalog', 'defaults_catalog', 'worship_catalog'], true)): ?>
         <?php if (allowedAction($user, 'publish', $section)): ?>
         <form method="post" action="<?= e(route($section, $topic, $edit)) ?>#confirm-action">
           <?php if (m1Enabled()): ?>
@@ -1633,6 +1652,8 @@ $adminText = static fn (string $label): string => adminTranslateLabel($label, $a
       <?php require_once __DIR__ . '/m3-view.php'; m3RenderSection($db, $user, $section); ?>
     <?php elseif (in_array($section, ['design_studio', 'workspace', 'bulk_center', 'recycle_bin', 'cms_registry', 'm3_release'], true)): ?>
       <?php require_once __DIR__ . '/m2-view.php'; m2RenderSection($db, $user, $section, $revision, $m2ViewData ?? []); ?>
+    <?php elseif ($section === 'minbar'): ?>
+      <?php require __DIR__.'/minbar-view.php'; ?>
     <?php elseif ($section === 'articles'): ?>
       <?php require __DIR__.'/articles-view.php'; ?>
     <?php elseif ($section === 'episode_texts'): ?>

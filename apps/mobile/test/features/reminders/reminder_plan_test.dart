@@ -134,6 +134,14 @@ void main() {
         days: days,
       );
 
+  test('Friday sermons opt-in opens Minbar on Thursday evening', () {
+    final event = plan(const ReminderSettings(minbar: true)).single;
+    expect(event.kind, ReminderKind.minbar);
+    expect(event.time.weekday, DateTime.thursday);
+    expect(event.time.hour, 19);
+    expect(event.route, AppRoutes.minbar);
+  });
+
   test('nothing is planned until the user opts in', () {
     expect(plan(const ReminderSettings()), isEmpty);
   });

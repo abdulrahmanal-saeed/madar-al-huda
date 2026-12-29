@@ -31,6 +31,7 @@ import '../features/reminders/application/reminder_settings_controller.dart';
 import '../features/reminders/application/reminder_sync.dart';
 import '../features/reminders/presentation/exact_alarm_prompt.dart';
 import '../features/settings/application/settings_controller.dart';
+import '../features/settings/domain/app_settings.dart';
 import '../features/settings/presentation/app_update_widgets.dart';
 import '../features/tafsir/presentation/tafsir_auto_download.dart';
 import '../features/worship/application/worship_location.dart';
@@ -124,6 +125,7 @@ class _MadarAppState extends ConsumerState<MadarApp> {
         highContrast: highContrast,
       ),
       darkTheme: AppTheme.dark(
+        black: settings.theme == AppThemePreference.black,
         campaign: view.colors(dark: true),
         look: m3Runtime.style.look,
         reduceMotion: settings.reduceMotion,

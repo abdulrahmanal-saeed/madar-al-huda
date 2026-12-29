@@ -46,6 +46,7 @@ import 'features/journeys/data/journey_calendar_store.dart';
 import 'features/journeys/data/journey_text_scale.dart';
 import 'features/journeys/data/journeys_store.dart';
 import 'features/library/application/library_texts_sync.dart';
+import 'features/minbar/minbar_data.dart';
 import 'features/prayer/application/prayer_preferences.dart';
 import 'features/prayer/application/prayer_widget_sync.dart';
 import 'features/quran/application/memorization.dart';
@@ -195,6 +196,7 @@ final Set<String> storageAllowList = {
   FiqhReadingController.key,
   BookPlaces.key,
   ArticleReadingController.key,
+  minbarKey,
   'quran.lastRead.v1',
   LocalQuranBookmarks.key,
   LocalQuranBookmarks.backupKey,
