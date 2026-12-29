@@ -69,12 +69,7 @@ class _TafsirReaderState extends ConsumerState<TafsirReader> {
     widget.onAyahChanged?.call(ayah);
   }
 
-  Future<void> _copyPassage(TafsirBook book, int ayah) async {
-    final entry = await ref.read(
-      tafsirEntryProvider((book: book.id, ayah: '${widget.surah}:$ayah'))
-          .future,
-    );
-    if (entry == null) return;
+  Future<void> _copyPassage(TafsirEntry entry) async {
     final text = tafsirPlainText(entry.text);
     if (text.isEmpty) return;
     await Clipboard.setData(ClipboardData(text: text));
@@ -127,6 +122,17 @@ class _TafsirReaderState extends ConsumerState<TafsirReader> {
         ? null
         : books.where((item) => item.id == _compare).firstOrNull;
     final scale = ref.watch(tafsirTextScaleProvider);
+    // Copying takes the passage being read. It never waits for one to load: the
+    // reader may close first, and the wait would then end in an error.
+    final passage = ref
+        .watch(
+          tafsirEntryProvider((
+            book: book.id,
+            ayah: '${widget.surah}:$_current',
+          )),
+        )
+        .asData
+        ?.value;
 
     // Everything scrolls together: whatever the height left, the tafsir can
     // always be read.
@@ -163,7 +169,7 @@ class _TafsirReaderState extends ConsumerState<TafsirReader> {
               const TafsirTextSizeButtons(),
               IconButton(
                 tooltip: l10n.readerCopy,
-                onPressed: () => _copyPassage(book, _current),
+                onPressed: passage == null ? null : () => _copyPassage(passage),
                 icon: const Icon(Icons.copy_outlined),
               ),
               IconButton(

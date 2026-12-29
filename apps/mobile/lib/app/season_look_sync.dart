@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/config/m3_config_controller.dart';
 import '../core/config/season_look.dart';
+import '../core/platform/app_screen.dart';
 import 'season_view.dart';
 
 /// Takes the coming season looks to the phone. The default does nothing, so
@@ -73,7 +74,12 @@ class _SeasonLookSyncState extends ConsumerState<SeasonLookSync> {
     if (what == _sent) return;
     _sent = what;
     try {
-      await target.plan(runs);
+      await tellPhone(
+        () => target.plan(runs),
+        again: () {
+          if (mounted) setState(() => _sent = null);
+        },
+      );
     } on Object catch (error, stack) {
       _sent = null;
       FlutterError.reportError(

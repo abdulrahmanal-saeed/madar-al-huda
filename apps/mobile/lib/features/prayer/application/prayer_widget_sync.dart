@@ -14,6 +14,7 @@ import '../../../core/localization/app_locales.dart';
 import '../../../core/localization/civil_hijri_date.dart';
 import '../../../core/localization/l10n_extension.dart';
 import '../../../core/localization/numbers.dart';
+import '../../../core/platform/app_screen.dart';
 import '../../../core/routing/app_routes.dart';
 import '../../../core/storage/storage_providers.dart';
 import '../../quran/data/mushaf_edition.dart';
@@ -288,12 +289,12 @@ class _PrayerWidgetSyncState extends ConsumerState<PrayerWidgetSync> {
   @override
   void initState() {
     super.initState();
-    _lifecycle = AppLifecycleListener(
-      onResume: () {
-        _published = null;
-        if (mounted) setState(() {});
-      },
-    );
+    _lifecycle = AppLifecycleListener(onResume: _publishAgain);
+  }
+
+  void _publishAgain() {
+    _published = null;
+    if (mounted) setState(() {});
   }
 
   @override
@@ -408,7 +409,7 @@ class _PrayerWidgetSyncState extends ConsumerState<PrayerWidgetSync> {
                       hanafi: hanafi,
                     ).today.where((event) => event.slot != PrayerSlot.sunrise),
                 ];
-          await worshipAlarms.invokeMethod<void>('status', {
+          final status = {
             'enabled': enabled,
             'place': place,
             'title': l10n.appTitle,
@@ -451,7 +452,11 @@ class _PrayerWidgetSyncState extends ConsumerState<PrayerWidgetSync> {
                   },
               ],
             ],
-          });
+          };
+          await tellPhone(
+            () => worshipAlarms.invokeMethod<void>('status', status),
+            again: _publishAgain,
+          );
         } on Object catch (error, stack) {
           _published = null;
           FlutterError.reportError(
