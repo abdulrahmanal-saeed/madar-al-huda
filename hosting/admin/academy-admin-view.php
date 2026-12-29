@@ -15,11 +15,13 @@ $levelParam = is_string($_GET['level'] ?? null) && isset(ACADEMY_LEVELS[$_GET['l
 <section class="panel">
   <h2>أكاديمية مدار الهدى للعلوم الشرعية</h2>
   <p>كل ما يُستورد يبقى مسودة حتى ينشره المالك مباشرة. يمكنك نشر درس واحد أو عدة دروس مع ملحقاتها. تشغيل الأكاديمية في التطبيق من «إعدادات التطبيق».</p>
+  <?php if (count($adminPageLinks ?? []) < 2): // inside the dashboard the page's own tabs stand above it ?>
   <nav class="row" aria-label="أقسام الأكاديمية">
     <?php foreach ($tabs as $key => $label): ?>
       <a class="button <?= $tab === $key ? 'primary' : 'quiet' ?>" href="<?= e($aLink(['tab' => $key])) ?>" <?= $tab === $key ? 'aria-current="page"' : '' ?>><?= e($label) ?></a>
     <?php endforeach; ?>
   </nav>
+  <?php endif; ?>
 </section>
 
 <?php require __DIR__ . '/academy-admin-lifecycle-view.php'; ?>

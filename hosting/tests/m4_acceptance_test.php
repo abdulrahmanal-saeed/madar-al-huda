@@ -137,13 +137,16 @@ foreach ($ids as $req) ma(isset($bound[$req]) || isset($noLivePath[$req]), "$req
 
 // The owner can REACH every M4 page from the menu (not only by typing an address), in Arabic and in English, and nobody else can.
 $m4Pages = ['library_catalog' => 'المكتبة: السلاسل والمقالات والحديث', 'quran_catalog' => 'القرآن: المصاحف والقراء والترجمات والخدمة', 'defaults_catalog' => 'الإعدادات الافتراضية والتقويم', 'worship_catalog' => 'الأذكار والأدعية والحصن والأسماء والزكاة'];
+// The menu calls them by shorter names; the full title still finds each one.
+$m4Names = ['library_catalog' => 'السلاسل والمقالات والحديث', 'quran_catalog' => 'المصاحف والترجمات', 'defaults_catalog' => 'القيم الافتراضية والتقويم', 'worship_catalog' => 'النشر والزكاة والتسبيح'];
 $navSections = $m4Pages + ['home' => 'الرئيسية'];
 foreach (['ar', 'en'] as $lang) {
     $links = adminNavLinks(adminNavigation($navSections, [], static fn (string $s): bool => true, [], $lang));
     $bySection = array_column($links, null, 'section');
     foreach ($m4Pages as $section => $arabic) {
         ma(isset($bySection[$section]) && str_contains($bySection[$section]['href'], 'section=' . $section), "$lang: the menu links to $section");
-        ma($lang === 'ar' ? $bySection[$section]['label'] === $arabic : ($bySection[$section]['label'] !== $arabic && preg_match('/^[\x20-\x7E]+$/', $bySection[$section]['label']) === 1), "$lang: the menu label of $section is in the page language");
+        ma($lang === 'ar' ? $bySection[$section]['label'] === $m4Names[$section] : ($bySection[$section]['label'] !== $arabic && preg_match('/^[\x20-\x7E]+$/', $bySection[$section]['label']) === 1), "$lang: the menu label of $section is in the page language");
+        ma(in_array($section, array_column(adminSearch($links, $arabic), 'section'), true), "$lang: the full title finds $section");
     }
 }
 foreach ($m4Pages as $section => $_) {

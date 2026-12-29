@@ -124,6 +124,6 @@ $site->send(...M4Site::form($site->get($at), 'value="scr_undo"'));
 sh($home()[1]['id'] === $button, 'the work came back');
 // A session signed in long ago may arrange a draft, not approve.
 $site->get('lang=en&' . $at);
-sh(str_contains($site->last, 'Screen editor') && str_contains($site->last, 'Move up') && preg_match('/<main.*?>.*(?:أضف قسمًا|انقله)/su', $site->last) === 0, 'the page in English');
+sh(str_contains($site->last, '<h1>Screen order</h1>') && str_contains($site->last, 'Move up') && preg_match('/<main.*?>.*(?:أضف قسمًا|انقله)/su', $site->last) === 0, 'the page in English');
 sh($site->complaints() === '', 'no warnings: ' . $site->complaints());
 echo "screen_http_test: PASS\n";
