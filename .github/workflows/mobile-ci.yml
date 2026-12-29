@@ -203,6 +203,7 @@ jobs:
           php -l hosting/fiqh-production.php
           php hosting/tests/fiqh_production_test.php
           php hosting/tests/admin_nav_test.php
+          php hosting/tests/minbar_sync_test.php
           php hosting/tests/admin_status_test.php
           php hosting/tests/admin_structured_test.php
           php hosting/tests/admin_import_wizard_test.php
