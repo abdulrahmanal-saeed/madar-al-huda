@@ -17,7 +17,7 @@ Section «الأكاديمية» under المكتبة (`hosting/admin/academy-ad
 
 - Actions: `academy_import_preview/commit` (owner, reviewer, editor); `academy_publish`, `academy_unpublish`, `academy_archive` (`academy_withdraw` is an alias), `academy_restore`, `academy_item_save`, `academy_exam_decide` (owner). `academy_review` no longer exists. Unknown `academy_*` actions are refused for everyone; academy actions are accepted only from the academy section (and nothing else is accepted there). All are labelled in the audit log.
 - Import saves drafts only. There are no review stages: the owner publishes directly (see LIFECYCLE.md).
-- Turning the Academy on in the app is the separate owner-only switch in «إعدادات التطبيق» (ACA-02).
+- Turning the Academy on in the app is the separate owner-only switch at the top of the Academy's overview page (ACA-02).
 
 ## Not done
 

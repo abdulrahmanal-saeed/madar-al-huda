@@ -10,25 +10,7 @@ if (!defined('MADAR_ADMIN')) {
     <p>أوقف أي ميزة لتختفي من التطبيق (الرئيسية والبحث والمكتبة) بعد النشر.</p>
     <form method="post" class="editor">
       <?php controls('save', $revision); ?>
-      <fieldset>
-        <legend>الأكاديمية</legend>
-        <input type="hidden" name="academy_present" value="1">
-        <label class="check"><input type="checkbox" name="academy_enabled" value="1" <?= $settings['academy'] ? 'checked' : '' ?>> تشغيل الأكاديمية في التطبيق</label>
-        <p class="hint">مطفأة افتراضيًا: يبقى تبويب الأكاديمية على صفحة «قيد المراجعة العلمية». يسري التغيير بعد نشر المكتبة، ولا تُعرض إلا الدروس المنشورة والمعتمدة.</p>
-      </fieldset>
-      <fieldset>
-        <legend>الرحلات الإيمانية</legend>
-        <input type="hidden" name="journeys_present" value="1">
-        <label class="check"><input type="checkbox" name="feature[journeys]" value="1" <?= $settings['features']['journeys'] ? 'checked' : '' ?>> إظهار الرحلات الإيمانية في التطبيق</label>
-        <p class="hint">يظهر قسم «الرحلات الإيمانية» في الرئيسية وصفحات الرحلات وختمة التفسير وتذكيرها. أزل العلامة لإخفائها كلها عن المستخدمين، وأعدها لإظهارها. يسري التغيير على الموبايل والويب بعد نشر المكتبة، ولا يُعرض إلا المحتوى المنشور والمعتمد.</p>
-      </fieldset>
-      <fieldset>
-        <legend>رحلة رمضان</legend>
-        <label>أول يوم في رمضان (اتركه فارغًا للحساب)<input name="ramadan_start" type="date" value="<?= e($settings['ramadan']['start']) ?>"></label>
-        <label>تظهر الرحلة من (فارغ = أول رجب)<input name="ramadan_show_from" type="date" value="<?= e($settings['ramadan']['show_from']) ?>"></label>
-        <label>تختفي الرحلة بعد (فارغ = أسبوع بعد العيد)<input name="ramadan_show_until" type="date" value="<?= e($settings['ramadan']['show_until']) ?>"></label>
-        <p class="hint">بعد إعلان رؤية الهلال اكتب أول يوم في رمضان لتتبعه جلسات الرحلة بدل الحساب. تاريخا الظهور والاختفاء يحددان متى تظهر رحلة رمضان في التطبيق؛ بدونهما تظهر من أول رجب وحتى أسبوع بعد عيد الفطر. يسري التغيير بعد نشر المكتبة.</p>
-      </fieldset>
+      <p class="hint">إظهار <a href="./?section=academy">الأكاديمية</a> و<a href="./?section=journeys">الرحلات الإيمانية</a> من صفحة كل واحدة منهما، ومواعيد رمضان من <a href="./?section=season_dates">مواعيد رمضان والعيد</a>.</p>
       <fieldset>
         <legend>الميزات الظاهرة</legend>
         <?php foreach (array_diff_key(APP_FEATURES, ['journeys' => true]) as $key => $label): ?>

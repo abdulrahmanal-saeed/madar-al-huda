@@ -67,3 +67,5 @@
 .book-card img, .book-blank { inline-size: 5rem; aspect-ratio: 2 / 3; object-fit: cover; border-radius: .5rem; border: 1px solid var(--line); flex: none; }
 .book-blank { display: grid; place-items: center; background: var(--surface-2); color: var(--muted); font-weight: 700; }
 .book-card h4, .book-card p { margin: 0 0 .3rem; }
+.ops-inside { display: grid; gap: .3rem; margin: .5rem 0; padding: .6rem .8rem; border-radius: .7rem; background: var(--surface-2); list-style: none; }
+.ops-inside bdi { overflow-wrap: anywhere; }

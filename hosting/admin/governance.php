@@ -7,7 +7,7 @@ declare(strict_types=1);
  */
 
 /** Sections only the owner manages. */
-const OWNER_SECTIONS = ['appearance', 'app_settings', 'widget_content', 'library_sections', 'reciters', 'releases', 'users', 'audit', 'reports', 'chatgpt', 'cloud', 'tafsir_journey', 'journeys', 'design_studio', 'm3_release', 'pilot', 'library_catalog', 'media_center', 'publication', 'campaigns', 'screens', 'app_look', 'site', 'notifications', 'ops_health', 'ops_recovery', 'ops_deploys', 'app_errors', 'books', 'quran_catalog', 'defaults_catalog', 'worship_catalog'];
+const OWNER_SECTIONS = ['appearance', 'app_settings', 'season_dates', 'widget_content', 'library_sections', 'reciters', 'releases', 'users', 'audit', 'reports', 'chatgpt', 'cloud', 'tafsir_journey', 'journeys', 'design_studio', 'm3_release', 'pilot', 'library_catalog', 'media_center', 'publication', 'campaigns', 'screens', 'app_look', 'site', 'notifications', 'ops_health', 'ops_recovery', 'ops_deploys', 'app_errors', 'books', 'quran_catalog', 'defaults_catalog', 'worship_catalog'];
 
 /** Actions and the roles allowed to take them. */
 const ACTION_ROLES = [

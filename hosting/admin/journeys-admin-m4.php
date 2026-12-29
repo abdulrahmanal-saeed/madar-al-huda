@@ -275,9 +275,21 @@ function jrnM4ControlView(PDO $db, ?array $preview): void
     ?>
     <h2>الرحلات الإيمانية: التفعيل والظهور</h2>
     <p role="note">كل تعديل هنا يُحفظ مسودةً خاصة أولًا، ثم تعاين أثره على المستخدمين قبل أن تؤكّده. لا يُحذف شيء من تنزيلات المتعلمين ولا من تقدّمهم.</p>
+    <?php if ($preview !== null): jrnM4PreviewView($preview); endif ?>
+    <table><thead><tr><th>الرحلة</th><th>الحالة</th><th>سبب الحالة</th><th>الرئيسية</th><th>مسودة</th><th></th></tr></thead><tbody>
+    <?php foreach ($status as $id => $row): ?>
+      <?php $draft = jrnControlDraft($db, $id); ?>
+      <tr><td><strong><?= e((string) ($row['title']['ar'] ?? $id)) ?></strong></td>
+        <td><?= adminChip($row['state'] === 'live' ? 'published' : 'draft', $labels[$row['state']] ?? $row['state']) ?></td><td><?= e((string) ($row['reason'] ?? '')) ?></td>
+        <td><?= !empty($row['homeListed']) ? 'تظهر' : 'لا تظهر' ?></td><td><?= $draft === null ? '—' : 'موجودة' ?></td>
+        <td><?php if ($row['state'] !== 'independent'): ?>
+          <a href="?<?= e(http_build_query(['section' => 'journeys', 'view' => 'control', 'journey' => $id])) ?>">إدارة</a>
+        <?php endif ?></td></tr>
+    <?php endforeach ?>
+    </tbody></table>
     <?php $overallLabel = ['on' => 'يعمل', 'off' => 'متوقف مؤقتًا', 'mixed' => 'يختلف بين القنوات والإصدارات', 'unknown' => 'غير معروف']; ?>
-    <section aria-label="مفتاح قسم الرحلات العام">
-      <h3>مفتاح قسم الرحلات العام (M3)</h3>
+    <details class="journey-technical"<?= $global['overall'] === 'on' ? '' : ' open' ?>>
+      <summary>مفتاح القسم حسب القناة: <?= e($overallLabel[$global['overall']]) ?></summary>
       <p><strong>المنشور الآن: <?= e($overallLabel[$global['overall']]) ?></strong>
         <?php if ($global['reason'] !== ''): ?> — <?= e($global['reason']) ?><?php endif ?></p>
       <?php if ($global['targets'] !== []): ?>
@@ -295,19 +307,7 @@ function jrnM4ControlView(PDO $db, ?array $preview): void
         <?php else: ?>تجعل المفتاح <?= $global['draft']['on'] ? 'يعمل' : 'متوقفًا' ?><?= $global['draft']['differs'] === true ? ' — وهذا يختلف عن المنشور ولن يتغير شيء قبل نشر إصدار M3' : '' ?>.
         <?php endif ?>
         إيقاف المفتاح المنشور يوقف القسم كله مؤقتًا مع حفظ اختياراتك، وتشغيله يعيد ما اخترتَه فقط. يُدار من قسم الميزات (M3).</p>
-    </section>
-    <?php if ($preview !== null): jrnM4PreviewView($preview); endif ?>
-    <table><thead><tr><th>الرحلة</th><th>الحالة</th><th>سبب الحالة</th><th>الرئيسية</th><th>مسودة</th><th></th></tr></thead><tbody>
-    <?php foreach ($status as $id => $row): ?>
-      <?php $draft = jrnControlDraft($db, $id); ?>
-      <tr><td><bdi><?= e($id) ?></bdi> · <?= e((string) ($row['title']['ar'] ?? '')) ?></td>
-        <td><?= e($labels[$row['state']] ?? $row['state']) ?></td><td><?= e((string) ($row['reason'] ?? '')) ?></td>
-        <td><?= !empty($row['homeListed']) ? 'تظهر' : 'لا تظهر' ?></td><td><?= $draft === null ? '—' : 'موجودة' ?></td>
-        <td><?php if ($row['state'] !== 'independent'): ?>
-          <a href="?<?= e(http_build_query(['section' => 'journeys', 'view' => 'control', 'journey' => $id])) ?>">إدارة</a>
-        <?php endif ?></td></tr>
-    <?php endforeach ?>
-    </tbody></table>
+    </details>
     <?php
     $journeyId = is_string($_GET['journey'] ?? null) && isset($status[$_GET['journey']]) && $status[$_GET['journey']]['state'] !== 'independent' ? $_GET['journey'] : null;
     if ($journeyId === null) return;
@@ -316,7 +316,7 @@ function jrnM4ControlView(PDO $db, ?array $preview): void
     $form = ($draft['body'] ?? []) + $settings;
     ?>
     <section>
-      <h3>إعدادات <bdi><?= e($journeyId) ?></bdi> <?= $draft === null ? '' : '(مسودة غير مطبّقة)' ?></h3>
+      <h3>إعدادات <?= e((string) ($status[$journeyId]['title']['ar'] ?? $journeyId)) ?> <?= $draft === null ? '' : '(مسودة غير مطبّقة)' ?></h3>
       <form method="post">
         <?php jrnM4Hidden('jrn_control_draft', ['journey' => $journeyId, 'base' => jrnControlRevision($db, $journeyId), 'draft_token' => jrnControlDraftToken($draft)]); ?>
         <label><input type="checkbox" name="enabled" value="yes" <?= $form['enabled'] ? 'checked' : '' ?>> متاحة للمستخدمين</label>

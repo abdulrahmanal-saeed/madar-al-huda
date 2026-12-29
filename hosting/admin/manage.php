@@ -85,6 +85,13 @@ function postedRamadanDates(): array
 
 function changeAppSettings(array $content, array $ayahCounts): array
 {
+    // The Academy and the faith journeys are switched from their own pages: one switch, nothing else on this page changes.
+    $only = field('switch');
+    if ($only !== '') {
+        if (!in_array($only, ['academy', 'journeys'], true)) throw new InvalidArgumentException('مفتاح غير معروف.');
+        $content['app']['features'][$only] = $only === 'academy' ? ($_POST['academy_enabled'] ?? '') === '1' : isset($_POST['feature']['journeys']);
+        return $content;
+    }
     $radio = field('radio_url');
     if (function_exists('m1Enabled') && m1Enabled()) m1Radio($radio);
     if ($radio !== '' && (!preg_match('~\Ahttps://[^\s]+\z~', $radio) || mb_strlen($radio) > 500)) {
@@ -110,7 +117,9 @@ function changeAppSettings(array $content, array $ayahCounts): array
     }
     // The app opens the Academy only for a literal true; anything else (a
     // missing key, an old feed, a bad value) leaves it on its review page.
-    $features['academy'] = ($_POST['academy_enabled'] ?? '') === '1';
+    // Neither of these two is in this form unless it says so: what is saved stays.
+    $features['academy'] = ($_POST['academy_present'] ?? '') === '1' ? ($_POST['academy_enabled'] ?? '') === '1' : ($content['app']['features']['academy'] ?? false) === true;
+    if (($_POST['journeys_present'] ?? '') !== '1') $features['journeys'] = ($content['app']['features']['journeys'] ?? true) !== false;
     $link = field('link');
     if ($link !== '' && !preg_match('~\Ahttps://[^\s]+\z~', $link)) {
         throw new InvalidArgumentException('رابط الإعلان يجب أن يبدأ بـ https://');
@@ -124,7 +133,6 @@ function changeAppSettings(array $content, array $ayahCounts): array
     if (mb_strlen($ar) > 300 || mb_strlen($en) > 300) {
         throw new InvalidArgumentException('اختصر نص الإعلان إلى ٣٠٠ حرف.');
     }
-    $ramadan = postedRamadanDates();
     $minimum = field('min_app_version');
     if ($minimum !== '' && !preg_match('/\A[0-9]{1,9}\z/', $minimum)) {
         throw new InvalidArgumentException('أقل رقم بناء للتطبيق رقم صحيح.');
@@ -137,13 +145,34 @@ function changeAppSettings(array $content, array $ayahCounts): array
         // Empty values keep the app's own defaults.
         'radio_url' => $radio,
         'prayer_verses' => $verses,
-        // The Ramadan journey's dates; none set keeps the app's calculation.
-        'ramadan' => $ramadan,
+        // Set on their own page («مواعيد رمضان والعيد»).
+        'ramadan' => is_array($content['app']['ramadan'] ?? null) ? $content['app']['ramadan'] : [],
         // Set on its own page («بطاقات المكتبة»).
         'promo' => is_array($content['app']['promo'] ?? null) ? $content['app']['promo'] : [],
         'widget_content' => is_array($content['app']['widget_content'] ?? null) ? $content['app']['widget_content'] : [],
     ], static fn ($value) => $value !== '' && $value !== []);
     return $content;
+}
+
+/** One switch on the page it belongs to: is this part of the app shown? Saved in the draft like any other change. */
+function appSwitchForm(array $draft, string $which, int $revision): void
+{
+    $settings = appSettings($draft);
+    $on = $which === 'academy' ? $settings['academy'] : $settings['features']['journeys'];
+    [$label, $hint] = $which === 'academy'
+        ? [m2L('الأكاديمية ظاهرة في التطبيق', 'The Academy shows in the app'), m2L('لو أطفأتها تظهر مكانها رسالة قصيرة أنها غير متاحة الآن، ولا يُحذف أي درس.', 'When off, a short message says it is not available now. No lesson is deleted.')]
+        : [m2L('الرحلات الإيمانية ظاهرة في التطبيق', 'The faith journeys show in the app'), m2L('لو أطفأتها تختفي كل الرحلات وتذكيرها من التطبيق، ولا يُحذف شيء.', 'When off, every journey and its reminder leave the app. Nothing is deleted.')];
+    ?>
+    <section class="panel app-switch" id="app-switch">
+      <form method="post" action="./?section=app_settings">
+        <?php controls('save', $revision); ?>
+        <input type="hidden" name="switch" value="<?= e($which) ?>"><input type="hidden" name="<?= e($which) ?>_present" value="1">
+        <label class="check"><input type="checkbox" name="<?= $which === 'academy' ? 'academy_enabled' : 'feature[journeys]' ?>" value="1" <?= $on ? 'checked' : '' ?>> <strong><?= e($label) ?></strong></label>
+        <button><?= e(m2L('حفظ في المسودة', 'Save to the draft')) ?></button>
+      </form>
+      <p class="hint"><?= e($hint . ' ' . m2L('يصل للتطبيق بعد «راجع وانشر» من الرئيسية.', 'It reaches the app after “Review and publish” on the home page.')) ?></p>
+    </section>
+    <?php
 }
 
 const WIDGET_CONTENT_SURFACES = [
