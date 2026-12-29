@@ -35,10 +35,11 @@ jobs:
     needs: sources
     if: >-
       !cancelled() && (github.event_name == 'pull_request' ||
-      (needs.sources.result == 'success' && needs.sources.outputs.sources != ''))
+      (needs.sources.result == 'success' && contains(needs.sources.outputs.sources, 'ae')))
     runs-on: ubuntu-24.04
     env:
-      SOURCES: ${{ github.event_name == 'pull_request' && 'ae eg' || needs.sources.outputs.sources }}
+      # Egypt's archive rejects hosted runners. Its local importer uses the same private receiver.
+      SOURCES: ae
     timeout-minutes: 12
     outputs:
       payload: ${{ steps.fetch.outputs.payload }}
@@ -58,7 +59,7 @@ jobs:
           read -ra codes <<< "$SOURCES"
           "$RUNNER_TEMP/minbar/bin/python" hosting/tools/minbar_collect.py "$RUNNER_TEMP/drafts.json" --sources "${codes[@]}"
           if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
-            "$RUNNER_TEMP/minbar/bin/python" -c 'import json,sys; data=json.load(open(sys.argv[1])); sys.exit(int(any(not data[k]["records"] for k in ("eg","ae"))))' "$RUNNER_TEMP/drafts.json"
+            "$RUNNER_TEMP/minbar/bin/python" -c 'import json,sys; data=json.load(open(sys.argv[1])); sys.exit(int(not data["ae"]["records"]))' "$RUNNER_TEMP/drafts.json"
             exit 0
           fi
           payload=$(gzip -c "$RUNNER_TEMP/drafts.json" | base64 -w0)
