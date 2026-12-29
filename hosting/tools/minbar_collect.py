@@ -101,7 +101,19 @@ def collect(source, read):
 
 def egypt(url, listing):
     import requests
-    response = requests.get(url, timeout=(12, 30), allow_redirects=False)
+    from requests.adapters import HTTPAdapter
+    from urllib3.util.retry import Retry
+    with requests.Session() as session:
+        session.mount('https://', HTTPAdapter(max_retries=Retry(
+            total=2, backoff_factor=1, status_forcelist=(502, 503, 504),
+            respect_retry_after_header=False)))
+        try:
+            response = session.get(url, timeout=(12, 30), allow_redirects=False)
+        except requests.RequestException as exc:
+            print('Egypt request failed', type(exc).__name__, file=sys.stderr)
+            raise
+    print('Egypt archive' if listing else 'Egypt detail', response.status_code,
+          response.headers.get('Content-Type', '')[:60], len(response.content), file=sys.stderr)
     if response.status_code != 200:
         raise ValueError('download')
     return response.content.decode('utf-8')
