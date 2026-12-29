@@ -52,7 +52,7 @@ st(!str_contains($page, '<form') && substr_count($page, 'class="import-kind"') =
 // Wired into the dashboard: a section, a nav entry first in «الاستيراد», and steps on each module's import area.
 $index = file_get_contents($admin . 'index.php');
 st(str_contains($index, "'import_wizard' => 'معالج الاستيراد'") && str_contains($index, "require __DIR__ . '/import-wizard-view.php'"), 'section wired');
-st(str_contains(file_get_contents($admin . 'admin-nav.php'), "'الاستيراد' => [\$page('import_wizard')"), 'first in the import area of the menu');
+st(str_contains(file_get_contents($admin . 'admin-nav.php'), "'import' => ['الاستيراد', 'كل أنواع الاستيراد من باب واحد', ['import_wizard'"), 'first in the import page of the menu');
 foreach (['hadith-admin-view.php', 'fiqh-admin-view.php', 'academy-admin-view.php', 'articles-view.php', 'catalog-admin.php'] as $file) {
     st(str_contains(file_get_contents($admin . $file), 'adminImportSteps('), "{$file} shows the steps");
 }

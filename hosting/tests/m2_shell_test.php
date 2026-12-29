@@ -48,7 +48,7 @@ $librarySections = defaultSections();
 $navEn = adminNavigation($allSections, $librarySections, static fn (string $s): bool => true, [], 'en');
 $linksEn = adminNavLinks($navEn);
 $bySection = array_column($linksEn, null, 'section');
-m2s(($navEn['home']['label'] ?? '') === 'Home' && ($navEn['library']['label'] ?? '') === 'Library', 'English area labels');
+m2s(($navEn['home']['label'] ?? '') === 'Home' && ($navEn['content']['label'] ?? '') === 'Content' && ($navEn['look']['label'] ?? '') === 'App look', 'English area labels');
 m2s(($bySection['design_studio']['label'] ?? '') === 'Design Studio', 'English M2 Design Studio label');
 m2s(in_array('workspace', array_keys($bySection), true) && in_array('bulk_center', array_keys($bySection), true) && in_array('recycle_bin', array_keys($bySection), true) && in_array('cms_registry', array_keys($bySection), true), 'M2 pages reachable in navigation');
 m2s(adminSearch($linksEn, 'Design Studio') !== [] && adminSearch($linksEn, 'Editing workspace') !== [], 'English navigation searchable');

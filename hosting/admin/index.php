@@ -65,6 +65,7 @@ require_once __DIR__ . '/academy-feed.php';
 require_once __DIR__ . '/academy-feed-v3.php';
 require_once __DIR__ . '/episode-texts.php';
 require_once __DIR__ . '/admin-nav.php';
+require_once __DIR__ . '/home.php';
 require_once __DIR__ . '/status-ui.php';
 require_once __DIR__ . '/import-wizard.php';
 require_once __DIR__ . '/m2.php';
@@ -1313,8 +1314,13 @@ $adminText = static fn (string $label): string => adminTranslateLabel($label, $a
   $adminLinks = adminNavLinks($adminNav);
   $adminCurrent = adminCurrentId($section, $_GET);
   $adminArea = adminCurrentArea($adminNav, $adminCurrent, $section) ?? 'home';
+  // A page that names what an area holds; an area this user cannot see opens the home page.
+  $adminHub = str_starts_with($adminCurrent, 'area:') && isset($adminNav[substr($adminCurrent, 5)]) ? $adminNav[$adminArea] : null;
+  $adminLink = str_starts_with($adminCurrent, 'area:') ? null : adminCurrentLink($adminNav, $adminCurrent, $section);
+  $adminPage = $adminLink['page'] ?? ($adminHub === null ? 'home' : '');
+  $adminPageLinks = $adminHub === null ? $adminNav[$adminArea]['pages'][$adminPage]['links'] ?? [] : [];
   $adminPending = canSee($user, 'chatgpt') ? agentPendingCount($db) : 0;
-  $navIsCurrent = static fn (array $link): bool => $link['id'] === $adminCurrent;
+  $isHome = $section === 'home' && $adminHub === null;
 ?>
 <header class="top">
   <div class="top-inner">
@@ -1340,71 +1346,72 @@ $adminText = static fn (string $label): string => adminTranslateLabel($label, $a
         <button type="button" data-theme-choice="dark" aria-pressed="false"><?= e($adminLang === 'en' ? 'Dark' : 'داكن') ?></button>
         <button type="button" data-theme-choice="" aria-pressed="false"><?= e($adminLang === 'en' ? 'Auto' : 'تلقائي') ?></button>
       </div>
-      <?php if (m2Enabled()): ?>
-      <div class="m2-lang-switch" role="group" aria-label="Language / اللغة">
-        <a href="./?<?= e(http_build_query(['lang' => 'ar'] + $_GET)) ?>" <?= $adminLang === 'ar' ? 'aria-current="true"' : '' ?>>ع</a>
-        <a href="./?<?= e(http_build_query(['lang' => 'en'] + $_GET)) ?>" <?= $adminLang === 'en' ? 'aria-current="true"' : '' ?>>EN</a>
-      </div>
-      <?php endif; ?>
-      <?= opsBell($db, $user) ?><a class="top-user" href="<?= e(adminNavHref('account')) ?>" title="<?= e($adminLang === 'en' ? 'My account' : 'حسابي') ?>"><bdi><?= e($user['username']) ?></bdi> · <?= e(adminTranslateLabel(ROLES[$user['role']] ?? $user['role'], $adminLang)) ?></a>
-      <a class="site-link" href="/"><?= e($adminLang === 'en' ? 'Website' : 'الموقع') ?></a>
-      <form method="post"><?php controls('logout'); ?><button class="quiet"><?= e($adminLang === 'en' ? 'Log out' : 'خروج') ?></button></form>
+      <?= opsBell($db, $user) ?>
+      <details class="top-menu">
+        <summary class="top-user"><?= e($adminText('حسابي')) ?></summary>
+        <div class="top-menu-list">
+          <p><bdi><?= e($user['username']) ?></bdi> · <?= e(adminTranslateLabel(ROLES[$user['role']] ?? $user['role'], $adminLang)) ?></p>
+          <?php foreach ($adminNav['account']['pages']['account']['links'] ?? [] as $link): ?>
+            <a href="<?= e($link['href']) ?>"<?= $link['id'] === $adminCurrent ? ' aria-current="page"' : '' ?>><?= e($link['id'] === 'account' ? ($adminLang === 'en' ? 'Password & two-step sign-in' : 'كلمة المرور والتحقق بخطوتين') : $link['label']) ?></a>
+          <?php endforeach; ?>
+          <a class="site-link" href="/"><?= e($adminLang === 'en' ? 'Open the website' : 'افتح الموقع') ?></a>
+          <?php if (m2Enabled()): ?>
+          <div class="m2-lang-switch" role="group" aria-label="Language / اللغة">
+            <a href="./?<?= e(http_build_query(['lang' => 'ar'] + $_GET)) ?>" <?= $adminLang === 'ar' ? 'aria-current="true"' : '' ?>>العربية</a>
+            <a href="./?<?= e(http_build_query(['lang' => 'en'] + $_GET)) ?>" <?= $adminLang === 'en' ? 'aria-current="true"' : '' ?>>English</a>
+          </div>
+          <?php endif; ?>
+          <form method="post"><?php controls('logout'); ?><button class="quiet"><?= e($adminLang === 'en' ? 'Log out' : 'خروج') ?></button></form>
+        </div>
+      </details>
     </div>
   </div>
 </header>
 <ul id="admin-search-index" hidden>
   <?php foreach ($adminLinks as $link): ?>
-    <li><a href="<?= e($link['href']) ?>" data-area="<?= e($link['area_label']) ?>" data-group="<?= e($link['group']) ?>"><?= e($link['label']) ?></a></li>
+    <li><a href="<?= e($link['href']) ?>" data-place="<?= e(adminNavPlace($link)) ?>" data-page="<?= e($link['first'] ? $link['page_label'] : '') ?>" data-words="<?= e($link['words'] . ' ' . $link['page_label'] . ' ' . $link['area_label']) ?>"><?= e($link['label']) ?></a></li>
   <?php endforeach; ?>
 </ul>
 <div class="layout">
   <nav class="sidebar" id="admin-sidebar" aria-label="أقسام الإدارة">
     <ul class="rail">
-      <?php foreach ($adminNav as $areaKey => $area): ?>
-        <li><a href="<?= e($area['href']) ?>" <?= $adminArea === $areaKey ? 'aria-current="true"' : '' ?>>
+      <?php foreach ($adminNav as $areaKey => $area): if ($areaKey === 'account') continue; ?>
+        <li<?= $areaKey === 'advanced' ? ' class="rail-last"' : '' ?>><a href="<?= e($area['href']) ?>" <?= $adminArea === $areaKey ? 'aria-current="true"' : '' ?>>
           <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="<?= e($area['icon']) ?>"/></svg>
           <span><?= e($area['label']) ?></span>
-          <?php if ($areaKey === 'review' && $adminPending > 0): ?><span class="rail-dot"><span class="visually-hidden">طلبات تنتظر</span></span><?php endif; ?>
-        </a></li>
-      <?php endforeach; ?>
-    </ul>
-    <div class="subnav">
-      <?php foreach ($adminNav[$adminArea]['groups'] ?? [] as $label => $items): ?>
-        <div class="nav-group">
-          <p><?= e($label) ?></p>
-          <ul>
-            <?php foreach ($items as $item): ?>
-              <li>
-                <a href="<?= e($item['href']) ?>"<?= $item['extra'] ? ' class="nav-add"' : '' ?><?= !$item['extra'] && $navIsCurrent($item) ? ' aria-current="page"' : '' ?>>
-                  <?= e($item['label']) ?>
-                  <?php if ($item['hidden']): ?><span class="badge muted">مخفي</span><?php endif; ?>
-                  <?php if ($item['section'] === 'chatgpt' && $adminPending > 0): ?><span class="badge warn">طلب نشر</span><?php endif; ?>
-                </a>
-                <?php if ($item['children'] !== []): ?>
-                  <ul class="nav-children">
-                    <?php foreach ($item['children'] as $child): ?>
-                      <li><a href="<?= e($child['href']) ?>" <?= $navIsCurrent($child) ? 'aria-current="page"' : '' ?>><?= e($child['label']) ?></a></li>
-                    <?php endforeach; ?>
-                  </ul>
-                <?php endif; ?>
-              </li>
+          <?php if ($areaKey === 'home' && $adminPending > 0): ?><span class="rail-dot"><span class="visually-hidden"><?= e($adminLang === 'en' ? 'Publish requests are waiting' : 'طلبات نشر تنتظر') ?></span></span><?php endif; ?>
+        </a>
+        <?php if ($adminArea === $areaKey && count($area['pages']) > 1): ?>
+          <ul class="subnav" id="admin-pages">
+            <?php foreach ($area['pages'] as $pageKey => $page): ?>
+              <li><a href="<?= e($page['href']) ?>"<?= $adminPage === (string) $pageKey ? ' aria-current="page"' : '' ?>><?= e($page['label']) ?><?php if ($page['hidden']): ?> <span class="badge muted"><?= e($adminLang === 'en' ? 'Hidden' : 'مخفي') ?></span><?php endif; ?></a></li>
             <?php endforeach; ?>
           </ul>
-        </div>
+        <?php endif; ?></li>
       <?php endforeach; ?>
-    </div>
+    </ul>
   </nav>
   <main id="admin-content" tabindex="-1">
+    <?php if (count($adminPageLinks) > 1): ?>
+      <nav class="page-tabs" aria-label="<?= e($adminNav[$adminArea]['pages'][$adminPage]['label']) ?>">
+        <?php foreach ($adminPageLinks as $link): ?>
+          <a href="<?= e($link['href']) ?>"<?= $link['id'] === $adminCurrent ? ' aria-current="page"' : '' ?>><?= e($link['label']) ?><?php if ($link['hidden']): ?> <span class="badge muted"><?= e($adminLang === 'en' ? 'Hidden' : 'مخفي') ?></span><?php endif; ?><?php if ($link['id'] === 'chatgpt' && $adminPending > 0): ?> <span class="badge warn"><?= e(arabicDigits((string) $adminPending)) ?></span><?php endif; ?></a>
+        <?php endforeach; ?>
+      </nav>
+    <?php endif; ?>
+    <?php if ($dirty && $adminHub === null) $changes = array_merge(libraryDiff($publishedPayload, $publishableDraft), episodeTextChanges($db)); ?>
     <header class="section-head">
-      <div><h1><?= e($adminText($sections[$section])) ?></h1>
-        <?php if (!in_array($section, ['review', 'minbar', 'import_wizard', 'stories', 'releases', 'reports', 'chatgpt', 'cloud', 'fiqh_editor', 'hadith_editor', 'academy', 'catalog', 'relationships', 'topics', 'graph', 'import_center', 'tafsir_journey', 'journeys', 'design_studio', 'workspace', 'bulk_center', 'recycle_bin', 'cms_registry', 'm3_release', 'pilot', 'media_center', 'publication', 'campaigns', 'screens', 'app_look', 'site', 'notifications', ...OPS_SECTIONS, 'books', 'library_catalog', 'quran_catalog', 'defaults_catalog', 'worship_catalog'], true)): ?>
+      <div><h1><?= e($isHome ? ($adminLang === 'en' ? 'What needs you today' : 'ما يحتاجك اليوم') : ($adminHub['label'] ?? $adminLink['label'] ?? $adminText($sections[$section]))) ?></h1>
+        <?php if ($adminHub !== null && $adminHub['note'] !== ''): ?><p><?= e($adminHub['note']) ?></p><?php endif; ?>
+        <?php if ($isHome): ?><p><?= e(homeStateLine($db, $user, $dirty ? count($changes) : 0, $adminLang)) ?></p><?php endif; ?>
+        <?php if (!in_array($section, ['home', 'review', 'minbar', 'import_wizard', 'stories', 'releases', 'reports', 'chatgpt', 'cloud', 'fiqh_editor', 'hadith_editor', 'academy', 'catalog', 'relationships', 'topics', 'graph', 'import_center', 'tafsir_journey', 'journeys', 'design_studio', 'workspace', 'bulk_center', 'recycle_bin', 'cms_registry', 'm3_release', 'pilot', 'media_center', 'publication', 'campaigns', 'screens', 'app_look', 'site', 'notifications', ...OPS_SECTIONS, 'books', 'library_catalog', 'quran_catalog', 'defaults_catalog', 'worship_catalog'], true)): ?>
           <div class="section-meta">
             <span class="badge <?= $dirty ? 'warn' : 'published' ?>"><?= $dirty ? 'مسودة غير منشورة' : 'المكتبة محدثة' ?></span>
             <span>حجم المسودة <?= e(feedSizeLabel(strlen($state['draft']))) ?></span>
           </div>
         <?php endif; ?>
       </div>
-      <?php if ($dirty && !in_array($section, ['home', 'review', 'minbar', 'import_wizard', 'stories', 'releases', 'reports', 'chatgpt', 'cloud', 'fiqh_editor', 'hadith_editor', 'academy', 'catalog', 'relationships', 'topics', 'graph', 'import_center', 'tafsir_journey', 'journeys', 'design_studio', 'workspace', 'bulk_center', 'recycle_bin', 'cms_registry', 'm3_release', 'pilot', 'media_center', 'publication', 'campaigns', 'screens', 'app_look', 'site', 'notifications', ...OPS_SECTIONS, 'books', 'library_catalog', 'quran_catalog', 'defaults_catalog', 'worship_catalog'], true)): ?>
+      <?php if ($dirty && $adminHub === null && !in_array($section, ['review', 'minbar', 'import_wizard', 'stories', 'releases', 'reports', 'chatgpt', 'cloud', 'fiqh_editor', 'hadith_editor', 'academy', 'catalog', 'relationships', 'topics', 'graph', 'import_center', 'tafsir_journey', 'journeys', 'design_studio', 'workspace', 'bulk_center', 'recycle_bin', 'cms_registry', 'm3_release', 'pilot', 'media_center', 'publication', 'campaigns', 'screens', 'app_look', 'site', 'notifications', ...OPS_SECTIONS, 'books', 'library_catalog', 'quran_catalog', 'defaults_catalog', 'worship_catalog'], true)): ?>
         <?php if (allowedAction($user, 'publish', $section)): ?>
         <form method="post" action="<?= e(route($section, $topic, $edit)) ?>#confirm-action">
           <?php if (m1Enabled()): ?>
@@ -1414,21 +1421,20 @@ $adminText = static fn (string $label): string => adminTranslateLabel($label, $a
             <?php if (m1DualReview() && allowedAction($user, 'm1_review', $section)): ?>
               <button name="action" value="m1_review">اعتماد هذه النسخة للمراجعة التقنية</button>
             <?php endif; ?>
-            <button class="primary" name="action" value="publish"><?= m1DualReview() ? 'نشر النسخة المعتمدة بحساب آخر' : 'نشر النسخة المحددة' ?></button>
+            <button class="primary" name="action" value="publish"><?= m1DualReview() ? 'نشر النسخة المعتمدة بحساب آخر' : m2L('راجع وانشر', 'Review and publish') ?></button>
           <?php else: ?>
-          <?php controls('publish', $revision); ?><button class="primary">نشر المسودة للتطبيق</button>
+          <?php controls('publish', $revision); ?><button class="primary"><?= e(m2L('راجع وانشر', 'Review and publish')) ?></button>
           <?php endif; ?>
         </form>
         <?php else: ?><p>النشر للمراجع الشرعي أو المالك.</p><?php endif; ?>
-        <?php $changes = array_merge(libraryDiff($publishedPayload, $publishableDraft), episodeTextChanges($db)); ?>
         <details class="changes">
-          <summary>عرض التغييرات قبل النشر (<?= e(arabicDigits((string) count($changes))) ?>)</summary>
+          <summary><?= e(m2L('عرض التغييرات قبل النشر (' . arabicDigits((string) count($changes)) . ')', 'See the changes first (' . count($changes) . ')')) ?></summary>
           <?php require __DIR__ . '/diff-view.php'; ?>
         </details>
       <?php endif; ?>
     </header>
     <?php if ($notice): ?><p class="alert" role="status"><?= e($notice) ?></p><?php endif; ?>
-    <?php if (!in_array($section, ['stories', 'releases', 'catalog', 'relationships', 'topics', 'graph', 'import_center', 'tafsir_journey', 'journeys', 'design_studio', 'workspace', 'bulk_center', 'recycle_bin', 'cms_registry', 'm3_release'], true) && strlen($state['draft']) > FEED_LEGACY_BYTES): ?>
+    <?php if (!in_array($section, ['stories', 'releases', 'catalog', 'relationships', 'topics', 'graph', 'import_center', 'tafsir_journey', 'journeys', 'design_studio', 'workspace', 'bulk_center', 'recycle_bin', 'cms_registry', 'm3_release'], true) && strlen($state['draft']) > ($section === 'home' ? FEED_MAX_BYTES : FEED_LEGACY_BYTES)): ?>
       <p class="alert warn" role="status"><?= strlen($state['draft']) > libraryPublishLimit()
           ? 'حجم المسودة تجاوز حد النشر الحالي؛ راجع إعداد المزامنة وحجم المحتوى.'
           : (strlen($state['draft']) > FEED_MAX_BYTES
@@ -1494,7 +1500,9 @@ $adminText = static fn (string $label): string => adminTranslateLabel($label, $a
       </section>
     <?php endif; ?>
 
-    <?php if ($section === 'home'): ?>
+    <?php if ($adminHub !== null): ?>
+      <ul class="hub"><?php foreach ($adminHub['pages'] as $page): ?><li><a href="<?= e($page['href']) ?>"><strong><?= e($page['label']) ?></strong><span><?= e($page['note']) ?></span><?php if ($page['hidden']): ?><span class="badge muted"><?= e($adminLang === 'en' ? 'Hidden' : 'مخفي') ?></span><?php endif; ?></a></li><?php endforeach; ?></ul>
+    <?php elseif ($section === 'home'): ?>
       <?php require __DIR__ . '/home-view.php'; ?>
     <?php endif; ?>
     <?php if ($section === 'review'): ?>
@@ -1675,7 +1683,7 @@ $adminText = static fn (string $label): string => adminTranslateLabel($label, $a
             <li>اختر الموضوع من الشريط أعلاه، ثم اضغط «إضافة».</li>
             <li>اختر السورة واكتب رقم أول آية وآخر آية، ثم «حفظ في المسودة».</li>
             <li>للحذف: افتح الدعاء من القائمة، ثم «حذف من المسودة».</li>
-            <li>لا يظهر شيء في التطبيق حتى تضغط «نشر المسودة للتطبيق» أعلى الصفحة.</li>
+            <li>لا يظهر شيء في التطبيق حتى تضغط «راجع وانشر» أعلى الصفحة.</li>
           </ol>
         <?php elseif ($section === 'daily_duas'): ?>
           <p>هذه قائمة مستقلة للشاشة الرئيسية. اكتب نص الدعاء فقط، ومعناه ومصدره باللغتين. تحفظ التعديلات في المسودة حتى النشر.</p>
@@ -1684,7 +1692,7 @@ $adminText = static fn (string $label): string => adminTranslateLabel($label, $a
             <li>اضغط «إضافة» لموضوع جديد، أو افتح موضوعًا موجودًا.</li>
             <li>اكتب أذكارك في مربع «أذكار وأدعية خاصة»: كل ذكر فقرة، وبين كل ذكرين سطر فيه <bdi>---</bdi>. يمكنك إضافة «العنوان:» و«المصدر:» في أول أو آخر الفقرة.</li>
             <li>أرقام الأبواب والأحاديث اختيارية؛ امسح أي رقم منها لحذف ما جاء من المصدر.</li>
-            <li>لحذف موضوع كامل: افتحه ثم «حذف من المسودة». ثم «نشر المسودة للتطبيق».</li>
+            <li>لحذف موضوع كامل: افتحه ثم «حذف من المسودة». ثم «راجع وانشر».</li>
           </ol>
         <?php else: ?>
           <ol>
@@ -1692,7 +1700,7 @@ $adminText = static fn (string $label): string => adminTranslateLabel($label, $a
             <li>اكتب <strong>نص الذكر بالعربية</strong> بنفسك، والمعنى بالإنجليزية والمصدر إن أردت، واترك رقم الحديث فارغًا. أو اكتب رقم حديث من HadeethEnc ليُجلب نصه تلقائيًا.</li>
             <?php if ($section === 'daily'): ?><li>اختر مجموعة واحدة على الأقل (الصباح، المساء…) ليظهر فيها الذكر.</li><?php endif; ?>
             <li>كل عنصر في القائمة يمكن حذفه، سواء أضفته أنت أو جاء من المصدر: افتحه ثم «حذف من المسودة».</li>
-            <li>لا يتغيّر التطبيق حتى تضغط «نشر المسودة للتطبيق» أعلى الصفحة. وتظهر الأذكار التي كتبتها بنفسك في نسخ التطبيق الحديثة فقط.</li>
+            <li>لا يتغيّر التطبيق حتى تضغط «راجع وانشر» أعلى الصفحة. وتظهر الأذكار التي كتبتها بنفسك في نسخ التطبيق الحديثة فقط.</li>
           </ol>
         <?php endif; ?>
       </details>

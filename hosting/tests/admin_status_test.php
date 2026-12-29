@@ -89,6 +89,6 @@ $_GET = [];
 // The module pages use the shared names.
 $journeys = (string) file_get_contents(__DIR__ . '/../admin/journeys-admin.php');
 st(str_contains($journeys, "'pending' => 'قيد المراجعة', 'changes_requested' => 'تحتاج تعديلًا'") && str_contains($journeys, "'approved' => 'معتمد']"), 'journey review names');
-st(str_contains((string) file_get_contents(__DIR__ . '/../admin/admin-nav.php'), "[\$page('review'), \$page('chatgpt')"), 'the queue opens the review area');
+st(str_contains((string) file_get_contents(__DIR__ . '/../admin/admin-nav.php'), "['home', 'ops_inbox', 'review', 'chatgpt']"), 'the queue stands with the home page');
 
 echo "admin status tests passed\n";

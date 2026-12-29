@@ -86,7 +86,7 @@ function opsEventText(array $e): array
             return [($part === null ? $title : m2L(...$part[0]) . ': ' . m2L($e['severity'] === 'urgent' ? 'متوقف' : 'متأثر', $e['severity'] === 'urgent' ? 'down' : 'affected')), opsReason($e['code']), m2L(...(OPS_REASONS[$e['code']][1] ?? ['افتح البطاقة.', 'Open the card.']))];
         case 'deploy': return [m2L(...(OPS_COMPONENT_NAMES[$e['subject']][0] ?? $name)) . ': ' . $title, m2L(...(OPS_FLAGS[$e['code']] ?? ['', ''])), $step];
         case 'deploy_done': return [$title . ': ' . m2L(...(OPS_COMPONENT_NAMES[$e['subject']][0] ?? $name)), $means, $step];
-        case 'lesson_file': case 'review_agent': case 'review_fiqh': case 'tickets': return [$title, $means . $e['subject'], $step];
+        case 'lesson_file': case 'review_agent': case 'review_fiqh': case 'tickets': case 'app_errors': return [$title, $means . $e['subject'], $step];
         case 'readings_old': return [$title, $means, $step];
         case 'cloud_job': return [$title, m2L(...(OPS_EVENT_CODES[$e['code']] ?? ['', ''])) . ' ' . $means, $step];
         default: return [$title . ($e['subject'] === '' ? '' : ': ' . $e['subject']), $means !== '' ? $means : m2L(...(OPS_EVENT_CODES[$e['code']] ?? ['', ''])), $step];

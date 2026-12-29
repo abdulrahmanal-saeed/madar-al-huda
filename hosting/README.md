@@ -42,7 +42,7 @@ The legacy library feed remains capped at 4 MB (older builds stop at 1 MB). New 
 ## Publishing flow
 
 1. Edit any section. Changes go to the **draft**.
-2. **«نشر المسودة للتطبيق»** shows a confirmation, then publishes the draft. Every publish is kept in history with its date and can be restored into the draft.
+2. **«راجع وانشر»** shows a confirmation, then publishes the draft. Every publish is kept in history with its date and can be restored into the draft.
 3. Apps pick up the change on their next refresh: when opened, when brought back to the foreground, or every 15 minutes.
 
 Delete, restore, story archive, release publish and update notifications all ask for confirmation first.
@@ -112,7 +112,7 @@ Episode texts (prophet stories, the Seerah, the Companions and any library
 season) are edited on «نصوص الحلقات» and stored in the `episode_texts`
 table, outside the library JSON, so long texts never push the library feed
 past the app's size limit. Each row keeps a draft and a published copy;
-«نشر المسودة للتطبيق» publishes them with the library.
+«راجع وانشر» publishes them with the library.
 
 The same MCP link (`/admin/mcp/<secret>`, page «ChatGPT و Claude») works for
 ChatGPT and for Claude (Settings → Connectors → Add custom connector, no

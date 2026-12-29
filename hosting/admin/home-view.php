@@ -1,43 +1,25 @@
 <?php
 declare(strict_types=1);
-// The dashboard's home page: what waits for a decision, the library's state, and direct links.
+// The dashboard's home page: what waits for this person, where work starts, and what is coming.
 if (!defined('MADAR_ADMIN') || !$active || $user === null) exit;
 
 $homeQuery = is_string($_GET['q'] ?? null) ? trim($_GET['q']) : '';
-$homeCards = [];
-if ($dirty) {
-    $homeChanges = count(array_merge(libraryDiff($publishedPayload, $publishableDraft), episodeTextChanges($db)));
-    $homeCards[] = [arabicDigits((string) $homeChanges), 'تعديلات في المسودة لم تُنشر', canSee($user, 'history') ? adminNavHref('history') : '', true];
-} else {
-    $homeCards[] = ['✓', 'المكتبة في التطبيق محدّثة', '', false];
-}
-if (canSee($user, 'chatgpt')) {
-    $homeCards[] = [arabicDigits((string) $adminPending), 'طلبات نشر من ChatGPT و Claude', adminNavHref('chatgpt'), $adminPending > 0];
-}
-if (canSee($user, 'reports')) {
-    reportsTable($db);
-    $homeReports = (int) $db->query('SELECT COUNT(*) FROM reports WHERE done = 0')->fetchColumn();
-    $homeCards[] = [arabicDigits((string) $homeReports), 'بلاغات واقتراحات لم تُعالج', adminNavHref('reports'), $homeReports > 0];
-}
+$homeNow = time();
+$homeWaiting = homeWaiting($db, $user, $adminPending, $homeNow);
+$homeComing = homeComing($db, $user, $homeNow);
+$homeStarts = homeStarts($sections, $user);
 $homeSize = strlen($state['draft']);
-$homeLast = canSee($user, 'history')
-    ? $db->query('SELECT revision, published_at FROM publications ORDER BY revision DESC LIMIT 1')->fetch() ?: null
-    : null;
-$homeLibrary = array_values(array_filter(
-    array_values($adminNav['library']['groups'] ?? [])[0] ?? [], // the first group, whatever the language calls it
-    static fn (array $item): bool => !$item['extra'],
-));
 ?>
 <?php if ($homeQuery !== ''): ?>
   <?php $homeFound = adminSearch($adminLinks, $homeQuery, 30); ?>
   <section class="panel" aria-labelledby="home-search-title">
-    <h2 id="home-search-title">نتائج البحث عن «<?= e($homeQuery) ?>»</h2>
+    <h2 id="home-search-title"><?= e(m2L('نتائج البحث عن', 'Search results for')) ?> «<?= e($homeQuery) ?>»</h2>
     <?php if ($homeFound === []): ?>
-      <p>لا يوجد قسم بهذا الاسم. جرّب كلمة أخرى، مثل «الحديث» أو «الإصدارات».</p>
+      <p><?= e(m2L('لا يوجد قسم بهذا الاسم. جرّب كلمة أخرى، مثل «الحديث» أو «الإصدارات».', 'No page has this name. Try another word, such as “Hadith” or “releases”.')) ?></p>
     <?php else: ?>
       <ul class="home-results">
         <?php foreach ($homeFound as $link): ?>
-          <li><a href="<?= e($link['href']) ?>"><strong><?= e($link['label']) ?></strong><span><?= e($link['area_label']) ?> ← <?= e($link['group']) ?></span></a></li>
+          <li><a href="<?= e($link['href']) ?>"><strong><?= e($link['label']) ?></strong><span><?= e(adminNavPlace($link)) ?></span></a></li>
         <?php endforeach; ?>
       </ul>
     <?php endif; ?>
@@ -45,38 +27,49 @@ $homeLibrary = array_values(array_filter(
 <?php endif; ?>
 
 <section class="panel" aria-labelledby="home-waiting-title">
-  <h2 id="home-waiting-title">ما يحتاجك الآن</h2>
-  <div class="home-cards">
-    <?php foreach ($homeCards as [$number, $label, $href, $hot]): ?>
-      <?php $tag = $href !== '' ? 'a' : 'div'; ?>
-      <<?= $tag ?> class="home-card<?= $hot ? ' hot' : '' ?>"<?= $href !== '' ? ' href="' . e($href) . '"' : '' ?>>
-        <strong><?= e($number) ?></strong><span><?= e($label) ?></span>
-      </<?= $tag ?>>
-    <?php endforeach; ?>
-  </div>
-  <p><a href="<?= e(adminNavHref('review')) ?>">كل ما ينتظر قرارًا في كل الأقسام: قائمة المراجعة</a></p>
+  <h2 id="home-waiting-title"><?= e(m2L('ينتظر منك', 'Waiting for you')) ?></h2>
+  <?php if ($homeWaiting['unread']): ?><p class="alert warn"><?= e(m2L('تعذّرت قراءة صندوق المتابعة الآن، فقد تكون القائمة ناقصة.', 'The inbox could not be read just now, so this list may not be complete.')) ?></p><?php endif; ?>
+  <?php if ($homeWaiting['rows'] !== []): ?>
+    <ul class="home-list">
+      <?php foreach ($homeWaiting['rows'] as $row): ?>
+        <li><i class="home-mark <?= e($row['tone']) ?>" aria-hidden="true"></i>
+          <div><strong><?= e($row['title']) ?><?php if ($row['tone'] === 'urgent'): ?> <span class="badge urgent"><?= e(m2L('عاجل', 'Urgent')) ?></span><?php endif; ?></strong><?php if ($row['note'] !== ''): ?><span><?= e($row['note']) ?></span><?php endif; ?></div>
+          <a class="button quiet" href="<?= e($row['href']) ?>"><?= e($row['action']) ?></a></li>
+      <?php endforeach; ?>
+    </ul>
+  <?php elseif (!$homeWaiting['unread']): ?>
+    <p><?= e(m2L('لا شيء ينتظر قرارك الآن.', 'Nothing waits for your decision now.')) ?></p>
+  <?php endif; ?>
+  <p class="home-more">
+    <?php if (isset($sections['ops_inbox']) && canSee($user, 'ops_inbox')): ?><a href="<?= e(adminNavHref('ops_inbox')) ?>"><?= e($homeWaiting['more'] > 0 ? m2L('وأكثر في صندوق المتابعة: ', 'More in the inbox: ') . $homeWaiting['more'] : m2L('كل المتابعات', 'The whole inbox')) ?></a><?php endif; ?>
+    <a href="<?= e(adminNavHref('review')) ?>"><?= e(m2L('محتوى ينتظر المراجعة', 'Content waiting for review')) ?></a>
+  </p>
 </section>
 
 <div class="home-grid">
   <section class="panel" aria-labelledby="home-library-title">
-    <h2 id="home-library-title">افتح قسمًا مباشرة</h2>
-    <?php if ($homeLibrary === []): ?><p>لا توجد أقسام متاحة لدورك.</p><?php endif; ?>
-    <ul class="home-chips">
-      <?php foreach ($homeLibrary as $item): ?>
+    <h2 id="home-library-title"><?= e(m2L('ابدأ من هنا', 'Start here')) ?></h2>
+    <ul class="home-starts">
+      <?php foreach ($homeStarts as $item): ?>
         <li><a href="<?= e($item['href']) ?>"><?= e($item['label']) ?></a></li>
       <?php endforeach; ?>
     </ul>
-    <p class="hint">اضغط <kbd>Ctrl K</kbd> للبحث عن أي قسم في اللوحة بالاسم.</p>
+    <p class="hint"><?= e(m2L('لا تجد صفحة؟ اكتب اسمها في البحث بالأعلى، ولو باسمها القديم.', 'Cannot find a page? Type its name in the search above, even its old name.')) ?></p>
   </section>
-  <section class="panel" aria-labelledby="home-state-title">
-    <h2 id="home-state-title">حالة المكتبة</h2>
-    <p>المسودة تستخدم <?= e(feedSizeLabel($homeSize)) ?> من حد النشر <?= e(feedSizeLabel(FEED_MAX_BYTES)) ?></p>
-    <meter class="home-meter" min="0" max="<?= e(FEED_MAX_BYTES) ?>" low="<?= e(FEED_LEGACY_BYTES) ?>" high="<?= e((int) (FEED_MAX_BYTES * .85)) ?>" optimum="0" value="<?= e(min($homeSize, FEED_MAX_BYTES)) ?>"><?= e(feedSizeLabel($homeSize)) ?></meter>
-    <?php if ($homeSize > FEED_LEGACY_BYTES): ?><p class="hint">النسخ القديمة من التطبيق لا تستقبل أكثر من <?= e(feedSizeLabel(FEED_LEGACY_BYTES)) ?>.</p><?php endif; ?>
-    <?php if ($homeLast !== null): ?>
-      <p>آخر نشر: الإصدار <?= e(arabicDigits((string) $homeLast['revision'])) ?><?php if ($homeLast['published_at'] !== null): ?> · <bdi><?= e(publishedLabel((int) $homeLast['published_at'])) ?></bdi><?php endif; ?></p>
-    <?php elseif (canSee($user, 'history')): ?>
-      <p>لم تُنشر المكتبة بعد.</p>
+  <section class="panel" aria-labelledby="home-coming-title">
+    <h2 id="home-coming-title"><?= e(m2L('القادم', 'Coming up')) ?></h2>
+    <?php if ($homeComing === []): ?><p><?= e(m2L('لا مواعيد قادمة.', 'Nothing is scheduled.')) ?></p><?php else: ?>
+      <ul class="home-coming">
+        <?php foreach ($homeComing as $item): ?>
+          <li><a href="<?= e($item['href']) ?>"><time datetime="<?= e($item['day']) ?>"><bdi><?= e($item['day']) ?></bdi></time> <span><?= e($item['title']) ?></span></a></li>
+        <?php endforeach; ?>
+      </ul>
     <?php endif; ?>
+    <details class="home-size">
+      <summary><?= e(m2L('حجم المكتبة', 'Library size')) ?></summary>
+      <p><?= e(m2L('المسودة تستخدم', 'The draft uses')) ?> <?= e(feedSizeLabel($homeSize)) ?> <?= e(m2L('من حد النشر', 'of the publication limit')) ?> <?= e(feedSizeLabel(FEED_MAX_BYTES)) ?></p>
+      <meter class="home-meter" min="0" max="<?= e(FEED_MAX_BYTES) ?>" low="<?= e(FEED_LEGACY_BYTES) ?>" high="<?= e((int) (FEED_MAX_BYTES * .85)) ?>" optimum="0" value="<?= e(min($homeSize, FEED_MAX_BYTES)) ?>"><?= e(feedSizeLabel($homeSize)) ?></meter>
+      <?php if ($homeSize > FEED_LEGACY_BYTES): ?><p class="hint"><?= e(m2L('النسخ القديمة من التطبيق لا تستقبل أكثر من', 'Old builds of the app do not receive more than')) ?> <?= e(feedSizeLabel(FEED_LEGACY_BYTES)) ?>.</p><?php endif; ?>
+    </details>
   </section>
 </div>

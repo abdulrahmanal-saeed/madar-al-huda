@@ -58,10 +58,13 @@ if (searchForm && searchInput && searchList) {
   const pages = [...document.querySelectorAll('#admin-search-index a')].map((link) => ({
     href: link.getAttribute('href'),
     label: link.textContent.trim(),
-    where: link.dataset.area + ' ← ' + link.dataset.group,
+    where: link.dataset.place,
     name: fold(link.textContent),
-    text: fold(link.textContent + ' ' + link.dataset.group + ' ' + link.dataset.area),
+    page: fold(link.dataset.page),
+    text: fold(link.textContent + ' ' + link.dataset.words),
   }));
+  // As the server ranks them: a name that begins with the word, then a name that holds it, then the rest.
+  const rank = (page, word) => (page.name.startsWith(word) || page.page.startsWith(word) ? 0 : (page.name.includes(word) || page.page.includes(word) ? 1 : 2));
   let shown = [];
   let active = -1;
   const close = () => {
@@ -86,7 +89,7 @@ if (searchForm && searchInput && searchList) {
     const seen = new Set();
     shown = pages
       .filter((page) => words.every((word) => page.text.includes(word)) && !seen.has(page.href) && seen.add(page.href))
-      .sort((a, b) => Number(!a.name.includes(words[0])) - Number(!b.name.includes(words[0])))
+      .sort((a, b) => rank(a, words[0]) - rank(b, words[0]))
       .slice(0, 10);
     if (!shown.length) {
       const empty = document.createElement('li');
@@ -1000,6 +1003,17 @@ for (const table of document.querySelectorAll('main table')) {
   if (plain.some((row) => [...row.cells].some((cell) => cell.colSpan > 1 || cell.rowSpan > 1) || row.cells.length !== heads.length)) continue;
   for (const row of plain) [...row.cells].forEach((cell, index) => { if (heads[index]) cell.dataset.label = heads[index]; });
   table.dataset.cards = '';
+}
+
+// The account menu closes with Escape or a click outside it.
+const topMenu = document.querySelector('.top-menu');
+if (topMenu) {
+  document.addEventListener('click', (event) => { if (topMenu.open && !topMenu.contains(event.target)) topMenu.open = false; });
+  topMenu.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape' || !topMenu.open) return;
+    topMenu.open = false;
+    topMenu.querySelector('summary').focus();
+  });
 }
 
 // On a phone the areas sit in a bar at the bottom of the screen; keep the current one in view.

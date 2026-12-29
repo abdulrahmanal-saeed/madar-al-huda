@@ -17,7 +17,7 @@ foreach ($db->query('SELECT series, COUNT(*) AS n FROM episode_texts WHERE draft
 ?>
 <section class="panel">
   <h2>نصوص الحلقات</h2>
-  <p>اكتب نص القصة لكل حلقة ليظهر في التطبيق اختيار «اقرأ» بجانب «اسمع» و«شاهد». يحفظ النص في المسودة، ويظهر للمستخدمين بعد «نشر المسودة للتطبيق».</p>
+  <p>اكتب نص القصة لكل حلقة ليظهر في التطبيق اختيار «اقرأ» بجانب «اسمع» و«شاهد». يحفظ النص في المسودة، ويظهر للمستخدمين بعد «راجع وانشر».</p>
   <p>التنسيق البسيط مدعوم: سطر يبدأ بـ <bdi dir="ltr">#</bdi> عنوان، و<bdi dir="ltr">&gt;</bdi> اقتباس، و<bdi dir="ltr">-</bdi> نقطة، و<bdi dir="ltr">**نص**</bdi> عريض. سطر فارغ يبدأ فقرة جديدة.</p>
   <p>يمكن أيضًا كتابة النصوص من ChatGPT أو Claude عبر صفحة «ChatGPT» (أداتا <bdi dir="ltr">update_episode_text</bdi> و<bdi dir="ltr">bulk_update_episode_texts</bdi>).</p>
   <form method="get">

@@ -2,52 +2,133 @@
 declare(strict_types=1);
 
 /*
- * The admin menu: eleven areas on a fixed rail, each with a short menu of its
- * own pages. Every page the dashboard has stays reachable from here, and each
- * library section (built-in or added from «ترتيب أقسام المكتبة») gets its own
- * direct link in «المكتبة», in the order the app shows them.
+ * The admin menu: seven areas, each with a short list of pages, and one page can hold several related links that show as tabs above it.
+ * Every link the dashboard has stays reachable from here. The library sections the owner adds in «ترتيب المكتبة» get a link of their own too.
  *
- * A link is ['id', 'section', 'label', 'href', 'children', 'hidden', 'extra'].
- * Its id is the section, or section:tab / section:item for a page inside one,
- * and it is what decides which link and area are current.
+ * A link is ['id', 'section', 'label', 'href', 'words', 'hidden']. Its id is the section, or section:tab / section:item for a page inside
+ * one, and it decides which link, page and area are current. «words» are the older names it is also found by.
  */
 
+/** Area => [name, icon, what it is for]. «account» is not in the menu: it opens from the top bar. */
 const ADMIN_AREAS = [
-    'home' => ['الرئيسية', 'M4 11 12 4l8 7v9h-5v-6H9v6H4z'],
-    'review' => ['المراجعة', 'M5 5h14v14H5zM8 12l3 3 5-6'],
-    'adhkar' => ['الأذكار والأدعية', 'M12 21s-7-4.6-9.3-9A5.5 5.5 0 0 1 12 6.5 5.5 5.5 0 0 1 21.3 12C19 16.4 12 21 12 21z'],
-    'library' => ['المكتبة', 'M4 4h7a3 3 0 0 1 3 3v13a3 3 0 0 0-3-3H4zM20 4h-7a3 3 0 0 0-3 3v13a3 3 0 0 1 3-3h7z'],
-    'journeys' => ['الرحلات الإيمانية', 'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 4l3 7 7 3-7 3-3 7-3-7-7-3 7-3z'],
-    'academy' => ['الأكاديمية', 'M3 9l9-5 9 5-9 5zM7 11v5c3 2 7 2 10 0v-5'],
-    'knowledge' => ['المعرفة', 'M8 7l8 1M7 8l2 8M12 17l5-7M6 3.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5zM18 5.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5zM10 15.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5z'],
-    'import' => ['الاستيراد', 'M12 4v11M7 10l5 5 5-5M5 20h14'],
-    'app' => ['التطبيق', 'M9 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM11 18h2'],
-    'website' => ['الموقع والتواصل', 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18'],
-    'system' => ['النظام', 'M12 9a3 3 0 1 1 0 6 3 3 0 0 1 0-6zM12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1'],
+    'home' => ['الرئيسية', 'M4 11 12 4l8 7v9h-5v-6H9v6H4z', ''],
+    'content' => ['المحتوى', 'M4 4h7a3 3 0 0 1 3 3v13a3 3 0 0 0-3-3H4zM20 4h-7a3 3 0 0 0-3 3v13a3 3 0 0 1 3-3h7z', 'كل ما يقرؤه المستخدم أو يسمعه.'],
+    'academy' => ['الأكاديمية', 'M3 9l9-5 9 5-9 5zM7 11v5c3 2 7 2 10 0v-5', 'الدروس والمنهج والامتحانات.'],
+    'look' => ['شكل التطبيق', 'M9 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM11 18h2', 'الألوان والشاشات وما يظهر للمستخدم.'],
+    'publish' => ['النشر والتواصل', 'M4 5h16v15H4zM4 10h16M8 3v4M16 3v4', 'متى يصل المحتوى للناس، وكيف تكلّمهم.'],
+    'support' => ['الدعم والمتابعة', 'M4 5h16v11h-8l-5 4v-4H4zM8 9h8M8 12h5', 'رسائل المستخدمين وحالة المشروع.'],
+    'advanced' => ['أدوات متقدمة', 'M12 9a3 3 0 1 1 0 6 3 3 0 0 1 0-6zM12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1', 'أدوات تقنية لا تحتاجها كل يوم.'],
+    'account' => ['حسابي', 'M12 4a4 4 0 1 1 0 8 4 4 0 0 1 0-8zM4 21c0-4 4-6 8-6s8 2 8 6', ''],
 ];
 
-/** Built-in library sections of the app and the admin page that edits each. «radio» has no content to edit. */
+/**
+ * Area => its pages: id => [name, what is in it, its links]. A link is a section, or «academy:tab».
+ * «library:series» stands for the story sections the owner added; the other added sections get a page each, after the stories.
+ */
+const ADMIN_PAGES = [
+    'home' => ['home' => ['الرئيسية', '', ['home', 'ops_inbox', 'review', 'chatgpt']]],
+    'content' => [
+        'adhkar' => ['الأذكار والأدعية', 'أذكار اليوم وترتيبها، والأدعية، والحصن', ['daily', 'adhkar_groups', 'daily_duas', 'merits', 'hisn', 'duas', 'worship_catalog', 'widget_content']],
+        'hadith' => ['الحديث', 'الكتب والأبواب والأحاديث', ['hadith_editor']],
+        'fiqh' => ['الفقه المقارن', 'المسائل وأقسامها ومراجعها', ['fiqh_editor', 'fiqh']],
+        'articles' => ['المقالات', 'المقالات وتصنيفاتها', ['articles']],
+        'stories' => ['القصص والسيرة', 'الأنبياء والسيرة والصحابة', ['stories', 'story_titles', 'episode_texts', 'library:series']],
+        'names' => ['أسماء الله الحسنى', 'الأسماء ومعانيها', ['names']],
+        'minbar' => ['منبر الجمعة', 'الخطب ومصادرها', ['minbar']],
+        'quran' => ['القرآن', 'القراء والتفاسير والمصاحف', ['reciters', 'tafsir', 'quran_catalog']],
+        'journeys' => ['الرحلات الإيمانية', 'رمضان والقرآن وقصص الأطفال', ['journeys', 'tafsir_journey']],
+        'books' => ['مكتبة الكتب', 'الكتب داخل التطبيق', ['books']],
+        'media' => ['الصور والملفات', 'رفع الملفات والبحث فيها', ['media_center']],
+        'order' => ['ترتيب المكتبة', 'ترتيب الأقسام وإخفاؤها وبطاقاتها', ['library_sections', 'library_promo']],
+    ],
+    'academy' => [
+        'lessons' => ['الدروس', 'افتح درسًا وعدّله وانشره', ['academy:lessons', 'academy:editor']],
+        'curriculum' => ['المنهج', 'المستويات والمواد', ['academy:curriculum', 'academy:builder']],
+        'exams' => ['الامتحانات والأسئلة', 'الامتحانات وبنك الأسئلة', ['academy:exams', 'academy:bank']],
+        'lesson_media' => ['وسائط الدروس', 'الصوت والصور وروابط الدروس', ['academy:media', 'academy:links', 'academy:storage']],
+        'follow' => ['متابعة الأكاديمية', 'الأعداد والناقص والأخطاء', ['academy:overview', 'academy:center']],
+    ],
+    'look' => [
+        'theme' => ['الثيم والألوان', 'الألوان والخط والحركة', ['app_look', 'appearance']],
+        'screens' => ['ترتيب الشاشات', 'الرئيسية والمكتبة والتبويبات', ['screens']],
+        'seasons' => ['المواسم والحملات', 'رمضان والعيد والحج', ['campaigns']],
+        'settings' => ['إعدادات التطبيق', 'تشغيل الأقسام والقيم الافتراضية', ['app_settings', 'defaults_catalog']],
+    ],
+    'publish' => [
+        'dates' => ['مواعيد النشر', 'التقويم والمحتوى المجدول', ['publication']],
+        'notify' => ['الإشعارات', 'اكتب إشعارًا وحدد موعده', ['notifications']],
+        'site' => ['الموقع', 'صفحات الموقع وسياساته', ['site']],
+        'history' => ['سجل النشر', 'ارجع لنسخة سابقة', ['history']],
+        'releases' => ['إصدارات التطبيق', 'النسخ المرفوعة وGoogle Play', ['releases', 'm3_release']],
+    ],
+    'support' => [
+        'reports' => ['البلاغات والاقتراحات', 'رسائل المستخدمين وطلبات الخصوصية', ['reports']],
+        'errors' => ['أخطاء التطبيق', 'ما تعطّل على هواتف المستخدمين', ['app_errors']],
+        'health' => ['صحة المشروع', 'ما يعمل وما تأثر', ['ops_health']],
+        'backup' => ['النسخ الاحتياطي', 'النسخ والاستعادة والتخزين', ['ops_recovery', 'cloud']],
+    ],
+    'advanced' => [
+        'import' => ['الاستيراد', 'كل أنواع الاستيراد من باب واحد', ['import_wizard', 'import_center', 'academy:import', 'academy:drive', 'bulk_center']],
+        'relations' => ['العلاقات والموضوعات', 'ما يربط المحتوى ببعضه', ['relationships', 'topics', 'graph']],
+        'records' => ['فهرس المحتوى', 'كل السجلات في فهرس واحد', ['catalog', 'cms_registry', 'library_catalog']],
+        'workspace' => ['مساحة التحرير', 'مقارنة نسخ المقالات', ['workspace']],
+        'pilot' => ['مراجعة الدروس التجريبية', 'مفاتيح المختبرين وملاحظاتهم', ['pilot']],
+        'studio' => ['استوديو التصميم', 'مسودات تصميم تقنية', ['design_studio']],
+        'bin' => ['الأرشيف وسلة المحذوفات', 'استعد ما حذفته', ['recycle_bin']],
+        'audit' => ['سجل التعديلات', 'من غيّر ماذا ومتى', ['audit']],
+        'deploys' => ['الإصدارات والنشر', 'ما يعمل على الخادم الآن', ['ops_deploys']],
+    ],
+    'account' => ['account' => ['حسابي', '', ['account', 'users']]],
+];
+
+/** Sections the owner added that belong with the stories. */
+const ADMIN_STORY_SERIES = ['seerah', 'companions'];
+
+/** The built-in library section each page edits, to mark the ones hidden in the app. */
 const ADMIN_LIBRARY_PAGES = [
-    'names' => 'names', 'hadith' => 'hadith_editor', 'fiqh' => 'fiqh_editor',
-    'articles' => 'articles', 'stories' => 'stories',
-];
-
-const ADMIN_ACADEMY_GROUPS = [
-    'المنهج والدروس' => ['overview', 'builder', 'curriculum', 'lessons', 'editor'],
-    'الامتحانات' => ['exams', 'bank'],
-    'الوسائط والروابط' => ['media', 'links'],
-    'المتابعة والتخزين' => ['center', 'storage'],
+    'names' => 'names', 'hadith_editor' => 'hadith', 'fiqh_editor' => 'fiqh', 'articles' => 'articles', 'stories' => 'stories', 'duas' => 'duas',
 ];
 
 /** Links (by id) whose menu label differs from the page's own title. */
 const ADMIN_NAV_LABELS = [
-    'library_sections' => 'ترتيب أقسام المكتبة',
+    'hadith_editor' => 'الحديث',
+    'fiqh_editor' => 'المسائل',
     'fiqh' => 'المسائل المنشورة',
     'story_titles' => 'عناوين الحلقات',
+    'library_sections' => 'ترتيب أقسام المكتبة',
+    'journeys' => 'الرحلات الإيمانية',
+    'media_center' => 'الصور والملفات',
+    'worship_catalog' => 'النشر والزكاة والتسبيح',
+    'quran_catalog' => 'المصاحف والترجمات',
+    'library_catalog' => 'السلاسل والمقالات والحديث',
+    'defaults_catalog' => 'القيم الافتراضية والتقويم',
+    'screens' => 'ترتيب الشاشات',
     'chatgpt' => 'طلبات ChatGPT و Claude',
-    'account' => 'حسابي',
+    'academy:overview' => 'نظرة عامة',
     'academy:import' => 'استيراد الأكاديمية',
     'academy:drive' => 'الأكاديمية من Drive',
+];
+
+/** Other names a link is found by, beside its title: what the menu called it before, and what people call it. */
+const ADMIN_NAV_WORDS = [
+    'media_center' => 'مركز الوسائط صور', 'screens' => 'محرر الشاشات', 'journeys' => 'مراجعة الرحلات', 'review' => 'المراجعة', 'tafsir' => 'التفسير',
+    'reports' => 'الدعم والبلاغات', 'cloud' => 'نسخة احتياطية', 'ops_recovery' => 'نسخة احتياطية', 'daily' => 'أذكار الصباح والمساء', 'account' => 'كلمة المرور',
+    'worship_catalog' => 'المسبحة', 'defaults_catalog' => 'التقويم الهجري', 'appearance' => 'ألوان',
+];
+
+/** The groups of the menu before this one, which still find what stood in them. */
+const ADMIN_NAV_OLD_GROUPS = [
+    'اليوم' => ['home'],
+    'المراجعة والنشر' => ['review', 'chatgpt', 'journeys', 'publication', 'campaigns', 'screens', 'pilot', 'history'],
+    'المكتبة' => ['names', 'hadith_editor', 'fiqh_editor', 'fiqh', 'articles', 'stories', 'story_titles', 'episode_texts', 'minbar', 'reciters', 'tafsir', 'quran_catalog', 'books'],
+    'المنهج والدروس' => ['academy:overview', 'academy:builder', 'academy:curriculum', 'academy:lessons', 'academy:editor'],
+    'الوسائط والروابط' => ['academy:media', 'academy:links'],
+    'المتابعة والتخزين' => ['academy:center', 'academy:storage'],
+    'المعرفة والعلاقات' => ['catalog', 'relationships', 'topics', 'graph'],
+    'التطبيق' => ['media_center'],
+    'الموقع والتواصل' => ['notifications', 'reports'],
+    'النظام المراقبة' => ['ops_inbox', 'app_errors', 'ops_health', 'ops_recovery', 'ops_deploys'],
+    'النظام' => ['users', 'audit', 'cloud', 'account'],
 ];
 
 function adminNavHref(string $section, array $query = []): string
@@ -62,115 +143,78 @@ function adminNavHref(string $section, array $query = []): string
  * @param list<array> $librarySections the draft's library sections, in app order (currentSections())
  * @param callable(string): bool $canSee whether this user may open a page
  * @param array<string, string> $academyTabs the academy page's tabs (key => label)
- * @return array<string, array{label: string, icon: string, href: string, groups: array<string, list<array>>}>
+ * @return array<string, array{label: string, icon: string, note: string, href: string, pages: array<string, array{label: string, note: string, href: string, hidden: bool, links: list<array>}>}>
  */
 function adminNavigation(array $sections, array $librarySections, callable $canSee, array $academyTabs = [], string $lang = 'ar'): array
 {
     $tr = static fn (string $label): string => adminTranslateLabel($label, $lang);
-    $link = static function (string $section, string $id = '', array $query = [], ?string $label = null) use ($sections, $tr): array {
-        $id = $id === '' ? $section : $id;
-        return [
-            'id' => $id, 'section' => $section,
-            'label' => $tr($label ?? ADMIN_NAV_LABELS[$id] ?? $sections[$section] ?? $section),
-            'href' => adminNavHref($section, $query), 'children' => [], 'hidden' => false, 'extra' => false,
-        ];
-    };
-    $page = static fn (string $section, ?string $label = null): array => $link($section, '', [], $label);
-    $tab = static fn (string $key) => $link('academy', 'academy:' . $key, ['tab' => $key], ADMIN_NAV_LABELS['academy:' . $key] ?? $academyTabs[$key] ?? $key);
-
-    // «المكتبة»: one link per section, as the app orders them.
-    $library = [];
-        foreach ($librarySections as $entry) {
+    $hidden = [];
+    $series = $added = [];
+    foreach ($librarySections as $entry) {
         if (!is_array($entry) || !is_string($entry['id'] ?? null)) continue;
         $id = $entry['id'];
-        if (($entry['kind'] ?? '') === 'builtin') {
-            if (!isset(ADMIN_LIBRARY_PAGES[$id])) continue;
-            $item = $page(ADMIN_LIBRARY_PAGES[$id], BUILTIN_SECTIONS[$id] ?? null);
-            if ($id === 'stories') $item['children'] = [$page('story_titles'), $page('episode_texts')];
-            if ($id === 'fiqh') $item['children'] = [$page('fiqh')];
-        } elseif (($entry['kind'] ?? '') === 'links') {
-            $customTitle = $lang === 'en' ? (string) ($entry['title']['en'] ?? $entry['title']['ar'] ?? $id) : (string) ($entry['title']['ar'] ?? $id);
-            $item = $link('library_sections', 'library_sections:' . $id, ['edit' => $id], $customTitle);
-        } else {
-            continue;
-        }
-        $item['hidden'] = !($entry['visible'] ?? true);
-        $library[] = $item;
+        $isHidden = !($entry['visible'] ?? true);
+        if (($entry['kind'] ?? '') === 'builtin') $hidden[$id] = $isHidden;
+        if (($entry['kind'] ?? '') !== 'links') continue;
+        $title = (string) ($entry['title']['ar'] ?? $id);
+        if ($lang === 'en' && ($entry['title']['en'] ?? '') !== '') $title = (string) $entry['title']['en'];
+        $link = ['id' => 'library_sections:' . $id, 'section' => 'library_sections', 'label' => $title, 'href' => adminNavHref('library_sections', ['edit' => $id]), 'words' => 'المكتبة', 'hidden' => $isHidden];
+        if (in_array($id, ADMIN_STORY_SERIES, true)) $series[] = $link; else $added[$id] = $link;
     }
-    // Pages that edit library content but are not one of the app's library tiles.
-    foreach (['minbar', 'reciters', 'tafsir'] as $section) $library[] = $page($section);
-    // Library management pages live with the library content.
-    $library[] = $page('library_sections');
-    $library[] = $page('library_promo');
-    // M4: the owner-only catalogue pages (series, articles and the Hadith provider; Quran resources).
-    $library[] = $page('library_catalog');
-    $library[] = $page('quran_catalog');
-    if (getenv('MADAR_M7') === '1') $library[] = $page('books');
-    $add = $link('library_sections', 'library_sections:new', [], '+ قسم جديد');
-    $add['extra'] = true;
-    $library[] = $add;
-
-    $journeysHub = $link('journeys', 'journeys:home', [], 'الرحلات الإيمانية');
-
-    $areas = [
-        'home' => ['اليوم' => [$page('home')]],
-        'review' => ['المراجعة والنشر' => [$page('review'), $page('chatgpt'), $page('journeys'), $page('publication'), $page('campaigns'), $page('screens'), $page('pilot'), $page('history')]],
-        'adhkar' => ['الأذكار والأدعية' => [$page('daily'), $page('adhkar_groups'), $page('daily_duas'), $page('merits'), $page('hisn'), $page('duas'), $page('worship_catalog'), $page('widget_content')]],
-        'library' => ['المكتبة' => $library],
-        'journeys' => ['الرحلات الإيمانية' => [$journeysHub, $page('tafsir_journey')]],
-        'academy' => array_map(static fn (array $keys): array => array_map($tab, $keys), ADMIN_ACADEMY_GROUPS),
-        'knowledge' => ['المعرفة والعلاقات' => [$page('catalog'), $page('relationships'), $page('topics'), $page('graph')]],
-        'import' => ['الاستيراد' => [$page('import_wizard'), $page('import_center'), $tab('import'), $tab('drive')]],
-        'app' => ['التطبيق' => [$page('app_look'), $page('appearance'), $page('media_center'), $page('app_settings'), $page('defaults_catalog'), $page('releases')]],
-        'website' => ['الموقع والتواصل' => [$page('site'), $page('notifications'), ...(getenv('MADAR_M6') === '1' ? [$page('reports')] : [])]],
-        'system' => [...(getenv('MADAR_M7') === '1' ? ['المراقبة' => [$page('ops_inbox'), $page('app_errors'), $page('ops_health'), $page('ops_recovery'), $page('ops_deploys')]] : []), 'النظام' => [...(getenv('MADAR_M6') === '1' ? [] : [$page('reports')]), $page('users'), $page('audit'), $page('cloud'), $page('account')]],
-    ];
-    if (function_exists('m2Enabled') && m2Enabled()) {
-        $areas['review']['المراجعة والنشر'][] = $page('workspace');
-        $areas['review']['المراجعة والنشر'][] = $page('recycle_bin');
-        $areas['knowledge']['المعرفة والعلاقات'][] = $page('cms_registry');
-        $areas['import']['الاستيراد'][] = $page('bulk_center');
-        $areas['app']['التطبيق'][] = $page('design_studio');
-    }
-
-    $visible = static function (array $item) use ($sections, $canSee): bool {
-        return isset($sections[$item['section']]) && $canSee($item['section']);
+    $link = static function (string $id) use ($sections, $academyTabs, $hidden, $tr, $lang): array {
+        [$section, $tab] = [...explode(':', $id, 2), ''];
+        $title = $tab === '' ? ($sections[$section] ?? $section) : ($academyTabs[$tab] ?? $tab);
+        // An older name is Arabic, so it is searched beside the Arabic title whatever the language of the menu.
+        $words = trim(($lang === 'en' || isset(ADMIN_NAV_LABELS[$id]) ? $title : '') . ' ' . ($lang === 'en' ? ADMIN_NAV_LABELS[$id] ?? '' : '') . ' ' . (ADMIN_NAV_WORDS[$id] ?? ''));
+        foreach (ADMIN_NAV_OLD_GROUPS as $group => $ids) if (in_array($id, $ids, true)) $words .= ' ' . $group;
+        return [
+            'id' => $id, 'section' => $section, 'label' => $tr(ADMIN_NAV_LABELS[$id] ?? $title), 'href' => adminNavHref($section, $tab === '' ? [] : ['tab' => $tab]),
+            'words' => $words, 'hidden' => $hidden[ADMIN_LIBRARY_PAGES[$id] ?? ''] ?? false,
+        ];
     };
+    // An academy tab is shown only when the academy page itself exists.
+    $visible = static fn (array $one): bool => isset($sections[$one['section']]) && $canSee($one['section']);
+
     $navigation = [];
-    foreach ($areas as $area => $groups) {
+    foreach (ADMIN_PAGES as $area => $pages) {
         $kept = [];
-        foreach ($groups as $label => $items) {
-            $items = array_values(array_filter($items, $visible));
-            foreach ($items as &$item) $item['children'] = array_values(array_filter($item['children'], $visible));
-            unset($item);
-            // An academy tab is shown only when the academy page itself exists.
-            if ($items !== [] && array_filter($items, static fn (array $i): bool => !$i['extra']) !== []) $kept[$tr($label)] = $items;
+        foreach ($pages as $key => [$label, $note, $ids]) {
+            $links = [];
+            foreach ($ids as $id) array_push($links, ...($id === 'library:series' ? $series : [$link($id)]));
+            $links = array_values(array_filter($links, $visible));
+            if ($links !== []) $kept[$key] = ['label' => $tr($label), 'note' => $tr($note), 'links' => $links];
+            if ($key === 'stories') foreach (array_filter($added, $visible) as $id => $one) $kept['added:' . $id] = ['label' => $one['label'], 'note' => $tr('قسم أضفته إلى المكتبة'), 'links' => [$one]];
         }
         if ($kept === []) continue;
-        $first = array_values($kept)[0][0];
-        $navigation[$area] = ['label' => $tr(ADMIN_AREAS[$area][0]), 'icon' => ADMIN_AREAS[$area][1], 'href' => $first['href'], 'groups' => $kept];
+        // «مخفي» stands beside a page only when everything in it is hidden in the app.
+        foreach ($kept as &$page) $page += ['href' => $page['links'][0]['href'], 'hidden' => array_filter($page['links'], static fn (array $one): bool => !$one['hidden']) === []];
+        unset($page);
+        [$name, $icon, $about] = ADMIN_AREAS[$area];
+        // An area of several pages opens on a page that names them; an area of one page opens it.
+        $navigation[$area] = ['label' => $tr($name), 'icon' => $icon, 'note' => $tr($about), 'href' => count($kept) > 1 ? adminNavHref('home', ['area' => $area]) : reset($kept)['href'], 'pages' => $kept];
     }
     return $navigation;
 }
 
-/** Every link of the menu, children included, each with the label of its area. */
+/** Every link of the menu, each with the name of its page and of its area. */
 function adminNavLinks(array $navigation): array
 {
     $links = [];
     foreach ($navigation as $area => $entry) {
-        foreach ($entry['groups'] as $group => $items) {
-            foreach ($items as $item) {
-                foreach ([$item, ...$item['children']] as $one) {
-                    if ($one['extra']) continue;
-                    $links[] = $one + ['area' => $area, 'area_label' => $entry['label'], 'group' => $group];
-                }
-            }
+        foreach ($entry['pages'] as $key => $page) {
+            foreach ($page['links'] as $i => $one) $links[] = $one + ['first' => $i === 0, 'area' => $area, 'area_label' => $entry['label'], 'page' => (string) $key, 'page_label' => $page['label']];
         }
     }
     return $links;
 }
 
-/** The id of the page being shown, in the same form as a link's id. */
+/** Where a link stands, in words: its area, then its page when that says something more. */
+function adminNavPlace(array $link): string
+{
+    return $link['page_label'] === $link['label'] || $link['page_label'] === $link['area_label'] ? $link['area_label'] : $link['area_label'] . ' ← ' . $link['page_label'];
+}
+
+/** The id of the page being shown, in the same form as a link's id. A page that names what an area holds is «area:name». */
 function adminCurrentId(string $section, array $query): string
 {
     if ($section === 'academy') {
@@ -181,18 +225,26 @@ function adminCurrentId(string $section, array $query): string
     if ($section === 'library_sections' && is_string($query['edit'] ?? null) && $query['edit'] !== '') {
         return 'library_sections:' . $query['edit'];
     }
+    if ($section === 'home' && is_string($query['area'] ?? null) && isset(ADMIN_AREAS[$query['area']])) return 'area:' . $query['area'];
     return $section;
+}
+
+/** The link being shown; when none has this id, the first one of its section. */
+function adminCurrentLink(array $navigation, string $currentId, string $section): ?array
+{
+    $fallback = null;
+    foreach (adminNavLinks($navigation) as $link) {
+        if ($link['id'] === $currentId) return $link;
+        if ($fallback === null && $link['section'] === $section) $fallback = $link;
+    }
+    return $fallback;
 }
 
 /** The area that holds the current page; falls back to the area of its section. */
 function adminCurrentArea(array $navigation, string $currentId, string $section): ?string
 {
-    $fallback = null;
-    foreach (adminNavLinks($navigation) as $link) {
-        if ($link['id'] === $currentId) return $link['area'];
-        if ($fallback === null && $link['section'] === $section) $fallback = $link['area'];
-    }
-    return $fallback;
+    if (str_starts_with($currentId, 'area:') && isset($navigation[substr($currentId, 5)])) return substr($currentId, 5);
+    return adminCurrentLink($navigation, $currentId, $section)['area'] ?? null;
 }
 
 /** Folds Arabic spelling variants so «الاذكار» finds «الأذكار». */
@@ -204,7 +256,7 @@ function adminSearchFold(string $text): string
     return trim((string) preg_replace('/\s+/u', ' ', $text));
 }
 
-/** Menu links whose page, group or area name holds every word of the query. */
+/** Menu links whose own name, older names, page or area holds every word of the query. */
 function adminSearch(array $links, string $query, int $limit = 12): array
 {
     $words = array_values(array_filter(explode(' ', adminSearchFold($query)), static fn (string $w): bool => $w !== ''));
@@ -212,14 +264,16 @@ function adminSearch(array $links, string $query, int $limit = 12): array
     $found = [];
     $seen = [];
     foreach ($links as $link) {
-        $haystack = adminSearchFold($link['label'] . ' ' . $link['group'] . ' ' . $link['area_label']);
+        $haystack = adminSearchFold($link['label'] . ' ' . $link['words'] . ' ' . $link['page_label'] . ' ' . $link['area_label']);
         foreach ($words as $word) {
             if (!str_contains($haystack, $word)) continue 2;
         }
         if (isset($seen[$link['href']])) continue;
         $seen[$link['href']] = true;
-        // Matches in the page's own name come first.
-        $found[] = [str_contains(adminSearchFold($link['label']), $words[0]) ? 0 : 1, count($found), $link];
+        // A name that begins with the word comes first, then a name that holds it. The first link of a page answers for the name of the page.
+        $label = adminSearchFold($link['label']);
+        $page = $link['first'] ? adminSearchFold($link['page_label']) : '';
+        $found[] = [str_starts_with($label, $words[0]) || str_starts_with($page, $words[0]) ? 0 : (str_contains("{$label} {$page}", $words[0]) ? 1 : 2), count($found), $link];
     }
     usort($found, static fn (array $a, array $b): int => [$a[0], $a[1]] <=> [$b[0], $b[1]]);
     return array_slice(array_column($found, 2), 0, $limit);
@@ -274,6 +328,29 @@ const ADMIN_SHELL_EN = [
     'الإعدادات الافتراضية والتقويم' => 'Defaults & calendar',
     'مكتبة الكتب' => 'Books', 'المراقبة' => 'Monitoring', 'صحة المشروع' => 'Project health', 'النسخ والاستعادة' => 'Backups and restore', 'الإصدارات والنشر' => 'Releases and deployments', 'صندوق المتابعة' => 'Inbox', 'أخطاء التطبيق' => 'App errors',
     'الأذكار والأدعية والحصن والأسماء والزكاة' => 'Adhkar, duas, Hisn, Names & zakat',
+    // The seven areas, their pages, and what each one holds.
+    'المحتوى' => 'Content', 'النشر والتواصل' => 'Publishing & contact', 'الدعم والمتابعة' => 'Support & follow-up', 'أدوات متقدمة' => 'Advanced tools',
+    'كل ما يقرؤه المستخدم أو يسمعه.' => 'Everything a user reads or hears.', 'الدروس والمنهج والامتحانات.' => 'Lessons, curriculum and exams.',
+    'الألوان والشاشات وما يظهر للمستخدم.' => 'Colors, screens and what a user sees.', 'متى يصل المحتوى للناس، وكيف تكلّمهم.' => 'When content reaches people, and how you talk to them.',
+    'رسائل المستخدمين وحالة المشروع.' => 'Messages from users and the state of the project.', 'أدوات تقنية لا تحتاجها كل يوم.' => 'Technical tools you do not need every day.',
+    'أذكار اليوم وترتيبها، والأدعية، والحصن' => 'Daily adhkar and their order, duas and Hisn', 'الكتب والأبواب والأحاديث' => 'Books, chapters and hadiths', 'المسائل وأقسامها ومراجعها' => 'Issues, their sections and references',
+    'المقالات وتصنيفاتها' => 'Articles and their categories', 'القصص والسيرة' => 'Stories & Seerah', 'الأنبياء والسيرة والصحابة' => 'Prophets, Seerah and Companions', 'الأسماء ومعانيها' => 'The names and their meanings',
+    'الخطب ومصادرها' => 'Sermons and their sources', 'القرآن' => 'Quran', 'القراء والتفاسير والمصاحف' => 'Reciters, tafsirs and editions', 'رمضان والقرآن وقصص الأطفال' => 'Ramadan, Quran and children’s stories',
+    'الكتب داخل التطبيق' => 'Books inside the app', 'الصور والملفات' => 'Pictures & files', 'رفع الملفات والبحث فيها' => 'Upload files and search them', 'ترتيب المكتبة' => 'Library order',
+    'ترتيب الأقسام وإخفاؤها وبطاقاتها' => 'Order, hide and card the sections', 'قسم أضفته إلى المكتبة' => 'A section you added to the library',
+    'الدروس' => 'Lessons', 'افتح درسًا وعدّله وانشره' => 'Open, edit and publish a lesson', 'المنهج' => 'Curriculum', 'المستويات والمواد' => 'Levels and subjects', 'الامتحانات والأسئلة' => 'Exams & questions',
+    'الامتحانات وبنك الأسئلة' => 'Exams and the question bank', 'وسائط الدروس' => 'Lesson media', 'الصوت والصور وروابط الدروس' => 'Audio, pictures and lesson links', 'متابعة الأكاديمية' => 'Academy follow-up',
+    'الأعداد والناقص والأخطاء' => 'Numbers, what is missing and errors',
+    'الألوان والخط والحركة' => 'Colors, type and motion', 'ترتيب الشاشات' => 'Screen order', 'الرئيسية والمكتبة والتبويبات' => 'Home, library and tabs', 'رمضان والعيد والحج' => 'Ramadan, Eid and Hajj',
+    'تشغيل الأقسام والقيم الافتراضية' => 'Turn sections on, and default values', 'التقويم والمحتوى المجدول' => 'Calendar and scheduled content', 'اكتب إشعارًا وحدد موعده' => 'Write a notification and set its time',
+    'صفحات الموقع وسياساته' => 'Website pages and policies', 'ارجع لنسخة سابقة' => 'Go back to an earlier version', 'النسخ المرفوعة وGoogle Play' => 'Uploaded builds and Google Play', 'إصدار وتكوين Google Play' => 'Google Play release & configuration',
+    'رسائل المستخدمين وطلبات الخصوصية' => 'User messages and privacy requests', 'ما تعطّل على هواتف المستخدمين' => 'What failed on users’ phones', 'ما يعمل وما تأثر' => 'What works and what is affected',
+    'النسخ الاحتياطي' => 'Backups', 'النسخ والاستعادة والتخزين' => 'Copies, restore and storage', 'كل أنواع الاستيراد من باب واحد' => 'Every kind of import in one place', 'العلاقات والموضوعات' => 'Relationships & topics',
+    'ما يربط المحتوى ببعضه' => 'What ties content together', 'فهرس المحتوى' => 'Content index', 'كل السجلات في فهرس واحد' => 'Every record in one index', 'مقارنة نسخ المقالات' => 'Compare versions of articles',
+    'مراجعة الدروس التجريبية' => 'Trial lessons review', 'مفاتيح المختبرين وملاحظاتهم' => 'Tester keys and notes', 'مسودات تصميم تقنية' => 'Technical design drafts', 'استعد ما حذفته' => 'Bring back what you deleted',
+    'من غيّر ماذا ومتى' => 'Who changed what, and when', 'ما يعمل على الخادم الآن' => 'What runs on the server now',
+    'نظرة عامة' => 'Overview', 'شجرة المنهج' => 'Curriculum tree', 'الدروس والنشر' => 'Lessons & publishing', 'محرر الدروس' => 'Lesson editor', 'بنك الأسئلة' => 'Question bank', 'الوسائط' => 'Media', 'الروابط' => 'Links',
+    'إدارة التخزين' => 'Storage', 'مركز المتابعة' => 'Follow-up center', 'المسائل' => 'Issues', 'النشر والزكاة والتسبيح' => 'Publishing, zakat & tasbeeh', 'المصاحف والترجمات' => 'Editions & translations', 'السلاسل والمقالات والحديث' => 'Series, articles & hadith', 'القيم الافتراضية والتقويم' => 'Defaults & calendar',
 ];
 
 function adminTranslateLabel(string $label, string $lang): string
