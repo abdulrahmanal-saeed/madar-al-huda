@@ -1,5 +1,9 @@
 # Implementation log
 
+## 2026-12-30 — Black theme accent
+
+Matched the Black theme primary and tint to the dominant #F15C3B in loader-orbit.png and adjusted its container pair. The focused app_theme_test.dart and localization_and_theme_test.dart runs passed all 50 tests, including Black contrast and color checks.
+
 ## 2026-12-29 — Friday sermons and reading shortcuts
 
 Minbar uses the existing navigation shell and library feeds. Scheduled collection writes Egypt and UAE drafts only. Owner release and revision checks are covered by hosting/tests/minbar_sync_test.php. Python collector fixtures cover extraction and rejection. Mobile regression tests cover preferences, shell navigation, filtering and the Thursday reminder. Black uses its own stored value. The Sunnah reading shortcuts target 18:1 and 2:285. See docs/seo-geo/minbar.md for source limits and rollback.

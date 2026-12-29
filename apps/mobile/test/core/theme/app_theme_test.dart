@@ -16,6 +16,21 @@ double contrast(Color a, Color b) {
 }
 
 void main() {
+  test('Black uses orbit orange and keeps text readable', () {
+    final s = AppTheme.dark(black: true).colorScheme;
+    expect(s.primary, const Color(0xFFF15C3B));
+    expect(s.surfaceTint, s.primary);
+    expect(s.surface, const Color(0xFF100E17));
+    expect(contrast(s.primary, s.surface), greaterThanOrEqualTo(4.5));
+    expect(contrast(s.onPrimary, s.primary), greaterThanOrEqualTo(4.5));
+    expect(
+      contrast(s.onPrimaryContainer, s.primaryContainer),
+      greaterThanOrEqualTo(4.5),
+    );
+    expect(AppTheme.dark().colorScheme.primary, isNot(s.primary));
+    expect(AppTheme.light().colorScheme.primary, isNot(s.primary));
+  });
+
   test('brand colours match docs/BRAND.md', () {
     expect(BrandColors.primaryGreen, const Color(0xFF0F4A43));
     expect(BrandColors.mutedGold, const Color(0xFFB8893A));
