@@ -51,8 +51,8 @@ const ADMIN_PAGES = [
     'look' => [
         'theme' => ['الثيم والألوان', 'الألوان والخط والحركة', ['app_look', 'appearance']],
         'screens' => ['ترتيب الشاشات', 'الرئيسية والمكتبة والتبويبات', ['screens']],
-        'seasons' => ['المواسم والحملات', 'رمضان والعيد والحج', ['campaigns']],
-        'settings' => ['إعدادات التطبيق', 'تشغيل الأقسام والقيم الافتراضية', ['app_settings', 'defaults_catalog']],
+        'seasons' => ['المواسم ورمضان', 'مواعيد رمضان والعيد والحج وألوانها', ['season_dates', 'campaigns']],
+        'settings' => ['إعدادات التطبيق', 'ما يظهر في التطبيق والقيم الافتراضية', ['app_settings', 'defaults_catalog']],
     ],
     'publish' => [
         'dates' => ['مواعيد النشر', 'التقويم والمحتوى المجدول', ['publication']],
@@ -112,7 +112,7 @@ const ADMIN_NAV_LABELS = [
 /** Other names a link is found by, beside its title: what the menu called it before, and what people call it. */
 const ADMIN_NAV_WORDS = [
     'media_center' => 'مركز الوسائط صور', 'screens' => 'محرر الشاشات', 'journeys' => 'مراجعة الرحلات', 'review' => 'المراجعة', 'tafsir' => 'التفسير',
-    'reports' => 'الدعم والبلاغات', 'cloud' => 'نسخة احتياطية', 'ops_recovery' => 'نسخة احتياطية', 'daily' => 'أذكار الصباح والمساء', 'account' => 'كلمة المرور',
+    'reports' => 'الدعم والبلاغات', 'cloud' => 'نسخة احتياطية', 'ops_recovery' => 'نسخة احتياطية', 'daily' => 'أذكار الصباح والمساء', 'account' => 'كلمة المرور', 'season_dates' => 'رحلة رمضان الهلال التقويم الهجري عيد الفطر الأضحى عرفة ذو الحجة 29 30 يوم',
     'worship_catalog' => 'المسبحة', 'defaults_catalog' => 'التقويم الهجري', 'appearance' => 'ألوان',
 ];
 
@@ -341,8 +341,8 @@ const ADMIN_SHELL_EN = [
     'الدروس' => 'Lessons', 'افتح درسًا وعدّله وانشره' => 'Open, edit and publish a lesson', 'المنهج' => 'Curriculum', 'المستويات والمواد' => 'Levels and subjects', 'الامتحانات والأسئلة' => 'Exams & questions',
     'الامتحانات وبنك الأسئلة' => 'Exams and the question bank', 'وسائط الدروس' => 'Lesson media', 'الصوت والصور وروابط الدروس' => 'Audio, pictures and lesson links', 'متابعة الأكاديمية' => 'Academy follow-up',
     'الأعداد والناقص والأخطاء' => 'Numbers, what is missing and errors',
-    'الألوان والخط والحركة' => 'Colors, type and motion', 'ترتيب الشاشات' => 'Screen order', 'الرئيسية والمكتبة والتبويبات' => 'Home, library and tabs', 'رمضان والعيد والحج' => 'Ramadan, Eid and Hajj',
-    'تشغيل الأقسام والقيم الافتراضية' => 'Turn sections on, and default values', 'التقويم والمحتوى المجدول' => 'Calendar and scheduled content', 'اكتب إشعارًا وحدد موعده' => 'Write a notification and set its time',
+    'الألوان والخط والحركة' => 'Colors, type and motion', 'ترتيب الشاشات' => 'Screen order', 'الرئيسية والمكتبة والتبويبات' => 'Home, library and tabs', 'المواسم ورمضان' => 'Seasons & Ramadan', 'مواعيد رمضان والعيد والحج وألوانها' => 'Ramadan, Eid and Hajj: days and colors', 'مواعيد رمضان والعيد' => 'Ramadan & Eid days', 'رمضان والعيد والحج' => 'Ramadan, Eid and Hajj',
+    'ما يظهر في التطبيق والقيم الافتراضية' => 'What shows in the app, and default values', 'التقويم والمحتوى المجدول' => 'Calendar and scheduled content', 'اكتب إشعارًا وحدد موعده' => 'Write a notification and set its time',
     'صفحات الموقع وسياساته' => 'Website pages and policies', 'ارجع لنسخة سابقة' => 'Go back to an earlier version', 'النسخ المرفوعة وGoogle Play' => 'Uploaded builds and Google Play', 'إصدار وتكوين Google Play' => 'Google Play release & configuration',
     'رسائل المستخدمين وطلبات الخصوصية' => 'User messages and privacy requests', 'ما تعطّل على هواتف المستخدمين' => 'What failed on users’ phones', 'ما يعمل وما تأثر' => 'What works and what is affected',
     'النسخ الاحتياطي' => 'Backups', 'النسخ والاستعادة والتخزين' => 'Copies, restore and storage', 'كل أنواع الاستيراد من باب واحد' => 'Every kind of import in one place', 'العلاقات والموضوعات' => 'Relationships & topics',

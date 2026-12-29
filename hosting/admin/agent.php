@@ -11,6 +11,7 @@ require_once __DIR__.'/catalog-agent.php';
 require_once __DIR__.'/tafsir-journey-agent.php';
 require_once __DIR__.'/journeys-agent.php';
 require_once __DIR__.'/widget-content-agent.php';
+require_once __DIR__.'/ops-agent.php';
 require_once __DIR__.'/episode-texts.php';
 
 /*
@@ -426,6 +427,7 @@ function agentTools(string $mode = 'chat'): array
         ...jrnAgentTools(),
         ...lessonAgentTools(),
         ...widgetContentAgentTools(),
+        ...opsAgentTools(),
         [
             'name' => 'list_sections',
             'description' => 'The content sections you can edit, with the fields each one takes. Call this first.',
@@ -513,6 +515,8 @@ const M1_AGENT_WRITES = [
     // Library, episodes, articles, widget lines
     'save_item', 'order_adhkar_group', 'attach_dua_audio', 'update_episode_text', 'bulk_update_episode_texts', 'update_episode',
     'bulk_update_episode_titles', 'article_commit_import', 'request_publish', 'widget_content_add',
+    // Follow-up: says that an issue was dealt with, taken or opened again; nothing readers receive
+    'issue_mark',
     // Fiqh: a changed source gives the issues that cite it a new draft revision; the published one keeps its own copy
     'fiqh_commit_import', 'fiqh_create_source', 'fiqh_update_source', 'fiqh_bulk_upsert_sources',
     // Hadith
@@ -564,6 +568,7 @@ function agentCall(PDO $db, array $key, string $tool, array $args): array
             m1Log($db, 0, 'connector.' . $tool, (string) $key['id']);
         }
     }
+    if (in_array($tool, ['issues_list', 'issue_get', 'issue_mark'], true)) return opsAgentCall($db, $key, $tool, $args);
     if (in_array($tool, ['widget_content_list', 'widget_content_add'], true)) return widgetContentAgentCall($db, $key, $tool, $args);
     if (str_starts_with($tool,'fiqh_')) return fiqhAgentCall($db,$key,$tool,$args);
     if (str_starts_with($tool,'article_')) return articleAgentCall($db,$key,$tool,$args);
@@ -625,7 +630,7 @@ function agentCall(PDO $db, array $key, string $tool, array $args): array
                 AGENT_SECTIONS, array_keys(AGENT_SECTIONS),
             ), 'duas_topics' => topics(), 'custom_library_tools' => array_column(agentLibraryTools(), 'name'),
                 'episode_text_tools' => array_column(agentEpisodeTextTools(), 'name'),
-                'widget_content_tools' => array_column(widgetContentAgentTools(), 'name'),
+                'widget_content_tools' => array_column(widgetContentAgentTools(), 'name'), 'project_issue_tools' => array_column(opsAgentTools(), 'name'),
                 'daily_dua_audio_tool' => 'attach_dua_audio', 'structured_fiqh_tools'=>array_column(fiqhAgentTools(),'name'),'article_tools'=>array_column(articleAgentTools(),'name'),'hadith_tools'=>array_column(hadithAgentTools(),'name'),'academy_tools'=>array_column(academyAgentTools(),'name'),'academy_drive_tools'=>array_column(academyDriveAgentTools(),'name'),
                 'catalog_graph_tools'=>array_column(catalogAgentTools(),'name')];
         case 'list_library_sections':
@@ -878,7 +883,7 @@ function serveMcp(PDO $db, string $secret): never
                 'capabilities' => ['tools' => ['listChanged' => false]],
                 // The version changes with the tool list, so a client that caches tool definitions sees that it must refresh them.
                 'serverInfo' => ['name' => 'Madar Al-Huda dashboard', 'version' => '2.0.0+' . substr(hash('sha256', (string) json_encode(agentTools(agentPublishMode($db)))), 0, 12)],
-                'instructions' => m1Enabled() ? 'Use only tools/list. Read or prepare drafts within key scope. Confirm changes with the owner first. Publication requests are advisory only. Only authorized humans can approve and publish in the dashboard.' : 'Edit the content of the Madar Al-Huda app (adhkar, duas, Hisn al-Muslim, Names of Allah, articles, fiqh, custom library episode titles, and the readable text of episodes of prophet stories, the Seerah and other series). '
+                'instructions' => m1Enabled() ? 'When the owner asks what is broken, call issues_list, then issue_get. Use only tools/list. Read or prepare drafts within key scope. Confirm changes with the owner first. Publication requests are advisory only. Only authorized humans can approve and publish in the dashboard.' : 'Edit the content of the Madar Al-Huda app (adhkar, duas, Hisn al-Muslim, Names of Allah, articles, fiqh, custom library episode titles, and the readable text of episodes of prophet stories, the Seerah and other series). '
                     . 'Call list_sections first. Every content edit goes to the DRAFT only. Before save_item, attach_dua_audio, delete_item, update_episode, bulk_update_episode_titles, update_episode_text, bulk_update_episode_texts or article_commit_import, fiqh_commit_import, fiqh_create_source, fiqh_update_source or fiqh_bulk_upsert_sources (commit), show the owner exactly what you will write and wait for approval. Articles require article_preview_import before article_commit_import and dashboard approval for publishing. Structured fiqh requires fiqh_preview_import before fiqh_commit_import; it cannot be approved or published by MCP, including general publish. For the hadith encyclopedia (hadith_*), read with hadith_import_contract and hadith_get_coverage, find gaps and records with hadith_find_hadiths (by source, narrator, topic or a missing field), read up to 50 records at once with hadith_get_items (when a call is answered 429, wait the Retry-After seconds) and see who changed what with hadith_list_revisions, propose with hadith_preview_import, save actual draft fields with hadith_commit_import with confirmDraft=true and the preview token; patches require the exact current revision (stable ids and shown numbers are permanent: never change them; a different wording needs a different record; Hisn al-Muslim is not imported here); registered source licences and explicit publication are managed by people in the dashboard, and you must never invent hadith text, numbers, takhrij or gradings. For the Islamic Academy (academy_*), read academy_contract and academy_overview first, validate with academy_validate_package, show the owner academy_preview_import, then academy_commit_import with the preview token and ownerConfirmed=true; everything saved is a draft, there is no way to approve or publish by MCP, stable lesson, question and option ids are never renamed, and you must never write or alter lesson, quiz or source text yourself: carry what the owner\'s documents contain. '
                     . 'From Google Drive (academy_drive_*, read-only): academy_drive_status, academy_drive_scan with academy_drive_job_step until done, academy_drive_reclassify after a rule change, academy_drive_extract per lesson (importable must be true), academy_error_report for what stops a file, then academy_drive_import_preview (or academy_bulk_import_preview per level, academy_complete_missing for incomplete lessons) and commit the finished preview with its token and either ownerConfirmed=true or a grantId from academy_grant_status. A lesson first saved from an MCP package is completed, not replaced: missing parts are added and its existing text, questions, links and media slots are kept (the preview lists them under completion); never use force for that. A grant only waives the per-call confirmation inside its scope; it never allows force, approving or publishing, and you cannot create or widen one. Media: academy_media_variants, academy_media_import_from_drive, academy_media_select_active (never pick a version the owner did not choose or a grant does not allow), academy_subtitles_status, academy_images_status. Exams: academy_exams_status, academy_exam_extract, academy_exam_import; answer keys never leave the server and you must never write or change exam questions or keys. '
                     . 'For the universal catalog and knowledge graph (catalog_*, relationships_*, topics_*, knowledge_graph_*), start with catalog_list_types, catalog_overview and relationships_list_types. Resolve every source and target with catalog_resolve_id before proposing a link; an unresolved id is reported (NOT_FOUND, AMBIGUOUS, UNPUBLISHED, REVISION_MISMATCH) and is never replaced by a made-up record. Relationships are not all equal: thematic is not evidence, and supporting_evidence needs its own evidence. Thematic is never promoted automatically. Existing hadith and academy relationships appear read-only with readOnly=true in their original ids; never create a second copy of one. Every write follows validate/preview then commit with the preview token and explicit ownerConfirmed=true, and saves DRAFTS only; there is no MCP publish, approval, withdrawal or source-text edit. Package imports accept only the documented contract and queue unresolved identifiers. Coverage reports carry numerator and denominator; absence of a relationship is not proof that one is required. Knowledge Graph packages can be read from a Drive folder with catalog_drive_status, catalog_drive_inventory, catalog_drive_preview_import, then catalog_drive_commit_import with the token and ownerConfirmed=true; Drive is read-only and the same draft-only importer applies. To correct, replace, merge or retire an existing relationship use relationships_preview_remediation and then relationships_commit_remediation with an idempotencyKey; do not create a second copy with relationships_commit_create. This connector cannot change published or archived records: it stages drafts and the owner finishes in the dashboard. '
@@ -886,6 +891,7 @@ function serveMcp(PDO $db, string $secret): never
                         ? 'To put changes in the app, call draft_changes, show the owner the changes, ask whether to publish, and call publish only after an explicit yes. Every publish needs its own yes. '
                         : 'To put changes in the app, call request_publish: the owner approves it in the dashboard; you cannot publish yourself. ')
                     . 'For the Android widget and in-app Home card, use widget_content_list, confirm the exact text and destination with the owner, then call widget_content_add with ownerConfirmed=true. Keep the supplied wording and attribution. It appends only to the draft. '
+                    . 'When the owner asks what is broken, call issues_list, then issue_get. '
                     . 'Speak Egyptian Arabic unless the owner writes in English.',
             ]]);
         case 'notifications/initialized':

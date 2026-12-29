@@ -12,6 +12,7 @@ require __DIR__ . '/../admin/academy-admin.php';
 const MADAR_ADMIN = true;
 function e(string|int $value): string { return htmlspecialchars((string) $value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); }
 function controls(string $action, ?int $revision = null): void { echo '<input type="hidden" name="action" value="' . e($action) . '">'; }
+function m2L(string $ar, string $en): string { return $ar; }
 function aca(bool $ok, string $m): void { if (!$ok) throw new RuntimeException('FAILED: ' . $m); }
 function acaRejects(callable $f, string $c): void
 {
@@ -113,7 +114,8 @@ foreach ([$owner, $reviewer, $editor] as $u) {
     }
 }
 $html = $render($owner, ['tab' => 'overview']);
-aca(str_contains($html, 'FND') && str_contains($html, '/ 80') && str_contains($html, 'مُطفأ'), 'overview shows planned counts and the switch');
+aca(str_contains($html, 'FND') && str_contains($html, '/ 80') && str_contains($html, 'name="academy_enabled" value="1" >'), 'overview shows planned counts and the switch, off');
+aca(!str_contains($render($editor, ['tab' => 'overview']), 'academy_enabled') && !str_contains($render($owner, ['tab' => 'lessons']), 'academy_enabled'), 'only the owner has the switch, on the overview');
 $html = $render($reviewer, ['tab' => 'review', 'kind' => 'lesson', 'id' => 'FND-AQD-01']);
 aca(!str_contains($html, 'تسجيل مراجعة') && !str_contains($html, 'النشر والحالة'), 'reviewer has no review or publication form');
 $html = $render($owner, ['tab' => 'review', 'kind' => 'lesson', 'id' => 'FND-AQD-01']);

@@ -93,6 +93,22 @@ function opsEventText(array $e): array
     }
 }
 
+/** The things behind an event, under it on the inbox page: which errors, which numbers. */
+function opsEventInside(PDO $db, array $e, int $now): void
+{
+    $rows = [];
+    if ($e['kind'] === 'app_errors') {
+        appErrorTables($db);
+        foreach ($db->query('SELECT type, message, place, n, builds FROM app_errors WHERE done_at IS NULL ORDER BY last_at DESC LIMIT 8')->fetchAll(PDO::FETCH_ASSOC) as $r) {
+            $rows[] = [$r['message'] === '' ? $r['type'] : $r['message'], m2L("تكرر {$r['n']} مرة", "{$r['n']} times") . ($r['builds'] === '' ? '' : ' · ' . m2L('نسخة ', 'build ') . str_replace("\n", '، ', $r['builds']))];
+        }
+    } elseif ($e['kind'] === 'health' && isset(OPS_SOURCES[$e['subject']])) {
+        foreach (opsCard($db, $e['subject'], $now)['facts'] ?? [] as $k => $v) if (isset(OPS_FACTS[$k]) && $v !== null) $rows[] = [m2L(OPS_FACTS[$k][0], OPS_FACTS[$k][1]), opsFactText($k, $v, $now)];
+    }
+    if ($rows === [] || $e['state'] === 'resolved') return;
+    ?><ul class="ops-inside"><?php foreach ($rows as [$name, $value]): ?><li><bdi><?= e((string) $name) ?></bdi> <span class="muted"><?= e((string) $value) ?></span></li><?php endforeach; ?></ul><?php
+}
+
 function opsPeople(PDO $db): array { return array_map('strval', $db->query('SELECT id, username FROM users')->fetchAll(PDO::FETCH_KEY_PAIR)); }
 
 function opsFilterFields(array $f): void { foreach ($f as $k => $v) if ($v !== '') echo '<input type="hidden" name="f[' . e($k) . ']" value="' . e($v) . '">'; }
@@ -134,7 +150,7 @@ function opsInboxView(PDO $db, array $user, ?int $now = null): void
           <li class="ops-event<?= $e['unread'] ? ' ops-event-new' : '' ?> ops-edge-<?= e($e['state'] === 'resolved' ? 'healthy' : OPS_SEVERITY_NAMES[$e['severity']][2]) ?>">
             <label class="ops-pick"><input type="checkbox" name="ids[]" value="<?= e($e['id']) ?>"<?= $e['unread'] ? ' checked' : '' ?>><span class="visually-hidden"><?= e(m2L('اختر: ', 'Choose: ') . $title) ?></span></label>
             <div><h3><a href="<?= e(opsLink('ops_inbox', ['event' => $e['id']])) ?>"><?= e($title) ?></a><?php if ($e['unread']): ?> <span class="visually-hidden"><?= e(m2L('غير مقروء', 'unread')) ?></span><?php endif; ?></h3>
-              <p><?= e($means) ?></p>
+              <p><?= e($means) ?></p><?php opsEventInside($db, $e, $now); ?>
               <p class="ops-meta"><?= opsWordChip(OPS_SEVERITY_NAMES[$e['severity']]) ?> <span><?= e(m2L(...OPS_EVENT_STATE_NAMES[$e['state']])) ?></span><?php if ($e['n'] > 1): ?> <span><?= e(m2L("تكرر {$e['n']} مرات", "Happened {$e['n']} times")) ?></span><?php endif; ?>
                 <?php if ($e['owner'] !== null): ?> <span><?= e(m2L('مع ', 'With ')) ?><bdi><?= e($people[$e['owner']] ?? '—') ?></bdi></span><?php endif; ?> <span><?= e(opsAge(max(0, $now - $e['last_at']))) ?></span></p></div></li>
         <?php endforeach; ?>
@@ -159,7 +175,7 @@ function opsEventView(PDO $db, array $user, ?array $e, int $now): void
     ?>
     <section class="panel ops-sum ops-sum-<?= e($e['state'] === 'resolved' ? 'healthy' : OPS_SEVERITY_NAMES[$e['severity']][2]) ?>">
       <div><h2><?= e($title) ?> <?= opsWordChip(OPS_SEVERITY_NAMES[$e['severity']]) ?></h2>
-        <p><?= e($means) ?></p>
+        <p><?= e($means) ?></p><?php opsEventInside($db, $e, $now); ?>
         <?php if ($e['state'] !== 'notice'): ?><p><strong><?= e(m2L('ما تفعله: ', 'What to do: ')) ?></strong><?= e($next) ?></p><?php endif; ?>
         <?php if ($e['state'] === 'resolved' && $e['cause'] === 1): ?><p class="alert warn"><?= e(m2L('أُغلق والسبب ما زال موجودًا. لو بقي يومًا كاملًا أو تكرر يُفتح من جديد.', 'It was closed while its cause is still there. If that lasts a day or happens again, it opens again.')) ?></p><?php endif; ?>
         <?php if (!$there): ?><p class="alert warn"><?= e(m2L('العنصر نفسه لم يعد موجودًا. الرابط يفتح القسم.', 'The thing itself is no longer there. The link opens its section.')) ?></p><?php endif; ?>

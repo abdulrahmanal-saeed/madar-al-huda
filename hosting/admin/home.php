@@ -45,6 +45,11 @@ function homeWaiting(PDO $db, array $user, int $requests, int $now): array
         $open = (int) $db->query('SELECT COUNT(*) FROM reports WHERE done = 0')->fetchColumn();
         if ($open > 0) $rows[] = ['tone' => 'warn', 'title' => m2L('رسائل من المستخدمين لم تُعالج: ', 'Messages from users not dealt with: ') . $open, 'note' => m2L('بلاغات واقتراحات من التطبيق.', 'Reports and suggestions from the app.'), 'href' => adminNavHref('reports'), 'action' => m2L('اقرأها', 'Read them')];
     }
+    if (canSee($user, 'season_dates')) {
+        $published = json_decode((string) library($db)['published'], true);
+        $late = is_array($published) ? seasonDatesLate($published, campaignToday($now)) : null;
+        if ($late !== null) $rows[] = ['tone' => 'urgent', 'title' => m2L('التاريخ الهجري في التطبيق يحتاج أن يتغيّر الآن', 'The Hijri date in the app has to change now'), 'note' => m2L('حتى يطابق مواعيد رمضان والعيد التي حددتها. افتح الصفحة، احفظ، ثم انشر.', 'So that it follows the Ramadan and Eid days you set. Open the page, save, then publish.'), 'href' => adminNavHref('season_dates'), 'action' => m2L('افتح المواعيد', 'Open the days')];
+    }
     if (opsEnabled()) {
         try {
             // The requests and the messages are counted above, as they are now.

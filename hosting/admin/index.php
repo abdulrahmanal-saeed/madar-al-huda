@@ -65,6 +65,7 @@ require_once __DIR__ . '/academy-feed.php';
 require_once __DIR__ . '/academy-feed-v3.php';
 require_once __DIR__ . '/episode-texts.php';
 require_once __DIR__ . '/admin-nav.php';
+require_once __DIR__ . '/season-dates.php';
 require_once __DIR__ . '/home.php';
 require_once __DIR__ . '/status-ui.php';
 require_once __DIR__ . '/import-wizard.php';
@@ -237,7 +238,7 @@ $sections = [
     'fiqh' => 'الفقه المقارن', 'fiqh_editor' => 'إدارة الفقه المقارن', 'hadith_editor' => 'موسوعة الحديث النبوي', 'academy' => 'الأكاديمية', 'articles' => 'المقالات',
     'names' => 'أسماء الله الحسنى', 'reciters' => 'القراء',
     'appearance' => 'الثيم والألوان', 'library_sections' => 'أقسام المكتبة',
-    'releases' => 'إصدارات التطبيق', 'app_settings' => 'إعدادات التطبيق', 'widget_content' => 'محتوى الويدجت', 'library_promo' => 'بطاقات المكتبة',
+    'releases' => 'إصدارات التطبيق', 'app_settings' => 'إعدادات التطبيق', 'season_dates' => 'مواعيد رمضان والعيد', 'widget_content' => 'محتوى الويدجت', 'library_promo' => 'بطاقات المكتبة',
     'story_titles' => 'عناوين القصص', 'episode_texts' => 'نصوص الحلقات', 'adhkar_groups' => 'مجموعات الأذكار',
     'reports' => 'البلاغات والاقتراحات', 'chatgpt' => 'ChatGPT و Claude',
     'users' => 'المستخدمون', 'audit' => 'سجل التعديلات', 'account' => 'حسابي', 'cloud' => 'التخزين السحابي',
@@ -1067,6 +1068,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 updateLibrary($db, $action, $seed, $section, $topic, $user);
             }
             $bulkCount = $action === 'delete' ? count(bulkSelection()) : 0;
+            // A switch saved from the page it belongs to goes back to that page.
+            if ($action === 'save' && $section === 'app_settings' && in_array(field('switch'), ['academy', 'journeys'], true)) $section = field('switch');
             $_SESSION['notice'] = match ($action) {
                 'publish' => 'تم نشر تحديث المكتبة.',
                 'restore' => 'استُعيد الإصدار إلى المسودة.',
@@ -1155,7 +1158,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             exit;
         }
         if (!isset($mediaResult['view']) && !isset($publicationResult['request']) && !isset($publicationResult['stop']) && !isset($campaignResult['preview']) && !isset($screenResult['preview']) && !isset($designResult['preview']) && !isset($siteResult) && !isset($bookResult) && !isset($notifyResult) && $confirming === null && $libraryPublishPreview === null && $libResult === null && $m1PublishPreview === null && $m2ViewData === null && $qtjPreview === null && $jrnPreview === null && $fiqhImportPreview === null && $hadithImportPreview === null && $hadithEditorialPreview === null && $hadithReviewBatchPreview === null && $hadithWorkspacePreview === null && $hadithRelease === null && $academyPreview === null && $reviewQueuePreview === null && ($articleImportPreview===null||$articleImportPreview['saved'])) {
-            $keepDua = $section === 'daily_duas' && $action !== 'delete' && ($_GET['edit'] ?? '') !== 'new';
+            $keepDua = in_array($section, ['daily_duas', 'articles'], true) && $action !== 'delete' && ($_GET['edit'] ?? '') !== 'new';
             $keep = ($section === 'library_sections' || $keepDua) && is_string($_GET['edit'] ?? null)
                 ? $_GET['edit'] : '';
             $target = route($section, $topic, $keep);
@@ -1234,7 +1237,7 @@ if ($active) {
     }
     $rows = in_array($section, BOOK_SECTIONS, true)
         ? ($draft['library'][$section] ?? [])
-        : (in_array($section, ['home', 'review', 'minbar', 'import_wizard', 'stories', 'history', 'reciters', 'releases', 'appearance', 'library_sections', 'account', 'app_settings', 'widget_content', 'library_promo', 'story_titles', 'episode_texts', 'adhkar_groups', 'users', 'audit', 'reports', 'chatgpt', 'cloud', 'fiqh_editor', 'hadith_editor', 'academy', 'catalog', 'relationships', 'topics', 'graph', 'import_center', 'tafsir', 'tafsir_journey', 'journeys', 'design_studio', 'workspace', 'bulk_center', 'recycle_bin', 'cms_registry', 'm3_release', 'pilot', 'media_center', 'publication', 'campaigns', 'screens', 'app_look', 'site', 'notifications', ...OPS_SECTIONS, 'books', 'library_catalog', 'quran_catalog', 'defaults_catalog', 'worship_catalog'], true)
+        : (in_array($section, ['home', 'review', 'minbar', 'import_wizard', 'stories', 'history', 'reciters', 'releases', 'appearance', 'library_sections', 'account', 'app_settings', 'season_dates', 'widget_content', 'library_promo', 'story_titles', 'episode_texts', 'adhkar_groups', 'users', 'audit', 'reports', 'chatgpt', 'cloud', 'fiqh_editor', 'hadith_editor', 'academy', 'catalog', 'relationships', 'topics', 'graph', 'import_center', 'tafsir', 'tafsir_journey', 'journeys', 'design_studio', 'workspace', 'bulk_center', 'recycle_bin', 'cms_registry', 'm3_release', 'pilot', 'media_center', 'publication', 'campaigns', 'screens', 'app_look', 'site', 'notifications', ...OPS_SECTIONS, 'books', 'library_catalog', 'quran_catalog', 'defaults_catalog', 'worship_catalog'], true)
             ? [] : contentRows($draft, $section, $topic));
     $current = null;
     foreach ($rows as $index => $row) {
@@ -1514,6 +1517,7 @@ $adminText = static fn (string $label): string => adminTranslateLabel($label, $a
     <?php if ($section === 'account'): ?>
       <?php require __DIR__ . '/account-view.php'; ?>
     <?php endif; ?>
+    <?php if ($section === 'season_dates') require __DIR__ . '/season-dates-view.php'; ?>
     <?php if (in_array($section, ['app_settings', 'widget_content', 'library_promo', 'story_titles', 'adhkar_groups'], true)): ?>
       <?php require __DIR__ . '/manage-view.php'; ?>
     <?php endif; ?>
@@ -1623,7 +1627,8 @@ $adminText = static fn (string $label): string => adminTranslateLabel($label, $a
     <?php elseif ($section === 'tafsir_journey'): ?>
       <?php qtjAdminView($db, $qtjPreview); ?>
     <?php elseif ($section === 'journeys'): ?>
-      <?php jrnAdminView($db, $jrnPreview); ?>
+      <?php if ($jrnPreview === null && $user['role'] === 'owner') appSwitchForm($draft, 'journeys', (int) $revision); ?>
+      <div class="journeys"><?php jrnAdminView($db, $jrnPreview); ?></div>
     <?php elseif ($section === 'media_center'): ?>
       <?php mediaAdminView($db, $user, $mediaResult ?? null); ?>
     <?php elseif ($section === 'campaigns'): ?>
@@ -1668,7 +1673,7 @@ $adminText = static fn (string $label): string => adminTranslateLabel($label, $a
       <?php require __DIR__ . '/episode-texts-view.php'; ?>
     <?php elseif (in_array($section, BOOK_SECTIONS, true) || $section === 'reciters'): ?>
       <?php require __DIR__ . '/advanced-view.php'; ?>
-    <?php elseif (in_array($section, ['home', 'review', 'import_wizard', 'account', 'app_settings', 'widget_content', 'library_promo', 'story_titles', 'adhkar_groups', 'users', 'audit', 'reports', 'chatgpt'], true)): ?>
+    <?php elseif (in_array($section, ['home', 'review', 'import_wizard', 'account', 'app_settings', 'season_dates', 'widget_content', 'library_promo', 'story_titles', 'adhkar_groups', 'users', 'audit', 'reports', 'chatgpt'], true)): ?>
       <?php /* Drawn above. */ ?>
     <?php else: ?>
       <?php if ($section === 'duas'): ?>

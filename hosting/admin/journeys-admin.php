@@ -145,6 +145,19 @@ function jrnAdminViewAfter(string $action): string
     };
 }
 
+/** Every journey as a card, the open one marked. */
+function jrnPicker(array $journeys, string $journeyId, string $view): void
+{
+    ?>
+    <nav aria-label="الرحلات"><ul class="journey-picker">
+      <?php foreach ($journeys as $journey): ?>
+        <li><a href="?<?= e(http_build_query(['section' => 'journeys', 'journey' => $journey['id'], 'view' => $view])) ?>"
+          <?= $journey['id'] === $journeyId ? 'aria-current="page"' : '' ?>><strong><?= e($journey['title']['ar']) ?></strong><span><?= $journey['sessions'] ?> جلسة</span></a></li>
+      <?php endforeach ?>
+    </ul></nav>
+    <?php
+}
+
 /** The decision form for one exact draft revision. */
 function jrnDecisionForm(string $journeyId, string $target, string $id, int $revision, string $hash): void
 {
@@ -176,10 +189,10 @@ function jrnAdminView(PDO $db, ?array $preview = null): void
     $m4Preview = $preview !== null && isset($preview['simulation']) ? $preview : null;
     $m4Kinds = ['control' => 'control', 'release' => 'manage', 'lesson' => 'explorer'];
     $view = $m4Preview !== null ? $m4Kinds[$m4Preview['kind']] : ($preview !== null ? 'import'
-        : (in_array($_GET['view'] ?? null, ['review', 'manage', 'import', 'control', 'explorer'], true) ? $_GET['view'] : 'review'));
+        : (in_array($_GET['view'] ?? null, ['review', 'manage', 'import', 'control', 'explorer'], true) ? $_GET['view'] : (isset($_GET['journey']) ? 'review' : 'control')));
     ?>
-    <nav aria-label="أقسام الرحلات">
-      <?php foreach (['review' => 'المراجعة', 'manage' => 'الإدارة والإصدار', 'control' => 'التفعيل والظهور', 'explorer' => 'المستكشف والمحرر', 'import' => 'الاستيراد والسجل'] as $key => $label): ?>
+    <nav class="topics" aria-label="أقسام الرحلات">
+      <?php foreach (['control' => 'الظهور في التطبيق', 'explorer' => 'الدروس والتعديل', 'review' => 'المراجعة', 'manage' => 'الإصدار', 'import' => 'الاستيراد والسجل'] as $key => $label): ?>
         <a href="?<?= e(http_build_query(['section' => 'journeys', 'journey' => $journeyId, 'view' => $key])) ?>"
           <?= $key === $view ? 'aria-current="page"' : '' ?>><?= e($label) ?></a>
       <?php endforeach ?>
@@ -213,15 +226,7 @@ function jrnAdminView(PDO $db, ?array $preview = null): void
     <h2>الرحلات الإيمانية: المراجعة</h2>
     <p role="note">الاعتماد يسجّل قرارك على هذه النسخة بالذات، ولا ينشر شيئًا. النشر خطوة منفصلة بعد اكتمال المراجعة.
       لا يوجد محرر نصوص هنا: التصحيح يكون في المستند الأصلي ثم يُستورد من جديد.</p>
-    <nav aria-label="الرحلات">
-      <ul>
-        <?php foreach ($journeys as $journey): ?>
-          <li><a href="?<?= e(http_build_query(['section' => 'journeys', 'journey' => $journey['id']])) ?>"
-            <?= $journey['id'] === $journeyId ? 'aria-current="page"' : '' ?>><?= e($journey['title']['ar']) ?></a>
-            · <?= $journey['sessions'] ?> جلسة</li>
-        <?php endforeach ?>
-      </ul>
-    </nav>
+    <?php jrnPicker($journeys, $journeyId, 'review'); ?>
     <h3><?= e($entry['definition']['title']['ar']) ?></h3>
     <p>معتمدة <?= $readiness['reviews']['approved'] ?> من <?= $readiness['sessions'] ?>
       · بانتظار المراجعة <?= $readiness['reviews']['pending'] ?>
@@ -232,7 +237,7 @@ function jrnAdminView(PDO $db, ?array $preview = null): void
     <?php if ($readiness['definitionIssues'] !== []): ?>
       <ul><?php foreach ($readiness['definitionIssues'] as $issue): ?><li><bdi><?= e($issue) ?></bdi></li><?php endforeach ?></ul>
     <?php endif ?>
-    <nav aria-label="حالة المراجعة">
+    <nav class="topics" aria-label="حالة المراجعة">
       <?php foreach (JRN_REVIEW_LABELS as $state => $label): ?>
         <a href="<?= e($link(['review' => $state])) ?>" <?= $state === $filter ? 'aria-current="page"' : '' ?>><?= e($label) ?></a>
       <?php endforeach ?>
@@ -300,13 +305,7 @@ function jrnManageView(PDO $db, array $journeys, string $journeyId, array $entry
     $def = $entry['definition'];
     ?>
     <h2>الرحلات الإيمانية: الإدارة والإصدار</h2>
-    <nav aria-label="الرحلات"><ul>
-      <?php foreach ($journeys as $journey): ?>
-        <li><a href="?<?= e(http_build_query(['section' => 'journeys', 'journey' => $journey['id'], 'view' => 'manage'])) ?>"
-          <?= $journey['id'] === $journeyId ? 'aria-current="page"' : '' ?>><?= e($journey['title']['ar']) ?></a>
-          · <?= $journey['sessions'] ?> جلسة · نسخة التعريف <?= $journey['definitionRevision'] ?></li>
-      <?php endforeach ?>
-    </ul></nav>
+    <?php jrnPicker($journeys, $journeyId, 'manage'); ?>
     <h3><?= e($def['title']['ar']) ?></h3>
     <?php if ($entry['builtIn']): ?>
       <p>رحلة مع القرآن مبنية في التطبيق، وتُدار وحداتها ومفاتيحها من قسم «رحلة مع القرآن». هنا تراجع جلساتها فقط.</p>

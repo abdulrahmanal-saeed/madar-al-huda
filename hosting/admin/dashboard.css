@@ -643,3 +643,34 @@ html[dir="ltr"] .m2-specimen .m2-hero { background: linear-gradient(125deg,var(-
 .mushaf-sheet > div { display: flex; justify-content: space-between; align-items: center; min-block-size: 2.1em; font-size: clamp(.8rem, 5.6cqi, 1.9rem); line-height: 1.9; white-space: nowrap; }
 .mushaf-sheet .centered, .mushaf-sheet .mushaf-head { justify-content: center; gap: .3em; }
 .mushaf-sheet .mushaf-head { font-family: "Amiri", serif; font-size: 1.15rem; }
+
+/* The days of Ramadan and Eid, the switches that stand on their own page, the articles and the faith journeys. */
+.facts { display: grid; grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr)); gap: .7rem; margin: .8rem 0 0; padding: 0; list-style: none; }
+.facts li { display: grid; justify-items: start; gap: .15rem; padding: .8rem .95rem; border: 1px solid var(--line); border-radius: .8rem; background: var(--surface-2); }
+.facts li > span:not(.badge) { color: var(--muted); font-size: .9rem; }
+.app-switch form { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .7rem 1.2rem; }
+.app-switch .hint { margin: .5rem 0 0; }
+.article-list { grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr)); max-height: none; }
+.article-list .entry { block-size: 100%; }
+.article-list .entry span { text-align: start; }
+details.panel > summary { cursor: pointer; }
+details.panel[open] > summary { margin-block-end: .8rem; }
+.journeys { display: grid; gap: 1rem; }
+.journeys > * { margin: 0; min-inline-size: 0; }
+.journeys section, .journeys article, .journeys > details { padding: 1rem 1.1rem; border: 1px solid var(--line); border-radius: .9rem; background: var(--paper); }
+.journeys table { inline-size: 100%; border-collapse: collapse; display: block; overflow-x: auto; background: var(--paper); border: 1px solid var(--line); border-radius: .9rem; }
+.journeys :is(th, td) { padding: .65rem .8rem; border-block-end: 1px solid var(--line); text-align: start; vertical-align: middle; }
+.journeys td:last-child a { display: inline-flex; padding: .3rem .8rem; border: 1px solid var(--line); border-radius: .6rem; }
+.journeys td a:hover { background: var(--accent-soft); }
+.journeys summary { cursor: pointer; }
+.journeys label { display: grid; gap: .25rem; margin-block: .5rem; }
+.journeys label:has(> input[type="checkbox"]) { display: flex; align-items: center; gap: .5rem; }
+.journeys input[type="checkbox"] { inline-size: 1.15rem; block-size: 1.15rem; min-block-size: 0; accent-color: var(--accent); flex: none; }
+.journeys ul:not(.journey-picker), .journeys ol { display: grid; gap: .35rem; padding-inline-start: 1.2rem; }
+.journeys li > a { color: var(--accent-ink); text-decoration: underline; text-underline-offset: .2em; }
+.journeys .journey-preview { padding: .8rem 1rem; border-radius: .7rem; background: var(--surface-2); max-block-size: 28rem; overflow: auto; }
+.journeys form:not(.inline) > button { margin-block: .3rem; }
+.journey-picker { display: grid; grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr)); gap: .6rem; margin: 0; padding: 0; list-style: none; }
+.journeys .journey-picker a { display: grid; gap: .1rem; padding: .75rem .95rem; border: 1px solid var(--line); border-radius: .8rem; background: var(--paper); color: inherit; text-decoration: none; }
+.journey-picker span { color: var(--muted); font-size: .88rem; }
+.journey-picker a:is(:hover, [aria-current="page"]) { background: var(--accent-soft); border-color: var(--accent-line); }

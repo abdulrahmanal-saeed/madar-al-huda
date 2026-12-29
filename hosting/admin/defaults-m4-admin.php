@@ -202,7 +202,7 @@ function dfM4View(PDO $db, array $user, ?array $result): void
     <section class="panel">
       <h2>التقويم الهجري والمناسبات</h2>
       <p>التقويم هو تقويم أم القرى. يمكنك إزاحة التاريخ يومًا أو يومين، وإخفاء مناسبة، وتحديد تاريخ مناسبة لسنة بعينها بعد الرؤية (ضمن يومين من الحساب). شهر المناسبة ويومها ثابتان. هذا منفصل عن ثيم رمضان وعن الإشعارات.</p>
-      <p>تواريخ رحلة رمضان (يقرؤها التطبيق الحالي، وتُضبط في «إعدادات التطبيق»): بداية <bdi><?= e($ramadan['start'] ?: '—') ?></bdi> · ظهور من <bdi><?= e($ramadan['show_from'] ?: '—') ?></bdi> · اختفاء <bdi><?= e($ramadan['show_until'] ?: '—') ?></bdi></p>
+      <p>تواريخ رحلة رمضان (يقرؤها التطبيق الحالي، وتُضبط في <a href="./?section=season_dates">مواعيد رمضان والعيد</a>): بداية <bdi><?= e($ramadan['start'] ?: '—') ?></bdi> · ظهور من <bdi><?= e($ramadan['show_from'] ?: '—') ?></bdi> · اختفاء <bdi><?= e($ramadan['show_until'] ?: '—') ?></bdi></p>
       <form method="post"><?php controls('df_calendar_save'); echo $rev; ?>
         <label>إزاحة التاريخ الهجري (أيام) <input name="hijri_adjust" dir="ltr" size="3" value="<?= e((string) $store['calendar']['hijriAdjust']) ?>"></label>
         <fieldset><legend>مناسبات مخفية</legend><?php foreach (defaultsOccasions() as $id => $o): ?><label><input type="checkbox" name="hidden[]" value="<?= e($id) ?>"<?= in_array($id, $store['calendar']['hidden'], true) ? ' checked' : '' ?>> <?= e($o['ar']) ?></label> <?php endforeach; ?></fieldset>

@@ -14,7 +14,7 @@ $levelParam = is_string($_GET['level'] ?? null) && isset(ACADEMY_LEVELS[$_GET['l
 ?>
 <section class="panel">
   <h2>أكاديمية مدار الهدى للعلوم الشرعية</h2>
-  <p>كل ما يُستورد يبقى مسودة حتى ينشره المالك مباشرة. يمكنك نشر درس واحد أو عدة دروس مع ملحقاتها. تشغيل الأكاديمية في التطبيق من «إعدادات التطبيق».</p>
+  <p>كل ما يُستورد يبقى مسودة حتى ينشره المالك مباشرة. يمكنك نشر درس واحد أو عدة دروس مع ملحقاتها.</p>
   <?php if (count($adminPageLinks ?? []) < 2): // inside the dashboard the page's own tabs stand above it ?>
   <nav class="row" aria-label="أقسام الأكاديمية">
     <?php foreach ($tabs as $key => $label): ?>
@@ -24,6 +24,7 @@ $levelParam = is_string($_GET['level'] ?? null) && isset(ACADEMY_LEVELS[$_GET['l
   <?php endif; ?>
 </section>
 
+<?php if ($tab === 'overview' && $isOwner) appSwitchForm(json_decode(library($db)['draft'], true, 64, JSON_THROW_ON_ERROR), 'academy', (int) library($db)['revision']); ?>
 <?php require __DIR__ . '/academy-admin-lifecycle-view.php'; ?>
 <?php if ($tab === 'builder') require __DIR__ . '/academy-admin-builder-view.php'; ?>
 <?php if ($tab === 'overview'): ?>
@@ -38,7 +39,6 @@ $levelParam = is_string($_GET['level'] ?? null) && isset(ACADEMY_LEVELS[$_GET['l
   $missingMedia = (int) $db->query("SELECT COUNT(*) FROM academy_media WHERE status = 'missing'")->fetchColumn();
   $unresolved = (int) $db->query("SELECT COUNT(*) FROM academy_relationships WHERE status = 'unresolved'")->fetchColumn();
   $waiting = (int) $db->query("SELECT COUNT(*) FROM academy_items WHERE status <> 'published'")->fetchColumn();
-  $switch = (appSettings(json_decode(library($db)['draft'], true, 64, JSON_THROW_ON_ERROR))['academy'] ?? false) === true;
 ?>
 <section class="panel">
   <h2>المستويات</h2>
@@ -52,7 +52,6 @@ $levelParam = is_string($_GET['level'] ?? null) && isset(ACADEMY_LEVELS[$_GET['l
   <div class="row"><span>بانتظار النشر</span><strong><?= e($waiting) ?></strong></div>
   <div class="row"><span>وسائط بلا ملف</span><strong><?= e($missingMedia) ?></strong></div>
   <div class="row"><span>روابط داخلية غير محسومة</span><strong><?= e($unresolved) ?></strong></div>
-  <div class="row"><span>مفتاح الأكاديمية في التطبيق (مسودة المكتبة)</span><strong><?= $switch ? 'مفعّل' : 'مُطفأ' ?></strong></div>
   <h3>حسب النوع والحالة</h3>
   <?php if (!$counts): ?><p>لم يُستورد شيء بعد.</p><?php endif; ?>
   <?php foreach ($counts as $kind => $byStatus): ?>
