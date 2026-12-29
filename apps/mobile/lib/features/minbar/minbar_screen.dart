@@ -64,7 +64,7 @@ class MinbarHomeCard extends ConsumerWidget {
                       Text(
                         s == null
                             ? (ar ? 'منبر الجمعة' : 'Friday sermons')
-                            : '${ar ? "خطبة الجمعة" : "Friday sermon"} · ${s.source.nameFor(ar)}',
+                            : '${ar ? "خطبة الجمعة" : "Friday sermon"} — ${s.source.nameFor(ar)}',
                         style: const TextStyle(
                           fontSize: 13,
                           color: Color(0xff79501c),
@@ -484,7 +484,7 @@ class _MinbarState extends ConsumerState<MinbarScreen> {
                                     [
                                       s.source.nameFor(ar),
                                       if (tab != 0) _date(context, s),
-                                    ].join(' · '),
+                                    ].join(' — '),
                                   ),
                                   trailing: _Mark(s),
                                   onTap: () => open(s),
@@ -688,7 +688,7 @@ class SermonReader extends ConsumerWidget {
                             if (item.preacher.isNotEmpty) item.preacher,
                             _date(context, item),
                             ?civilHijriDate(item.date, lang),
-                          ].join(' · '),
+                          ].join(' — '),
                           style: TextStyle(color: scheme.onSurfaceVariant),
                         ),
                         const Divider(),
