@@ -52,8 +52,19 @@ def extract(source, url, html):
         if not title.startswith('خطبة الجمعة') or 'زاد الأئمة' in title:
             raise ValueError('guide')
         title = title.removeprefix('خطبة الجمعة').lstrip(' :ـ-')
-        stamp = main.select_one('time').get_text()
-        day, month, year = map(int, re.search(r'(\d{1,2})-(\d{1,2})-(\d{4})', stamp).groups())
+        # The current Friday card uses a span instead of the archive's time tag.
+        stamps = main.select('.sermon-card__date-with-label .details__pages-date')
+        if not stamps:
+            stamps = main.select('time')
+        dates = {
+            tuple(map(int, match))
+            for stamp in stamps
+            for match in re.findall(r'(?<!\d)(\d{1,2})\s*-\s*(\d{1,2})\s*-\s*(\d{4})(?!\d)',
+                                    stamp.get_text(' ', strip=True))
+        }
+        if len(dates) != 1:
+            raise ValueError('ambiguous or missing sermon date')
+        day, month, year = dates.pop()
         parts = []
         for block in main.select('.sub-article__details__content--container > div'):
             if block.h2 and clean(block.h2.get_text()).rstrip(' :') in HEADINGS:

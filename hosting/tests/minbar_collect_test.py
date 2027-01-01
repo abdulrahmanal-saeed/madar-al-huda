@@ -29,6 +29,18 @@ class CollectorTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             extract('eg',url,html.replace('خطبة الجمعة','دليل زاد الأئمة'))
 
+    def test_egypt_current_sermon(self):
+        card = ('<div class="sermon-card__date-with-label"><div class="details__pages-date">'
+                '<span>الجمعة ٢٣ رجب ١٤٤٨هـ ٠١-٠١-٢٠٢٧م</span></div></div>')
+        html = eg_page().replace('<time>', card + '<time>')
+        url, = discover('eg', EG)
+        self.assertEqual(extract('eg', url, html)['friday'], '2027-01-01')
+        page = html[:html.index('<time>')] + html[html.index('</time>')+7:]
+        self.assertEqual(extract('eg', url, page)['friday'], '2027-01-01')
+        for invalid in ['', '٠٢-٠١-٢٠٢٧', '٠١-٠١-٢٠٢٧ ٠٨-٠١-٢٠٢٧']:
+            with self.assertRaises(ValueError):
+                extract('eg', url, page.replace('٠١-٠١-٢٠٢٧', invalid))
+
     def test_emirates(self):
         url, = discover('ae',AE)
         html = ('<main><h1>مثال</h1><span>18 ديسمبر 2026</span><div class="khutba"><div><div lang="ar">'
