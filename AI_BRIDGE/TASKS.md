@@ -4,6 +4,7 @@ Project-level roadmap and statuses: [../plan/README.md](../plan/README.md) and [
 
 | ID | Task | Owner | Status | Acceptance |
 |---|---|---|---|---|
+| MINBAR-DATE | Egypt Friday card date | Codex | REVIEW | Read both date layouts and reject conflicts |
 | BLACK-ORBIT | Match Black accent to the loader orbit | Codex | REVIEW | Keep other modes and background stable, preserve text contrast |
 | MINBAR | Friday sermons, Black theme and Sunnah links | Codex | Implementation, pending CI | Keep shell navigation, isolate drafts, test opt-in reminder and reading links |
 | MHD-000 | Establish repo and specification baseline | ChatGPT | DONE | Docs, branch, PR exist and links verified |

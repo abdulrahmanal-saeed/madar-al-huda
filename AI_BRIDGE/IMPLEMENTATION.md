@@ -1,5 +1,9 @@
 # Implementation log
 
+## 2027-01-01 — Egypt current Friday date
+
+Prefer the date in the current sermon card and retain the archive time fallback. Reject missing, conflicting and non-Friday dates. Four collector tests passed. The installed Windows collector and UAE workflow imported the January 1 drafts. Keep local SSH key permissions restricted to the task owner.
+
 ## 2026-12-30 — Black theme accent
 
 Matched the Black theme primary and tint to the dominant #F15C3B in loader-orbit.png and adjusted its container pair. The focused app_theme_test.dart and localization_and_theme_test.dart runs passed all 50 tests, including Black contrast and color checks.
